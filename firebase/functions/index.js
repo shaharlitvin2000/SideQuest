@@ -3793,7 +3793,7 @@ exports.deleteAccount = functions
   .https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
 
-  if (!uid) {
+  if (!uid || isAnonymousCaller(context)) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
   // No email_verified gate here (there used to be one): email verification isn't otherwise
