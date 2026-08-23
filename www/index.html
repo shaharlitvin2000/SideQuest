@@ -1151,8 +1151,27 @@ svg.ic-lg{width:19px;height:19px}
    a normal replaced element sized only by max-width/max-height. object-fit:cover then crops the
    media's own footage to fill that box, same as before, just the box itself is now consistent
    across devices instead of matching each device's arbitrary viewport shape. */
-.feed-media-img{width:auto;height:auto;max-width:100%;max-height:100%;aspect-ratio:9/16;object-fit:cover;display:block;touch-action:none}
-.feed-media-vid{width:auto;height:auto;max-width:100%;max-height:100%;aspect-ratio:9/16;object-fit:cover;display:block;touch-action:none}
+/* position:relative (not just the default static) matters here now that .feed-blur-bg exists --
+   per CSS stacking rules, a positioned box (even z-index:0, like the blur-bg) always paints above
+   a *non-positioned* in-flow sibling regardless of DOM order, so without this the blur-bg rendered
+   on top of the media itself instead of behind it, blurring the whole post, not just its edges. */
+.feed-media-img{width:auto;height:auto;max-width:100%;max-height:100%;aspect-ratio:9/16;object-fit:cover;display:block;touch-action:none;position:relative}
+/* Video posts only: .feed-media-frame is the flex item that establishes the letterboxed 9:16 box
+   (what .feed-media-vid used to do directly) and holds two exactly-overlapping absolutely
+   positioned layers -- the real <video>, and a crisp (unblurred) poster <img> on top of it. This
+   WebView never composites a visible frame for a <video> that started off-screen even once it's
+   later dragged into view (extensively tested: forced reflow, re-priming on-screen, continuous
+   unbroken playback, a display toggle "kick" -- none of it helped), so a neighbor slot's poster
+   stays visible -- plain <img> rendering has no such issue -- and only gets hidden, revealing the
+   real video, once that slot is actually promoted to current (see feedRevealSlotVideo and its
+   call sites), which is the one case that's always composited correctly. */
+/* position:absolute + inset:0 + margin:auto (not a flex item) -- a plain <div> with aspect-ratio
+   sizes reliably as a flex item's replaced-element child (.feed-media-img/.feed-media-vid proved
+   that), but a NON-replaced <div> flex item with aspect-ratio+auto width/height collapsed to 0x0
+   here (confirmed on-device) -- the abspos+margin:auto centering algorithm doesn't have that gap. */
+.feed-media-frame{position:absolute;inset:0;margin:auto;width:auto;height:auto;max-width:100%;max-height:100%;aspect-ratio:9/16;touch-action:none}
+.feed-media-vid,.feed-vid-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.feed-vid-poster{pointer-events:none}
 /* Letterbox/pillarbox bars around the 9:16 frame above are .feed-post's own flat black background
    showing through -- fine once settled, but a partial drag reveals a neighbor slot from its edge
    inward, so a small drag distance can be *entirely* within that bar, reading as "nothing loaded"
@@ -3723,6 +3742,14 @@ function feedGetOrRenderSlot(post,className){
   if(post&&feedSlotCache.has(post.id)){
     el=feedSlotCache.get(post.id);
     feedSlotCache.delete(post.id);
+    // A cached slot may have previously been the current one (poster hidden by feedRevealSlotVideo)
+    // -- reusing it as a neighbor now would put its real, off-screen video back in the one situation
+    // that never composites reliably, so restore the poster fallback unless it's headed for id=''
+    // (feedSlide's own build-the-incoming-current-slot call), which gets revealed again on promotion.
+    if(className){
+      var poster=el.querySelector('.feed-vid-poster');
+      if(poster) poster.style.display='';
+    }
   } else {
     el=document.createElement('div');
     feedRenderPost(post,el);
@@ -4733,8 +4760,13 @@ function feedRenderPost(post,slot){
     var _vThumb=bunnyThumb(post.mediaURL);
     // Also fills the letterbox bars around the 9:16 frame (see .feed-blur-bg) -- those bars are
     // outside the video's own box, so its inline background-image fallback above doesn't reach them.
+    // .feed-vid-poster starts visible, covering the real <video> -- see .feed-media-frame's comment
+    // for why -- and is hidden by feedRevealSlotVideo() once this slot becomes the current one.
     media='<div class="feed-blur-bg" style="background-image:url(\''+escHtml(_vThumb)+'\')"></div>'
-         +'<video class="feed-media-vid" src="'+escHtml(post.mediaURL)+'#t=0.1" poster="'+escHtml(_vThumb)+'" style="background-image:url(\''+escHtml(_vThumb)+'\');background-size:cover;background-position:center" muted loop playsinline preload="auto" ontimeupdate="feedOnVideoProgress(\''+postId+'\',this)"></video>'
+         +'<div class="feed-media-frame">'
+           +'<video class="feed-media-vid" src="'+escHtml(post.mediaURL)+'#t=0.1" poster="'+escHtml(_vThumb)+'" style="background-image:url(\''+escHtml(_vThumb)+'\');background-size:cover;background-position:center" muted loop playsinline preload="auto" ontimeupdate="feedOnVideoProgress(\''+postId+'\',this)"></video>'
+           +'<img class="feed-vid-poster" src="'+escHtml(_vThumb)+'" alt="">'
+         +'</div>'
          +'<button class="feed-mute-btn" onclick="feedToggleMute(event)">'+_muteIcon(true)+'</button>'
          +'<div class="feed-pause-icon"><svg viewBox="0 0 24 24" fill="rgba(255,255,255,.92)" stroke="none"><path d="M8 5.5v13a1 1 0 0 0 1.5.87l11-6.5a1 1 0 0 0 0-1.74l-11-6.5A1 1 0 0 0 8 5.5z"/></svg></div>'
          +'<div class="feed-progress"><div class="feed-progress-fill"></div></div>';
@@ -5114,6 +5146,7 @@ function feedSlideFollowing(direction){
       feedAnimating=false;
       preSlot.style.transition='none';preSlot.style.transform='';
       preSlot.removeAttribute('class');preSlot.id='feed-slot';
+      feedRevealSlotVideo(preSlot);   // now genuinely promoted to current -- safe to show the real video
       try{wrap.removeChild(currSlot);}catch(e){}
       var leftover=wrap.querySelector(advancing?'.fsl-prev':'.fsl-next');
       try{if(leftover)wrap.removeChild(leftover);}catch(e){}
@@ -5202,6 +5235,7 @@ function feedSlide(direction){
       // DOM surgery instead of innerHTML clear (no flash)
       preSlot.style.transition='none';preSlot.style.transform='';
       preSlot.removeAttribute('class');preSlot.id='feed-slot';
+      feedRevealSlotVideo(preSlot);   // now genuinely promoted to current -- safe to show the real video
       try{wrap.removeChild(currSlot);}catch(e){}
       feedCacheDetachedSlot(currSlot);   // keep it alive off-screen instead of discarding it
       // Remove leftover opposite slot
@@ -5276,7 +5310,7 @@ function feedCheckNew(delay){
               wrap.innerHTML='';
               var s=document.createElement('div');
               s.id='feed-slot';s.style.cssText='position:absolute;inset:0';
-              wrap.appendChild(s);feedRenderPost(p,s);
+              wrap.appendChild(s);feedRenderPost(p,s);feedRevealSlotVideo(s);
             }
           }
         }
@@ -5298,8 +5332,18 @@ function feedAutoplayCurrent(){
     vid.loop=true;
     try{vid.currentTime=0;}catch(e){}
     vid.play().catch(function(){});
+    feedRevealSlotVideo(slot);
     feedStartWatchTimer(feedSeen[feedPos]?.id);
   }
+}
+// Hides a video slot's crisp poster fallback (.feed-vid-poster), revealing the real <video>
+// underneath -- call only once a slot has actually become the current one. See
+// .feed-media-frame's CSS comment for why: a <video> that started playing off-screen never
+// reliably composites a visible frame on this WebView even once dragged into view, so neighbor
+// slots keep the poster showing (plain <img>, no such issue) until they're genuinely promoted.
+function feedRevealSlotVideo(slotEl){
+  var poster=slotEl&&slotEl.querySelector('.feed-vid-poster');
+  if(poster) poster.style.display='none';
 }
 
 // Play the current post's chosen music (photo or video); stop if none. Guarded so it doesn't restart the same vibe.
@@ -5531,6 +5575,7 @@ function feedMountFollowing(){
       vid.loop=true;
       try{vid.currentTime=0;}catch(e){}
       vid.play().catch(function(){});
+      feedRevealSlotVideo(sc);
     }
   }
   feedStartWatchTimer(currPost.id);
