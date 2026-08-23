@@ -4483,9 +4483,15 @@ function loadFeed(isRefresh){
 
   // Load initial batch (first 20 posts; 21st probes for more) + this user's "For You"
   // preference profile in parallel — feedBuildUnseen below scores using both.
-  var query=db.ref('feed').orderByChild('timestamp').limitToLast(21);
+  feedLoadInitialBatch(20);
+}
+
+function feedLoadInitialBatch(pageSize){
+  var wrap=document.getElementById('feed-wrap-foryou');
+  var query=db.ref('feed').orderByChild('timestamp').limitToLast(pageSize+1);
   Promise.all([onceWithTimeout(query), feedLoadPrefProfile()]).then(function(results){
     var snap=results[0];
+    var rawCount=snap.numChildren();
     var basePool=[];
     snap.forEach(function(c){
       var p={id:c.key,...c.val()};
@@ -4503,12 +4509,21 @@ function loadFeed(isRefresh){
     } else {
       feedAllPosts=basePool;
     }
+    // The most-recent-N window can end up entirely pending/flagged/blocked -- e.g. a burst of
+    // not-yet-admin-approved video uploads -- while older, perfectly safe posts sit just outside
+    // it. snap itself being non-empty means the feed collection isn't actually empty, so widen
+    // the window once before concluding it is; same "soft preference over hard failure"
+    // reasoning as the forYouEligible fallback above, one layer earlier.
+    if(!feedAllPosts.length && rawCount>0 && pageSize<100){
+      feedLoadInitialBatch(100);
+      return;
+    }
     feedAllPosts.reverse();
 
     // Set pagination cursor to oldest post's timestamp
     if(feedAllPosts.length>0){
       feedPaginationCursor=feedAllPosts[0].timestamp;
-      feedHasMorePosts=feedAllPosts.length===21; // got the probe → more exist
+      feedHasMorePosts=feedAllPosts.length===pageSize+1; // got the probe → more exist
       if(feedHasMorePosts) feedAllPosts.pop(); // Remove the extra one we used for checking
     }
 
