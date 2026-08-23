@@ -1714,11 +1714,15 @@ exports.updatePostMedia = functions.https.onCall(async (data, context) => {
   // Attaching real media here (e.g. mission "proof" video/photo added after the post already
   // exists) is exactly as unmoderated as a fresh upload -- route it through the same
   // admin-approval gate createFeedPost posts get, rather than letting it go public unreviewed.
+  // status must move back to 'pending' here too, not just approved:false -- the post may
+  // already be 'verified' from before media was attached (e.g. a completed mission post),
+  // and the admin pending-uploads list queries on status, not approved.
   const updates = {
     mediaURL: mediaUrl,
     mediaType: mediaType,
     isUserVideo: true,
-    approved: false
+    approved: false,
+    status: 'pending'
   };
   if (bunnyGuid) updates.bunnyGuid = bunnyGuid;
   await db.ref(`feed/${postId}`).update(updates);

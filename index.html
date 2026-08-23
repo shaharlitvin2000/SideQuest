@@ -7896,7 +7896,13 @@ function renderAdminPendingUploads(){
   var list=document.getElementById('admin-pending-list'); if(!list) return;
   if(!db){ list.innerHTML='<div class="empty-sheet">'+t('noConnection')+'</div>'; return; }
   list.innerHTML='<div class="empty-sheet">'+t('loading')+'</div>';
-  db.ref('feed').orderByChild('status').equalTo('pending').limitToLast(100).once('value').then(function(snap){
+  // Querying status==='pending' missed videos attached to an already-existing post via
+  // updatePostMedia (mission "proof" added after the post was created) -- that path sets
+  // approved:false but leaves status as whatever the post already had (e.g. 'verified'),
+  // so those uploads were unapproved yet invisible to this exact list. isUserVideo/approved
+  // aren't indexed, so filter the same generous timestamp-ordered batch feedCheckNew uses
+  // client-side instead, matching what isSafePost actually gates on.
+  db.ref('feed').orderByChild('timestamp').limitToLast(200).once('value').then(function(snap){
     var rows=[]; snap.forEach(function(c){ var v=c.val(); if(v&&v.isUserVideo&&v.approved!==true) rows.push({id:c.key,...v}); }); rows.reverse();
     if(!rows.length){ list.innerHTML='<div class="empty-sheet">'+t('noPendingUploads')+'</div>'; return; }
     list.innerHTML=rows.map(function(p){
