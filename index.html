@@ -4466,6 +4466,20 @@ function isSafePost(post){
   const isPending=post.status==='pending'&&!post.missionTitle;
   return !isPending;
 }
+// Distinct from isSafePost(): that one also returns false for a video merely awaiting admin
+// approval (pending isn't the same as harmful), which feedCheckNew used to treat identically --
+// !isSafePost(p) triggering a hard c.ref.remove() destroyed every not-yet-approved video the
+// moment any client's feed poll happened to see it, permanently, well before an admin ever got
+// to review it. Genuinely destructive removal must only ever fire for content that's actually
+// bad (hateful text, a dead blob: URL, or explicitly moderation-flagged) -- never for content
+// that's simply not visible YET.
+function isHarmfulPost(post){
+  const checkText=(post.caption||'')+(post.username||'')+(post.missionTitle||'');
+  if(hasHarmfulContent(checkText)) return true;
+  if(post.mediaURL&&post.mediaURL.startsWith('blob:')) return true;
+  if(post.moderationFlaggedAt) return true;
+  return false;
+}
 
 function loadFeed(isRefresh){
   feedAllPosts=[]; feedDisplayPosts=[]; feedShuffled=[]; feedIdx=-1; feedAnimating=false; feedSeen=[]; feedPos=-1;
@@ -5296,11 +5310,12 @@ function feedCheckNew(delay){
     db.ref('feed').orderByChild('timestamp').limitToLast(400).once('value').then(function(snap){
       snap.forEach(function(c){
         var p={id:c.key};var v=c.val();for(var k in v) p[k]=v[k];
-        if(!isSafePost(p)){
-          // Remove hateful posts
+        if(isHarmfulPost(p)){
+          // Remove genuinely bad posts -- NOT merely-unapproved ones (see isHarmfulPost's comment)
           c.ref.remove().catch(function(){});
           return;
         }
+        if(!isSafePost(p)) return;   // pending/unapproved -- skip showing it, don't touch the data
         if(feedAllPosts.find(function(x){return x.id===p.id;})) return;
         feedAllPosts.push(p);
         var _urlExists=p.mediaURL&&feedDisplayPosts.find(function(x){return x.mediaURL===p.mediaURL;});
@@ -8807,20 +8822,41 @@ function renderBlockedList(){
   if(mUids.length){ html+='<div class="bl-section">'+t('mutedUsers')+'</div>'+mUids.map(function(uid){return row(uid,_mutedInfo[uid]||t('playerFallback'),'unmuteUser',t('unmute'));}).join(''); }
   list.innerHTML=html;
 }
+var _chatListReqId=0;
 function openChatList(){
   const list=document.getElementById('chat-list');
   if(!list) return;
   if(!db||!userUID){list.innerHTML=emptyState(EMPTY_IC.chat, t('noChats'));return;}
+  // Three separate triggers can call this (nav to the tab, applyTranslations() if the tab is
+  // already active, and loadMyBlocked()'s .on('value') listener firing -- including its very
+  // first fire on app load, which races with a nav-triggered call whenever the tab is opened
+  // early). Whichever's query round-trip resolves LAST used to win regardless of which was
+  // CALLED last, so a slower stale call could overwrite a newer, correct render with an
+  // incomplete one. Tag each call and only apply the result if nothing newer has started since.
+  var myReqId=++_chatListReqId;
   list.innerHTML='<div class="empty-sheet">'+t('loading')+'</div>';
-  onceWithTimeout(db.ref('chatMeta/'+userUID).orderByChild('lastAt')).then(function(snap){
-    var chats=[];snap.forEach(c=>chats.push({chatId:c.key,...c.val()}));chats=chats.filter(c=>!_blockedSet.has(c.peerUid));chats.reverse();
+  // Plain fetch, no orderByChild('lastAt') -- confirmed live that on the very first query of a
+  // fresh connection, ordering by a field that's missing on some children (an entry that never
+  // got past _openChatWith's initial write, or any other partial write) can silently drop
+  // matching children from the result entirely, not just order them oddly. A plain read doesn't
+  // hit that at all, so sort client-side instead (same reasoning as _openChatWith's own message
+  // read a few lines down: "no orderBy -> no index needed").
+  onceWithTimeout(db.ref('chatMeta/'+userUID)).then(function(snap){
+    if(myReqId!==_chatListReqId) return;
+    // peerUid missing means this entry never got its full metadata written (see _openChatWith's
+    // fix comment) -- older orphans from before that fix, or any other write path that only ever
+    // sets a partial record. Nothing to render a name/avatar for or make tappable, so drop it
+    // rather than show an unusable "?" row that does nothing when tapped.
+    var chats=[];snap.forEach(c=>chats.push({chatId:c.key,...c.val()}));
+    chats=chats.filter(c=>c.peerUid&&!_blockedSet.has(c.peerUid));
+    chats.sort(function(a,b){return (b.lastAt||0)-(a.lastAt||0);});
     if(!chats.length){list.innerHTML=emptyState(EMPTY_IC.chat, t('noChats'));return;}
     list.innerHTML=chats.map(function(c){
       var ini=(c.peerName||'?')[0].toUpperCase();
       var time=c.lastAt?new Date(c.lastAt).toLocaleTimeString(LOCALE_MAP[curLang]||'en-US',{hour:'2-digit',minute:'2-digit'}):'';
       return '<div class="chat-row" role="button" tabindex="0" onclick="openChatWith(\''+escHtml(c.peerUid)+'\',\''+escHtml(c.peerName||t('playerFallback'))+'\')"><div class="chat-row-av">'+ini+'</div><div class="chat-row-info"><div class="chat-row-name">'+escHtml(c.peerName||t('playerFallback'))+'</div><div class="chat-row-last">'+escHtml(c.lastText||'')+'</div></div>'+(c.unread>0?'<div class="chat-unread">'+c.unread+'</div>':'<div class="chat-row-time">'+time+'</div>')+'</div>';
     }).join('');
-  }).catch(()=>{list.innerHTML=emptyState(EMPTY_IC.chat, t('noChats'));});
+  }).catch(function(){ if(myReqId===_chatListReqId) list.innerHTML=emptyState(EMPTY_IC.chat, t('noChats')); });
 }
 function openChatWith(peerUid,peerName){
   if(!peerUid||peerUid===userUID||!db) return;
@@ -8855,7 +8891,14 @@ function _openChatWith(peerUid,peerName){
     box.innerHTML='<div class="empty-sheet">'+t('chatSendFail')+'</div>';
   });
   _chatListener={ref:ref,fn:fn};
-  if(userUID) db.ref('chatMeta/'+userUID+'/'+_chatId+'/unread').set(0).catch(()=>{});
+  // Opening a chat that's never actually had a message sent (e.g. tapped "Message" on a
+  // profile, then backed out) has no chatMeta/{myUid}/{chatId} node yet -- sendMessage is
+  // what writes the full peerUid/peerName/lastText/lastAt, and that never ran. A bare
+  // .set(0) on just the /unread leaf still creates the parent node, but with ONLY unread
+  // set -- an entry openChatList() can't render a peer name/avatar for or make tappable,
+  // since it needs peerUid. Writing peerUid/peerName alongside unread here means the entry
+  // is always complete the moment a chat is opened, message or not.
+  if(userUID) db.ref('chatMeta/'+userUID+'/'+_chatId).update({peerUid:peerUid,peerName:_chatPeerName,unread:0}).catch(()=>{});
 }
 function closeChat(){
   if(_chatListener){_chatListener.ref.off('value',_chatListener.fn);_chatListener=null;}
