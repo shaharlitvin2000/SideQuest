@@ -3752,31 +3752,6 @@ exports.adminApprovePost = functions.https.onCall(async (data, context) => {
   return { success: true };
 });
 
-// TEMPORARY diagnostic, added to investigate the feedCheckNew data-loss incident (fixed
-// client-side in this same change) -- lists the Bunny Stream library directly, independent of
-// the (now-deleted) feed/{postId} records, to check whether the underlying video files those
-// deleted posts pointed to are still recoverable. Read-only against Bunny; touches nothing.
-// Remove once the incident is closed out.
-exports.adminListBunnyVideos = functions
-  .runWith({ secrets: [bunnyApiKey] })
-  .https.onCall(async (data, context) => {
-    requireAdmin(context);
-    const apiKey = bunnyApiKey.value();
-    const res = await fetch(`https://video.bunnycdn.com/library/${BUNNY_LIBRARY_ID}/videos?orderBy=date&itemsPerPage=100`, {
-      headers: { AccessKey: apiKey, Accept: 'application/json' },
-    });
-    if (!res.ok) {
-      const txt = await res.text().catch(() => '');
-      throw new functions.https.HttpsError('internal', 'Bunny list failed: ' + res.status + ' ' + txt.slice(0, 300));
-    }
-    const list = await res.json();
-    const items = (list.items || []).map(v => ({
-      guid: v.guid, title: v.title, dateUploaded: v.dateUploaded,
-      length: v.length, status: v.status, storageSize: v.storageSize
-    }));
-    return { totalItems: list.totalItems, items };
-  });
-
 // Admin-only: flip a user's premium flag manually (for testing the premium gating).
 // Call from an admin account: firebase.functions().httpsCallable('setPremium')({ uid, value:true })
 // TODO(premium-purchase): a REAL subscription purchase must set premium server-side, never from
