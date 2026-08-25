@@ -5250,12 +5250,15 @@ function feedSlide(direction){
 
   if(!preSlot){
     preSlot=feedGetOrRenderSlot(nextPost,'');
-    preSlot.style.cssText='position:absolute;inset:0;transform:translateY('+(advancing?'100%':'-100%')+');will-change:transform;backface-visibility:hidden';
+    preSlot.style.cssText='position:absolute;inset:0;transform:translateY('+(advancing?'100%':'-100%')+');will-change:transform;backface-visibility:hidden;z-index:2';
     wrap.appendChild(preSlot);
   } else {
-    // Fix drag offset on pre-rendered slot
+    // Fix drag offset on pre-rendered slot. Also bump z-index to match curr (it was built as a
+    // neighbor, z-index:1) -- it's about to slide in and be promoted to curr, so it needs to be
+    // on top for the same reason curr always is (see feedMountPosts's z-index comment).
     preSlot.style.transition='none';
     preSlot.style.transform='translateY('+(advancing?'100%':'-100%')+')';
+    preSlot.style.zIndex='2';
   }
 
   // Start the incoming video now, off-screen, instead of waiting until the slide finishes —
@@ -5295,9 +5298,23 @@ function feedSlide(direction){
         feedPeekNext();
       if(neighborPost){
         var ns=feedGetOrRenderSlot(neighborPost,advancing?'fsl-prev':'fsl-next');
-        ns.style.cssText='position:absolute;inset:0;transform:translateY('+(advancing?'-100%':'100%')+');will-change:transform;backface-visibility:hidden';
+        ns.style.cssText='position:absolute;inset:0;transform:translateY('+(advancing?'-100%':'100%')+');will-change:transform;backface-visibility:hidden;z-index:1';
         wrap.appendChild(ns);
         feedPrimeNeighborVideo(ns);
+      }
+      // Also (re)build the neighbor still AHEAD of the new current post -- the block above only
+      // rebuilds the one behind (where we just came from). Without this, the slot the user just
+      // dragged out of already reused its old .fsl-next/.fsl-prev, but nothing ever rebuilds the
+      // one on the far side, so the very next drag in the same direction finds no live neighbor
+      // and feedApplyDrag's hasPrev/hasNext check falls back to pure elastic resistance with
+      // nothing rendered behind the current post -- no peek at all, on either direction, past
+      // the first swipe of a session.
+      var aheadPost=advancing?feedPeekNext():(feedPos>0?feedSeen[feedPos-1]:null);
+      if(aheadPost&&!wrap.querySelector(advancing?'.fsl-next':'.fsl-prev')){
+        var as=feedGetOrRenderSlot(aheadPost,advancing?'fsl-next':'fsl-prev');
+        as.style.cssText='position:absolute;inset:0;transform:translateY('+(advancing?'100%':'-100%')+');will-change:transform;backface-visibility:hidden;z-index:1';
+        wrap.appendChild(as);
+        feedPrimeNeighborVideo(as);
       }
       refreshFeedSlotFollowState();
       // Deferred one frame: feedPreloadAhead builds full DOM (incl. a <video> + .load() call) for
@@ -5670,14 +5687,18 @@ function feedMountPosts(){
   if(prevPost){
     var sp=document.createElement('div');
     sp.className='fsl-prev';
-    sp.style.cssText='position:absolute;inset:0;transform:translateY(-100%);will-change:transform;backface-visibility:hidden';
+    // z-index explicit (not just DOM order) so prev/curr/next stack identically regardless of
+    // travel direction -- curr on top of both neighbors -- instead of relying on append order,
+    // which put .fsl-next (appended last) above curr but left .fsl-prev (appended first) below
+    // it, giving the down direction a compositing seam the up direction never had.
+    sp.style.cssText='position:absolute;inset:0;transform:translateY(-100%);will-change:transform;backface-visibility:hidden;z-index:1';
     feedRenderPost(prevPost,sp);
     wrap.appendChild(sp);
     feedPrimeNeighborVideo(sp);
   }
   var sc=document.createElement('div');
   sc.id='feed-slot';
-  sc.style.cssText='position:absolute;inset:0;will-change:transform;backface-visibility:hidden';
+  sc.style.cssText='position:absolute;inset:0;will-change:transform;backface-visibility:hidden;z-index:2';
   feedRenderPost(currPost,sc);
   wrap.appendChild(sc);
 
@@ -5692,7 +5713,7 @@ function feedMountPosts(){
   if(nextPost){
     var sn=document.createElement('div');
     sn.className='fsl-next';
-    sn.style.cssText='position:absolute;inset:0;transform:translateY(100%);will-change:transform;backface-visibility:hidden';
+    sn.style.cssText='position:absolute;inset:0;transform:translateY(100%);will-change:transform;backface-visibility:hidden;z-index:1';
     feedRenderPost(nextPost,sn);
     wrap.appendChild(sn);
     feedPrimeNeighborVideo(sn);
