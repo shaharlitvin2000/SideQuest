@@ -5818,13 +5818,21 @@ function feedInitEvents(wrap){
     // how many (if any) touchmove samples landed in between, so it still catches a real flick.
     var overallVel=dy/((Date.now()-_fd.st)||1);
     var vel=Math.abs(overallVel)>Math.abs(_fd.vel)?overallVel:_fd.vel;
+    // Thresholds lowered from 50% distance / 0.22 velocity -- confirmed via CDP-instrumented
+    // on-device testing (logging every feedSlide()/feedSnapBack() call directly) that a real,
+    // unhurried swipe covering only ~25-35% of the screen height falls short of BOTH the old
+    // distance and velocity thresholds and silently snaps back with no clear feedback -- this
+    // reproduced identically regardless of where the gesture started (bottom, middle, anywhere),
+    // ruling out a hit-testing bug and pointing at the thresholds themselves being too demanding
+    // for normal, unhurried swipes. Still comfortably above TAP_SLOP (20px) so a real tap/peek
+    // still snaps back as intended.
     if(feedMode==='following'){
-      if(dy<-H*0.5||vel<-0.22){feedSlideFollowing(1);}
-      else if(dy>H*0.5||vel>0.22){feedSlideFollowing(-1);}
+      if(dy<-H*0.3||vel<-0.15){feedSlideFollowing(1);}
+      else if(dy>H*0.3||vel>0.15){feedSlideFollowing(-1);}
       else{feedSnapBack();}
     } else {
-      if(dy<-H*0.5||vel<-0.22){feedSlide(1);}
-      else if(dy>H*0.5||vel>0.22){feedSlide(-1);}
+      if(dy<-H*0.3||vel<-0.15){feedSlide(1);}
+      else if(dy>H*0.3||vel>0.15){feedSlide(-1);}
       else{feedSnapBack();}
     }
   }
