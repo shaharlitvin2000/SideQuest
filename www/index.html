@@ -5762,7 +5762,7 @@ function feedInitEvents(wrap){
   function onStart(y,x){
     if(feedAnimating)return;
     _fd.drag=true;_fd.vert=false;_fd.horiz=false;
-    _fd.sy=y;_fd.sx=x;_fd.ly=y;_fd.lt=Date.now();_fd.vel=0;
+    _fd.sy=y;_fd.sx=x;_fd.ly=y;_fd.lt=Date.now();_fd.st=_fd.lt;_fd.vel=0;
     onDoubleTap();
   }
   function onMove(y,x){
@@ -5788,13 +5788,22 @@ function feedInitEvents(wrap){
     var H=feedGetH();
     // Threshold-based like TikTok: past halfway commits to the next/prev post regardless of
     // speed; a fast flick can still commit well short of halfway (unchanged, existing behavior).
+    // _fd.vel is an exponential average built ONLY from touchmove samples -- on-device testing
+    // showed touchstart can fire with sparse or zero touchmove events before touchend arrives,
+    // which leaves _fd.vel stuck at 0 for a real, fast swipe. That silently fails both the
+    // distance and velocity checks below and falls through to feedSnapBack(), which is itself
+    // invisible since feedApplyDrag never ran either -- the swipe reads as the app just not
+    // responding. overallVel is computed straight from touchstart to touchend, independent of
+    // how many (if any) touchmove samples landed in between, so it still catches a real flick.
+    var overallVel=dy/((Date.now()-_fd.st)||1);
+    var vel=Math.abs(overallVel)>Math.abs(_fd.vel)?overallVel:_fd.vel;
     if(feedMode==='following'){
-      if(dy<-H*0.5||_fd.vel<-0.22){feedSlideFollowing(1);}
-      else if(dy>H*0.5||_fd.vel>0.22){feedSlideFollowing(-1);}
+      if(dy<-H*0.5||vel<-0.22){feedSlideFollowing(1);}
+      else if(dy>H*0.5||vel>0.22){feedSlideFollowing(-1);}
       else{feedSnapBack();}
     } else {
-      if(dy<-H*0.5||_fd.vel<-0.22){feedSlide(1);}
-      else if(dy>H*0.5||_fd.vel>0.22){feedSlide(-1);}
+      if(dy<-H*0.5||vel<-0.22){feedSlide(1);}
+      else if(dy>H*0.5||vel>0.22){feedSlide(-1);}
       else{feedSnapBack();}
     }
   }
