@@ -3646,7 +3646,7 @@ exports.updateLanguage = functions.https.onCall(async (data, context) => {
 exports.createBunnyVideo = functions
   .runWith({ secrets: [bunnyApiKey] })
   .https.onCall(async (data, context) => {
-    if (!context.auth) {
+    if (!context.auth || isAnonymousCaller(context)) {
       throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
     }
     const apiKey = bunnyApiKey.value();
