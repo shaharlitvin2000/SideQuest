@@ -3779,6 +3779,10 @@ var feedWatchTime={};  // postId -> milliseconds watched
 var feedCompletionRate={};  // postId -> % of video watched
 var feedEngagementScore={};  // calculated score for ranking
 var feedVideoCache=new Map();  // {postId: {duration, buffered}}
+var feedCommentCountCache={};  // postId -> last known comment count, so a re-rendered slot
+                                // (every swipe rebuilds at least one) shows the real number
+                                // immediately instead of the hardcoded 0 flashing until the
+                                // fresh RTDB read in loadCommentCount() resolves.
 var feedMode='foryou';  // 'foryou' or 'following'
 
 // ──── FOLLOWING FEED (SEPARATE) ────
@@ -4845,7 +4849,7 @@ function feedRenderPost(post,slot){
       +'</div>'
       +'<div class="feed-action">'
         +'<button class="feed-action-btn" id="feed-comment-btn">'+svgComment+'</button>'
-        +'<div class="feed-action-count feed-comment-num">0</div>'
+        +'<div class="feed-action-count feed-comment-num">'+(feedCommentCountCache[postId]!==undefined?feedCommentCountCache[postId]:'')+'</div>'
       +'</div>'
       +'<div class="feed-action">'
         +'<button class="feed-action-btn'+(isSaved?' saved':'')+'" id="feed-save-btn" onclick="feedSavePost(\''+postId+'\',this)">'+svgBookmark+'</button>'
@@ -9498,7 +9502,9 @@ function closeCommentSheet(e){
 function loadCommentCount(postId,el){
   if(!db||!el)return;
   db.ref('comments/'+postId).once('value').then(function(snap){
-    el.textContent=snap.numChildren()||'';
+    var n=snap.numChildren();
+    feedCommentCountCache[postId]=n;
+    el.textContent=n||'';
   }).catch(function(){});
 }
 
@@ -9519,7 +9525,7 @@ function deleteComment(id){
   db.ref('comments/'+_cmtPostId+'/'+id).remove().then(function(){
     loadCommentsFull(_cmtPostId);
     var wrap=document.getElementById('feed-wrap-foryou');
-    if(wrap){ var cn=wrap.querySelector('.feed-comment-num'); if(cn){ var v=parseInt(cn.textContent)||0; if(v>0) cn.textContent=v-1; } }
+    if(wrap){ var cn=wrap.querySelector('.feed-comment-num'); if(cn){ var v=parseInt(cn.textContent)||0; if(v>0){cn.textContent=v-1;feedCommentCountCache[_cmtPostId]=v-1;} } }
   }).catch(function(e){ toast('⚠️ '+((e&&e.message)||'')); });
 }
 function loadCommentsFull(postId){
@@ -9593,7 +9599,9 @@ function mergeWithPending(list){
 function bumpFeedCommentCount(delta){
   var wrap=document.getElementById('feed-wrap-foryou'); if(!wrap) return;
   var cn=wrap.querySelector('.feed-comment-num'); if(!cn) return;
-  var v=parseInt(cn.textContent)||0; cn.textContent=Math.max(0,v+delta);
+  var v=parseInt(cn.textContent)||0; var nv=Math.max(0,v+delta);
+  cn.textContent=nv;
+  if(_cmtPostId) feedCommentCountCache[_cmtPostId]=nv;
 }
 function renderCommentList(list){
   var el=document.getElementById('comment-list');
