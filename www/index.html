@@ -5279,7 +5279,30 @@ function feedSlide(direction,vel){
   // visible, reading as a black gap in the transition itself. Kicking it off here gives the
   // decoder the slide's duration to get past that before the video is prominently on screen.
   var preVid=preSlot.querySelector('video');
-  if(preVid){preVid.muted=true;try{preVid.currentTime=0;}catch(e){}preVid.play().catch(function(){});}
+  if(preVid){
+    preVid.muted=true;
+    // Only reset position if it's not already sitting at/near the start. A pre-built neighbor
+    // was already primed by feedPrimeNeighborVideo (play-then-pause, landing a few ms past 0) --
+    // unconditionally resetting currentTime=0 AGAIN here forces a real seek/resync through
+    // whatever the video has buffered since priming. The longer it sat as a neighbor before this
+    // swipe, the more it's buffered, so the more expensive that redundant seek is -- landing
+    // exactly at release/commit, reading as a stutter specifically when the video was "mostly
+    // loaded". Confirmed via on-device gfxinfo capture this session that real 100ms+ frame times
+    // occur with the main JS thread otherwise idle, consistent with a native seek/decoder cost
+    // this line was forcing needlessly. A genuinely cold-built video (never primed) still needs
+    // the reset since it hasn't been positioned at all yet.
+    if(preVid.currentTime>0.05){ try{preVid.currentTime=0;}catch(e){} }
+    if(preVid.paused) preVid.play().catch(function(){});
+  }
+  // Same black-flash mechanism, but for a photo post: this is the COLD-build path (preSlot didn't
+  // already exist as a pre-built neighbor -- confirmed on-device this genuinely happens, e.g. a
+  // second swipe in the same direction before the ahead-neighbor rebuild has anything to build from
+  // yet), so the <img> was only just created a few lines up and its decode hasn't started. Both
+  // .feed-wrap and .feed-post fall back to a hardcoded black background behind unrendered media --
+  // if the image isn't decoded by the time this slot becomes visible, that black shows through,
+  // which is the same failure mode as the video case above, just for a different media type.
+  var preImg=preSlot.querySelector('img.feed-media-img');
+  if(preImg&&preImg.decode) preImg.decode().catch(function(){});
 
   requestAnimationFrame(function(){requestAnimationFrame(function(){
     var tr='transform '+commitMs+'ms cubic-bezier(.25,.46,.45,.94)';
@@ -5458,19 +5481,29 @@ function feedRecordWatchTime(postId){
 // surface always has something other than black to show, whether the drag ever completes or not.
 function feedPrimeNeighborVideo(slotEl){
   var v=slotEl&&slotEl.querySelector('video');
-  if(!v||!v.paused) return;
-  // This slot was just synchronously inserted into the DOM by the caller (appendChild happens
-  // right before this call, at every call site). .feed-media-vid's box is now aspect-ratio:9/16
-  // sized via max-height:100% resolved up through .feed-post's height chain (see the letterboxing
-  // change) instead of a flat width/height:100% -- that chain isn't guaranteed resolved yet at
-  // this exact synchronous point, so play() could prime a frame onto a still-transient (possibly
-  // zero-sized) box. Reading a layout-dependent property forces the browser to settle layout
-  // first, so priming always happens against the video's real, final box.
-  void v.offsetHeight;
-  v.muted=true;
-  var p=v.play();
-  if(p&&p.then) p.then(function(){ try{v.pause();}catch(e){} }).catch(function(){});
-  else { try{v.pause();}catch(e){} }
+  if(v&&v.paused){
+    // This slot was just synchronously inserted into the DOM by the caller (appendChild happens
+    // right before this call, at every call site). .feed-media-vid's box is now aspect-ratio:9/16
+    // sized via max-height:100% resolved up through .feed-post's height chain (see the letterboxing
+    // change) instead of a flat width/height:100% -- that chain isn't guaranteed resolved yet at
+    // this exact synchronous point, so play() could prime a frame onto a still-transient (possibly
+    // zero-sized) box. Reading a layout-dependent property forces the browser to settle layout
+    // first, so priming always happens against the video's real, final box.
+    void v.offsetHeight;
+    v.muted=true;
+    var p=v.play();
+    if(p&&p.then) p.then(function(){ try{v.pause();}catch(e){} }).catch(function(){});
+    else { try{v.pause();}catch(e){} }
+  }
+  // Photo posts had no equivalent priming at all -- an <img> only gets decoded into a paintable
+  // bitmap on the browser's own schedule, which is commonly deferred until the element is about
+  // to be composited. That decode (real cost on a full-res photo on mobile hardware -- confirmed
+  // via `dumpsys gfxinfo`: 100-250ms frame times with zero corresponding JS-thread stall, meaning
+  // it's happening below the JS layer entirely) then lands exactly when the slide reveals the
+  // image, reading as a stutter. HTMLImageElement.decode() forces that work to happen now, off
+  // the critical compositing path, the same way play()-then-pause() forces a video frame early.
+  var img=slotEl&&slotEl.querySelector('img.feed-media-img');
+  if(img&&img.decode) img.decode().catch(function(){});
 }
 function feedPreloadVideo(post){
   if(!post||feedSlotCache.has(post.id)) return;
