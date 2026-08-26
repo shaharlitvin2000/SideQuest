@@ -5853,6 +5853,8 @@ function feedInitEvents(wrap){
     if(feedAnimating)return;
     _fd.drag=true;_fd.vert=false;_fd.horiz=false;
     _fd.sy=y;_fd.sx=x;_fd.ly=y;_fd.lt=Date.now();_fd.st=_fd.lt;_fd.vel=0;
+    _fd.pastThreshold=false;
+    clearTimeout(_fd.autoCommitTimer);
     // Read once per gesture, not per move -- offsetHeight forces a synchronous layout read, and
     // feedApplyDrag (called on every touchmove) already just changed transforms on 3 elements,
     // so reading it again on every move would force a reflow at touchmove frequency (60-120Hz).
@@ -5882,29 +5884,46 @@ function feedInitEvents(wrap){
     var w2=feedMode==='foryou'?document.getElementById('feed-wrap-foryou'):document.getElementById('feed-wrap-following');
     if(w2) feedApplyDrag(w2,dy);
 
-    // Commit as soon as the drag crosses the distance threshold, instead of only ever committing
-    // on release. Real usage logs (captured via the diagnostics above) caught drags held for 20
-    // and 30+ SECONDS past this exact threshold, sitting frozen mid-transition the whole time
-    // since nothing advances until touchend fires -- that's the reported "gets stuck" symptom,
-    // confirmed directly rather than guessed at. It also explains the intermittent black flash:
-    // the one cold-built (no-lead-time) transition in that same log landed immediately after the
-    // 30-second hold, consistent with an abnormally long hold leaving the pre-primed neighbor's
-    // cached state stale/evicted by the time release finally happens. Committing immediately here
-    // removes the multi-second limbo this was falling into, and should sharply cut how often the
-    // cold-build path gets hit as a side effect.
+    // Past the commit threshold, arm a short timer instead of committing this instant. Real usage
+    // logs (captured via the diagnostics above) caught drags held for 20 and 30+ SECONDS past this
+    // exact threshold, sitting frozen mid-transition the whole time since nothing advances until
+    // touchend fires -- that's the reported "gets stuck" symptom, confirmed directly rather than
+    // guessed at, and it also explains the intermittent black flash (the one cold-built,
+    // no-lead-time transition in that same log landed immediately after the 30-second hold, once
+    // the long wait had let the pre-primed neighbor's cached state go stale). But committing the
+    // INSTANT the threshold is crossed removes something real: with only the release position/
+    // velocity deciding (the original design), a user could overshoot past the threshold and pull
+    // back before releasing, canceling the commit -- reported back as swiping suddenly feeling
+    // "too easy" to trigger once that safety net was removed. A short arm-then-commit window keeps
+    // both: a real, quick swipe still releases well within it (onEnd handles that exactly as
+    // before, completely unaffected by this), while a drag merely held in place past threshold now
+    // waits at most ~450ms instead of indefinitely -- and pulling back under the threshold before
+    // the timer fires cancels it, same as it always could at release.
     if(Math.abs(dy)>_fd.H*0.3){
-      _fd.drag=false;
-      _diagPush({ev:'autocommit',dy:Math.round(dy),holdMs:now-_fd.st});
-      if(feedMode==='following'){
-        if(dy<0) feedSlideFollowing(1,_fd.vel); else feedSlideFollowing(-1,_fd.vel);
-      } else {
-        if(dy<0) feedSlide(1,_fd.vel); else feedSlide(-1,_fd.vel);
+      if(!_fd.pastThreshold){
+        _fd.pastThreshold=true;
+        _fd.autoCommitTimer=setTimeout(function(){
+          if(!_fd.drag||!_fd.pastThreshold) return;   // released, retreated, or already committed
+          var curDy=_fd.ly-_fd.sy;
+          _fd.drag=false;
+          _diagPush({ev:'autocommit',dy:Math.round(curDy),holdMs:Date.now()-_fd.st});
+          if(feedMode==='following'){
+            if(curDy<0) feedSlideFollowing(1,_fd.vel); else feedSlideFollowing(-1,_fd.vel);
+          } else {
+            if(curDy<0) feedSlide(1,_fd.vel); else feedSlide(-1,_fd.vel);
+          }
+        },450);
       }
+    } else if(_fd.pastThreshold){
+      _fd.pastThreshold=false;
+      clearTimeout(_fd.autoCommitTimer);
     }
   }
   function onEnd(y){
     if(!_fd.drag)return;
     _fd.drag=false;
+    _fd.pastThreshold=false;
+    clearTimeout(_fd.autoCommitTimer);
     var dy=y-_fd.sy;
     var H=_fd.H||feedGetH();
     var _diagHoldMs=Date.now()-_fd.st;
