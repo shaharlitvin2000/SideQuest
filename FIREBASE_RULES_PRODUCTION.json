@@ -358,6 +358,16 @@
       }
     },
 
+    "debugLogs": {
+      "$uid": {
+        ".read": "$uid === auth.uid",
+        ".write": "$uid === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
+        "updatedAt": {".validate": "newData.isNumber()"},
+        "entries": {".validate": "newData.isString() && newData.val().length < 20000"},
+        "$other": {".validate": false}
+      }
+    },
+
     "chatMeta": {
       "$uid": {
         ".read": "$uid === auth.uid",
