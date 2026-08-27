@@ -1765,6 +1765,10 @@ exports.batchVerifyPosts = functions
         return newCount;
       });
     } else {
+      // This is the actual "approve" outcome -- without it, status never leaves 'pending' and
+      // the feed UI (index.html's "Pending"/"Verified" tag) shows every post as pending forever,
+      // regardless of how long ago it actually passed the check below.
+      if (post.status !== 'verified') updates[`feed/${child.key}/status`] = 'verified';
       verified++;
     }
   });
