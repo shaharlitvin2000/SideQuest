@@ -5580,6 +5580,23 @@ function feedPeekNext(){
   if(ni>=feedShuffled.length-5&&!feedLoadingMore){
     feedLoadMorePosts();
   }
+  if(ni>=feedShuffled.length){
+    // Rebuild right now instead of returning null. feedBuildBalanced (via feedBuildUnseen) ranks
+    // each reshuffle by engagement score with only a small +/-0.5 random jitter -- not enough to
+    // overcome a real score gap, so whichever post consistently scores lowest (or highest, however
+    // the sort favors it) reliably sorts into the SAME position of every fresh block. If that
+    // happens to be the last position, this function used to return null right here, meaning that
+    // post's "ahead" neighbor could never be pre-built -- confirmed via real usage logs where one
+    // specific post was cold-built (zero lead time to prime its media) on every single occurrence,
+    // while the other two were always warm. That's the actual mechanism behind the intermittent
+    // black flash, not a generic "every Nth swipe". feedIdx is set to one before this block's
+    // start (instead of the usual 0) so feedSlide's own feedIdx++ lands on the exact same index
+    // this peek just used, keeping the neighbor that gets pre-built in sync with what the user
+    // actually lands on when they get there.
+    feedShuffled=feedBuildUnseen(feedAllPosts.length?feedAllPosts:feedDisplayPosts);
+    feedIdx=-1;
+    ni=0;
+  }
   return ni<feedShuffled.length?feedShuffled[ni]:null;
 }
 
@@ -5804,6 +5821,14 @@ function feedApplyDrag(wrap,dy){
   // its neighbor at any drag distance, showing as a black band since nothing else paints behind
   // the feed wrap. feedGetH()/feedSnapBack() already use offsetHeight for the same reason.
   var h=wrap.offsetHeight;
+  // Clamp to a full slot height either way. Past that, a neighbor is already fully revealed --
+  // any further raw finger travel (a big, fast swipe covering close to a full screen, e.g.
+  // releasing up near the top of the viewport) used to push it PAST its resting position with
+  // nothing rendered beyond, showing as a rough/black edge for the rest of the drag even though
+  // the arm-then-commit timer (450ms) gives a real fast swipe plenty of room to keep dragging
+  // that far before it fires. Clamping keeps the neighbor pinned at its fully-revealed position
+  // instead of overshooting it.
+  if(adj>h) adj=h; else if(adj<-h) adj=-h;
   // Use simpler transforms for GPU acceleration
   if(prev) prev.style.transform='translate3d(0,'+(adj-h)+'px,0)';
   if(curr) curr.style.transform='translate3d(0,'+adj+'px,0)';
