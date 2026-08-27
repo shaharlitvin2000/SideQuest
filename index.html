@@ -1269,7 +1269,13 @@ svg.ic-lg{width:19px;height:19px}
 .feed-loading{display:flex;align-items:center;justify-content:center;height:100%;background:#000}
 .feed-loading-spinner,.spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:flSpin .7s linear infinite}
 @keyframes flSpin{to{transform:rotate(360deg)}}
-.feed-no-media{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:var(--bg3);font-size:72px}
+/* Was a flat var(--bg3) (#1F1F24) fill -- on a phone screen, at a glance during a fast drag,
+   that reads as "the screen went black" rather than "a text-only mission post", which is very
+   likely the real explanation behind the long-running intermittent "black flash" reports: a
+   large/fast swipe revealing one of these (no photo/video attached) landed on an almost-entirely
+   dark frame with only a small centered icon. A warm radial gradient using the app's own accent
+   makes this read as a deliberate card instead. */
+.feed-no-media{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 90% at 50% 40%,var(--accent-soft),var(--bg3));font-size:72px}
 
 /* ── FEED USER PROFILE ── */
 .fpp-overlay{position:fixed!important;inset:0!important;z-index:10150!important;background:rgba(0,0,0,.35);display:none;align-items:flex-end;justify-content:center;-webkit-backdrop-filter:blur(2.5px);backdrop-filter:blur(2.5px)}
@@ -4853,7 +4859,7 @@ function feedRenderPost(post,slot){
     media='<div class="feed-blur-bg" style="background-image:url(\''+escHtml(post.mediaURL)+'\')"></div>'
          +'<img class="feed-media-img" src="'+escHtml(post.mediaURL)+'" alt="" draggable="false">';
   } else {
-    media='<div class="feed-no-media"><svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:var(--faint)"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></div>';
+    media='<div class="feed-no-media"><svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></div>';
   }
   var isMyPost=(postUid===userUID);
   var iFollow=!isMyPost&&_myFollowingSet.has(postUid);
@@ -5771,12 +5777,19 @@ function feedMountPosts(){
   if(!wrap) return;
   wrap.style.paddingTop='50px';  // For new tab bar
   wrap.querySelectorAll('video').forEach(function(v){v.pause();});
-  // Only update if actually changed
-  var prevId=wrap._lastFeedPos;
-  if(prevId===feedPos&&wrap.querySelector('#feed-slot')){return;}
-  wrap._lastFeedPos=feedPos;
-  wrap.innerHTML='';
   if(feedPos<0||!feedSeen[feedPos]) return;
+  // Only update if the post actually changed -- was keyed on the raw feedPos index, not the post
+  // itself. feedSeen gets reset (e.g. loadFeed() re-running, such as a real double
+  // onAuthStateChanged fire on cold launch, confirmed via CDP inspection) while feedPos lands back
+  // on the same index by coincidence -- this then wrongly skipped remounting, leaving a stale post
+  // on screen while feedSeen/feedPos had already moved on to a different one internally. Any swipe
+  // from there computes its neighbor/transition relative to the post the app THINKS is showing,
+  // not the one actually on screen -- a very plausible source of exactly the "wrong/black content
+  // reveal mid-drag" symptom reported.
+  var lastId=wrap._lastFeedPostId;
+  if(lastId===feedSeen[feedPos].id&&wrap.querySelector('#feed-slot')){return;}
+  wrap._lastFeedPostId=feedSeen[feedPos].id;
+  wrap.innerHTML='';
   var prevPost=feedPos>0?feedSeen[feedPos-1]:null;
   var currPost=feedSeen[feedPos];
   var nextPost=feedPeekNext();
