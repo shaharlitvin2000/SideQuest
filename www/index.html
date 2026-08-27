@@ -3404,8 +3404,9 @@ function _handleGoogleSignIn(cred,consentGiven){
   const isNewUser=!!(cred.additionalUserInfo&&cred.additionalUserInfo.isNewUser);
   if(isNewUser&&!consentGiven){
     // A brand-new account was just created via Google without the required age/terms consent --
-    // e.g. via the Log In tab, where the consent checkbox is hidden and the pre-check in
-    // doGoogle() never runs. Undo the account rather than let an unconsented signup through.
+    // the proactive check in doGoogle() should already have caught this in normal use, this is
+    // the backstop for whatever slips past it. Undo the account rather than let an unconsented
+    // signup through.
     setAuthLoading(false);
     const u=cred.user;
     Promise.resolve(u&&u.delete?u.delete():null).catch(function(){}).then(function(){
@@ -3425,13 +3426,14 @@ function _handleGoogleSignIn(cred,consentGiven){
 }
 function doGoogle(){
   if(!auth){toast(t('noConnection'));return;}
-  // Age + terms consent applies to Google too: on the Sign Up tab the checkbox is visible — check
-  // it here for fast feedback before opening the OAuth flow. The Log In tab hides the checkbox
-  // (offsetParent null) so this alone doesn't catch a brand-new account created from that tab --
-  // _handleGoogleSignIn's isNewUser check below is what actually closes that bypass.
+  // Age + terms consent applies to Google too. The checkbox lives outside both #auth-reg/#auth-log
+  // (shared, right beside the Google button) so it's visible on whichever tab the user is on --
+  // check it here for fast feedback before opening the OAuth flow. _handleGoogleSignIn's isNewUser
+  // check below is still the real backstop (covers the consent element missing/hidden for any
+  // reason), but shouldn't be the ONLY gate a user actually sees in normal use.
   const consent=document.getElementById('reg-consent');
   const consentGiven=!!(consent&&consent.checked);
-  if(consent && consent.offsetParent!==null && !consentGiven){
+  if(!consentGiven){
     const errConsent=document.getElementById('err-consent');
     if(errConsent) errConsent.style.display='block';
     return;
