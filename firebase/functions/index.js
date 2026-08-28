@@ -3023,12 +3023,12 @@ exports.setRoomMission = functions.https.onCall(async (data, context) => {
   return { success: true, changed: changed };
 });
 
-// Powers the "Popular rooms" quick-join list on the Missions tab. Reads the whole rooms/ tree
-// server-side (Admin SDK) so the client never has to -- rooms/ is readable by any authenticated
-// user today, but pulling the entire tree just to rank three rows client-side doesn't scale and
-// leaks every room's roster to every viewer. Open to guests too (browsing, not joining, is fine
-// for anonymous sessions -- the actual join still goes through roomJoinByCode() -> requireRealAccount()
-// client-side and the existing rooms/$code/members write rule server-side).
+// Powers the "Popular rooms" quick-join list on the Missions tab. roomMemberCounts/{code} is a
+// maintained counter (see onRoomMemberJoined/onRoomMemberLeft below), not a full scan of rooms/ --
+// that used to read every room's entire chat history and post list server-side just to rank 3 rows
+// by member count, which gets more expensive with every room that exists, independent of how big
+// any single one is. Not writable or readable by clients at all (no rule for it -- root is
+// deny-by-default, only the Admin SDK touches it), so no rule changes needed to add it.
 exports.getTopRooms = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
   // Rooms are fully off-limits to guests now -- including just browsing which ones are active.
@@ -3036,25 +3036,35 @@ exports.getTopRooms = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
 
-  const snap = await db.ref('rooms').once('value');
-  const rooms = snap.val() || {};
+  const countsSnap = await db.ref('roomMemberCounts').orderByValue().limitToLast(3).once('value');
+  const codes = [];
+  countsSnap.forEach(child => { if ((child.val() || 0) > 0) codes.push(child.key); });
+  codes.reverse();   // orderByValue()/limitToLast ascends -- highest count first
 
-  const list = Object.keys(rooms).map(code => {
-    const r = rooms[code] || {};
-    const meta = r.meta || {};
-    const memberCount = r.members ? Object.keys(r.members).length : 0;
+  const metas = await Promise.all(codes.map(code => db.ref(`rooms/${code}/meta`).once('value')));
+  const list = codes.map((code, i) => {
+    const meta = metas[i].val() || {};
     return {
       code: code,
       mission: String(meta.mission || '').slice(0, 140),
       hostName: String(meta.hostName || '').slice(0, 40),
-      memberCount: memberCount
+      memberCount: countsSnap.child(code).val() || 0
     };
-  }).filter(r => r.memberCount > 0)
-    .sort((a, b) => b.memberCount - a.memberCount)
-    .slice(0, 3);
+  }).filter(r => r.mission || r.hostName);   // meta gone (room deleted) but counter hadn't caught up yet
 
   return { rooms: list };
 });
+
+// roomMemberCounts/{code} is the maintained index getTopRooms reads instead of scanning rooms/ --
+// see its own comment. Kept in sync by these two triggers rather than derived from
+// rooms/{code}/members' own child count at read time, for the same reason totalPosts/totalUsers
+// elsewhere in this file are counters and not live counts: paying the small write-time cost here
+// beats paying a full scan on every read.
+exports.onRoomMemberJoined = functions.database
+  .ref('rooms/{roomCode}/members/{uid}')
+  .onCreate(async (snap, context) => {
+    await db.ref(`roomMemberCounts/${context.params.roomCode}`).transaction(v => (v || 0) + 1);
+  });
 
 // A member leaving without a clean roomClose() call -- the app killed, crashed, network dropped,
 // battery died -- is normal, everyday mobile behavior, not a rare edge case, and gets more likely
@@ -3072,10 +3082,21 @@ exports.onRoomMemberLeft = functions.database
     const roomCode = context.params.roomCode;
     const leftUid = context.params.uid;
 
+    const countRef = db.ref(`roomMemberCounts/${roomCode}`);
+    const countTxn = await countRef.transaction(v => Math.max(0, (v || 0) - 1));
+    const remaining = countTxn.committed ? (countTxn.snapshot.val() || 0) : null;
+
     const membersSnap = await db.ref(`rooms/${roomCode}/members`).once('value');
     if (!membersSnap.exists() || membersSnap.numChildren() === 0) {
       await db.ref(`rooms/${roomCode}`).remove().catch(() => {});
+      await countRef.remove().catch(() => {});
       return;
+    }
+    // Defensive resync -- the counter should already match membersSnap's real count, but if it
+    // ever drifted (a missed trigger, a transaction that lost its race), correct it here rather
+    // than let a wrong number linger and skew the popular-rooms ranking indefinitely.
+    if (remaining !== null && remaining !== membersSnap.numChildren()) {
+      await countRef.set(membersSnap.numChildren()).catch(() => {});
     }
 
     const metaSnap = await db.ref(`rooms/${roomCode}/meta`).once('value');
