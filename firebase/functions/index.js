@@ -2767,6 +2767,13 @@ exports.sendMessage = functions.https.onCall(async (data, context) => {
   if (!toUid || toUid === uid) {
     throw new functions.https.HttpsError('invalid-argument', 'Invalid recipient');
   }
+  // This was the one messaging write endpoint with no abuse-score gate at all -- comments, room
+  // chat, likes, follows... everything else already has one. A DM flood is a much more direct,
+  // personal "issue in the chat" than a room one: it lands one-on-one in a specific person's inbox
+  // rather than a shared room, with no other member around to see it happening.
+  if ((await checkAbuseScore(uid)).blocked) {
+    throw new functions.https.HttpsError('permission-denied', 'Too many messages. Please wait a moment.');
+  }
   if (isImg) {
     if (img.length >= 600) {
       throw new functions.https.HttpsError('invalid-argument', 'Invalid image');
@@ -2779,6 +2786,7 @@ exports.sendMessage = functions.https.onCall(async (data, context) => {
       throw new functions.https.HttpsError('invalid-argument', 'Message contains inappropriate content');
     }
   }
+  await addAbuseScore(uid, 2, 'chat_message');
 
   // Recipient must exist and must not have blocked the sender. "DMs from people I follow
   // only" was previously enforced only in the client's openChatWith() gate — that's a UX
