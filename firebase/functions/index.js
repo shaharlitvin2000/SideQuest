@@ -2943,9 +2943,18 @@ exports.sendRoomChat = functions.https.onCall(async (data, context) => {
   if (!text) {
     throw new functions.https.HttpsError('invalid-argument', 'Message is empty');
   }
+  // Every other write endpoint in this file (comments, likes, follows, feed posts...) is gated by
+  // the shared abuse-score budget -- this was the one write path a single user could hammer
+  // unlimited, no cooldown at all, unlike everywhere else. Matters more here than most: a busy
+  // room with 100 people means a flood from even one bad actor hits everyone's live listener at
+  // once (see roomOpen()'s .on('value') on rooms/{code}/chat client-side).
+  if ((await checkAbuseScore(uid)).blocked) {
+    throw new functions.https.HttpsError('permission-denied', 'Too many messages. Please wait a moment.');
+  }
   if (hasHarmfulContent(text)) {
     throw new functions.https.HttpsError('invalid-argument', 'Message contains prohibited content');
   }
+  await addAbuseScore(uid, 2, 'room_chat');
 
   const [bannedSnap, userSnap] = await Promise.all([
     db.ref(`rooms/${roomCode}/banned/${uid}`).once('value'),
@@ -3046,6 +3055,43 @@ exports.getTopRooms = functions.https.onCall(async (data, context) => {
 
   return { rooms: list };
 });
+
+// A member leaving without a clean roomClose() call -- the app killed, crashed, network dropped,
+// battery died -- is normal, everyday mobile behavior, not a rare edge case, and gets more likely
+// the more people are in a room. onDisconnect() (registered client-side in roomOpen()) is what
+// actually removes them when that happens, since no client code runs after the connection is
+// gone -- this reacts to that removal (or an ordinary graceful leave/kick, same trigger either
+// way): keeps host handoff and empty-room cleanup working even when nobody's own client is around
+// to run it. Centralizing this server-side (rather than only in the leaving client's own
+// roomClose(), which is what this replaces) closes the real gap: an abrupt host disconnect used
+// to never reassign at all, permanently stranding the room with a phantom host -- no one could
+// ever set the mission or gain mod again.
+exports.onRoomMemberLeft = functions.database
+  .ref('rooms/{roomCode}/members/{uid}')
+  .onDelete(async (snap, context) => {
+    const roomCode = context.params.roomCode;
+    const leftUid = context.params.uid;
+
+    const membersSnap = await db.ref(`rooms/${roomCode}/members`).once('value');
+    if (!membersSnap.exists() || membersSnap.numChildren() === 0) {
+      await db.ref(`rooms/${roomCode}`).remove().catch(() => {});
+      return;
+    }
+
+    const metaSnap = await db.ref(`rooms/${roomCode}/meta`).once('value');
+    const meta = metaSnap.val();
+    if (!meta || meta.host !== leftUid) return;   // not the host leaving -- nothing else to do
+
+    let best = null;
+    membersSnap.forEach(child => {
+      const v = child.val() || {};
+      const at = v.at || 0;
+      if (!best || at < best.at) best = { uid: child.key, name: v.name || '?', at };
+    });
+    if (best) {
+      await db.ref(`rooms/${roomCode}/meta`).update({ host: best.uid, hostName: best.name }).catch(() => {});
+    }
+  });
 
 exports.editFeedCaption = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
@@ -3744,10 +3790,13 @@ exports.adminDeletePost = functions
     return { success: true };
   });
 
-// Admin-only: approve a pending user upload so it becomes visible in the public feed.
-// User-uploaded videos have no automated content-moderation check (no image/video analysis) —
-// until one exists, every upload stays invisible to other users (approved:false, checked by the
-// client's isSafePost()) until an admin looks at it here and flips this.
+// Post-hoc moderation (changed from pre-approval on 2026-08-28, at explicit request): a fresh
+// user upload is visible in the feed immediately (see the client's isSafePost()) -- there's still
+// no automated content-moderation check on the actual media (no image/video analysis), so this is
+// the real check, it just now happens after the post is already live rather than before. "approve"
+// here means "reviewed, leave it up" (clears it from the admin panel's queue); adminDeletePost
+// below is the actual moderation action (block/remove) an admin takes on something that shouldn't
+// stay up.
 exports.adminApprovePost = functions.https.onCall(async (data, context) => {
   requireAdmin(context);
   const postId = typeof data?.postId === 'string' ? data.postId : '';
@@ -3755,6 +3804,41 @@ exports.adminApprovePost = functions.https.onCall(async (data, context) => {
   await db.ref(`feed/${postId}/approved`).set(true);
   return { success: true };
 });
+
+// Post-hoc moderation means content is public before a human ever looks at it -- the only thing
+// keeping that exposure window short is an admin actually noticing there's something new to
+// review, so a fresh upload pushes a notification to the admin(s) instead of relying on someone
+// remembering to check the panel. Triggers on approved specifically (not the whole feed/{postId}
+// node) so this doesn't fire on every view/like increment -- only on the "needs review" edge
+// (creation via createFeedPost, or an existing post gaining media via updatePostMedia), not when
+// adminApprovePost flips it back to true or on a redundant rewrite of the same false value.
+exports.notifyAdminNewUpload = functions.database
+  .ref('feed/{postId}/approved')
+  .onWrite(async (change, context) => {
+    const after = change.after.val();
+    const before = change.before.exists() ? change.before.val() : undefined;
+    if (after !== false || before === false) return;
+
+    const postId = context.params.postId;
+    const postSnap = await db.ref(`feed/${postId}`).once('value');
+    const post = postSnap.val();
+    if (!post) return;
+
+    const what = post.mediaType === 'video' ? 'a video' : 'a photo';
+    const body = `${post.username || 'A user'} uploaded ${what}`
+      + (post.missionTitle ? ` for "${post.missionTitle}"` : '') + ' — tap to review';
+
+    await Promise.all(ADMIN_EMAILS.map(async (email) => {
+      try {
+        const adminUser = await admin.auth().getUserByEmail(email);
+        await sendPushTo(adminUser.uid, '🔍 New upload to review', body, { type: 'admin_review', postId });
+      } catch (e) {
+        // Admin has no account yet, or no push token registered -- not an error worth failing the
+        // trigger over.
+        console.warn('[Push] admin notify failed for', email, e.message);
+      }
+    }));
+  });
 
 // Admin-only: flip a user's premium flag manually (for testing the premium gating).
 // Call from an admin account: firebase.functions().httpsCallable('setPremium')({ uid, value:true })
