@@ -1208,8 +1208,13 @@ svg.ic-lg{width:19px;height:19px}
 .pf-bell-btn svg{width:21px;height:21px}
 .feed-pts-tag{font-size:13px;color:#fff;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,.6);margin-bottom:3px}
 .feed-ts{font-size:11px;color:rgba(255,255,255,.42)}
-.feed-rating-row{display:flex;align-items:center;gap:8px;margin:4px 0 3px;pointer-events:all}
-.feed-rating-label{font-size:11px;color:rgba(255,255,255,.75);text-shadow:0 1px 4px rgba(0,0,0,.6)}
+/* Was plain text floating over the video, same visual weight as the caption/mission-title above
+   it -- easy to read as more overlay text rather than a tappable control, confirmed as the
+   reason it wasn't found. A dark pill background + border gives it its own visual boundary (the
+   label bolder/brighter too), same "this is a control, not a caption" language the rest of the
+   feed overlay already uses for its other tappable chips. */
+.feed-rating-row{display:flex;align-items:center;gap:8px;margin:4px 0 3px;padding:5px 10px;width:fit-content;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.16);border-radius:var(--r-full);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);pointer-events:all}
+.feed-rating-label{font-size:11.5px;font-weight:700;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 .feed-rating-stars{display:flex;direction:ltr}
 .feed-star{background:none;border:none;padding:2px;color:var(--gold,#f0c94a);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .feed-star:active{transform:scale(.85)}
