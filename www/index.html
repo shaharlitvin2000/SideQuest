@@ -5901,8 +5901,16 @@ function feedApplyDrag(wrap,dy){
   var hasPrev=!!wrap.querySelector('.fsl-prev');
   var hasNext=!!wrap.querySelector('.fsl-next');
   var adj=dy;
-  if(dy>0&&!hasPrev) adj=Math.sqrt(Math.abs(dy))*4;
-  if(dy<0&&!hasNext) adj=-Math.sqrt(Math.abs(dy))*4;
+  // Capped at a small fixed distance (was unbounded sqrt(dy)*4 -- the clamp below is sized for the
+  // hasPrev/hasNext=true case, way too large to ever engage here: a real drag would need to cover
+  // tens of thousands of px to reach it). At the very top of a session (feedPos 0, nothing to peek
+  // at) this let even a normal energetic drag pull the current post ~80-90px down, opening a
+  // visible gap of black above it before snapping back -- confirmed via a real captured drag
+  // (frame-by-frame: content visibly dips down, then returns) that this is exactly what read as
+  // an unwanted "overshoot/bounce". A firm, small give here still signals "you've hit the edge"
+  // without it looking like a spring/bounce.
+  if(dy>0&&!hasPrev) adj=Math.min(Math.sqrt(Math.abs(dy))*4,36);
+  if(dy<0&&!hasNext) adj=-Math.min(Math.sqrt(Math.abs(dy))*4,36);
   var prev=wrap.querySelector('.fsl-prev');
   var curr=wrap.querySelector('#feed-slot');
   var next=wrap.querySelector('.fsl-next');
