@@ -541,7 +541,7 @@ img,video{max-width:100%}
 .ep-avatar-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;margin:8px 0 18px}
 .ep-avatar{width:84px;height:84px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-family:var(--font);font-size:34px;font-weight:700;color:#fff;cursor:pointer;overflow:hidden}
 .ep-avatar-btn{background:none;border:none;color:var(--accent);font-family:var(--font);font-size:13px;font-weight:600;cursor:pointer}
-.feed-search-btn{margin-inline-start:auto;background:none;border:none;color:#fff;cursor:pointer;padding:6px;display:flex;align-items:center}
+.feed-search-btn{margin-inline-start:auto;background:none;border:none;color:#fff;cursor:pointer;padding:6px;display:flex;align-items:center;pointer-events:auto}
 .feed-search-btn svg{width:22px;height:22px}
 .search-header{display:flex;align-items:center;gap:10px;padding:8px 16px 12px}
 .search-header .inp{flex:1}
@@ -1249,9 +1249,16 @@ svg.ic-lg{width:19px;height:19px}
 .feed-pause-icon{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:56px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:3;filter:drop-shadow(0 2px 8px rgba(0,0,0,.6))}
 .feed-pause-icon svg{width:56px;height:56px;display:block}
 .feed-pause-icon.show{opacity:1}
-.feed-top-bar{position:absolute;top:0;left:0;right:0;z-index:20;pointer-events:auto;padding-top:env(safe-area-inset-top,0px);background:linear-gradient(180deg,rgba(0,0,0,.55),transparent)}
+/* pointer-events:none here (was :auto) -- this bar's own box spans the full width and, with its
+   height (50px tabs + safe-area padding), almost entirely contains .feed-mute-btn's position
+   (top:14px, z-index:5 vs this bar's z-index:20). With :auto here, the bar's own EMPTY space
+   (everywhere that isn't literally a tab or the search button) was intercepting taps aimed at the
+   mute button underneath before they ever reached it -- not just a visual overlap, a real dead
+   zone on the mute button's actual hit area. Re-enabled per-child on .feed-tab/.feed-search-btn,
+   the only genuinely interactive things in here, so those keep working exactly as before. */
+.feed-top-bar{position:absolute;top:0;left:0;right:0;z-index:20;pointer-events:none;padding-top:env(safe-area-inset-top,0px);background:linear-gradient(180deg,rgba(0,0,0,.55),transparent)}
 .feed-tabs{display:flex;align-items:center;height:50px;padding:0 20px;gap:24px}
-.feed-tab{font-size:14px;font-weight:600;color:rgba(255,255,255,.65);text-shadow:0 1px 4px rgba(0,0,0,.7);cursor:pointer;padding:12px 0;border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap}
+.feed-tab{font-size:14px;font-weight:600;color:rgba(255,255,255,.65);text-shadow:0 1px 4px rgba(0,0,0,.7);cursor:pointer;padding:12px 0;border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap;pointer-events:auto}
 .feed-tab.active{color:#fff;border-bottom-color:var(--accent)}
 .feed-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:14px;color:var(--muted);padding:40px 24px}
 .feed-empty-icon{font-size:56px;opacity:.6}
@@ -5925,17 +5932,25 @@ function feedInitEvents(wrap){
   wrap._feedInited=true;
 
   // Double tap to like anywhere on video
-  var lastTap=0;
-  function onDoubleTap(){
+  var lastTap=0, lastTapX=0, lastTapY=0;
+  function onDoubleTap(x,y){
     var now=Date.now();
-    if(now-lastTap<300){
+    // Was time-only (<300ms since the last touch, anywhere on screen) -- any two ordinary quick
+    // swipes in a row, or a swipe immediately followed by an unrelated tap, landed within that
+    // window plenty often during normal fast browsing and silently liked whatever post happened
+    // to be showing, with no actual double-tap intended. Reported back directly as liking feeling
+    // "too easy". Now also requires the two touches to be close together in POSITION -- 60px is
+    // generous for a real double-tap's natural finger drift, tight enough to exclude two touches
+    // that started in genuinely different places.
+    var closeEnough=Math.abs(x-lastTapX)<60 && Math.abs(y-lastTapY)<60;
+    if(now-lastTap<300 && closeEnough){
       var postId=feedMode==='foryou'?feedSeen[feedPos]?.id:followingSeen[followingPos]?.id;
       if(postId){
         var slot=wrap.querySelector('#feed-slot');
         feedDoubleTapLike(slot,postId);
       }
     }
-    lastTap=now;
+    lastTap=now; lastTapX=x; lastTapY=y;
   }
 
   function onStart(y,x){
@@ -5950,7 +5965,7 @@ function feedInitEvents(wrap){
     _fd.H=feedGetH();
     _diagLastMoveLog=_fd.st;
     _diagPush({ev:'start',y:Math.round(y)});
-    onDoubleTap();
+    onDoubleTap(x,y);
   }
   function onMove(y,x){
     if(!_fd.drag||feedAnimating)return;
