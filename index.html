@@ -1578,7 +1578,14 @@ svg.ic-lg{width:19px;height:19px}
        on-device this is exactly what was happening. Now enforced up front, identically, on
        whichever tab and whichever sign-in method the user actually uses. -->
   <label class="auth-consent"><input type="checkbox" id="reg-consent"><span id="consent-text"></span></label>
-  <div class="auth-error" id="err-consent" data-i="errConsent" style="margin:-6px 0 8px">Please confirm you are 13+ and agree to the terms</div>
+  <!-- The negative top margin here (was -6px) is a leftover from when this checkbox lived
+       squeezed inside the long form below -- confirmed on-device it pulls this right up against
+       the consent label's own last line above it (both warm red/orange tones in this dark theme),
+       with barely a gap, reading as one crowded, blurred-together block rather than two distinct
+       pieces of text. Reported back as the error being "blurry/unclear". Plenty of room here now
+       that the checkbox has its own dedicated spot beside the Google button, so a normal positive
+       gap instead. -->
+  <div class="auth-error" id="err-consent" data-i="errConsent" style="margin:6px 0 8px">Please confirm you are 13+ and agree to the terms</div>
   <div class="auth-or" data-i="or">or</div>
 
   <div id="auth-reg">
