@@ -2474,7 +2474,18 @@ setTimeout(()=>{
   if(el && el.classList.contains('active')){
     console.warn('[LOADING] force-hiding after 6s timeout');
     hideLoading();
-    try{ bootToAuth(); }catch(e){ showPage('p-auth'); }
+    // If auth already resolved by now (userUID set), the slow part was finishLoad()'s own data
+    // loading, not auth itself -- that's still running in the background and will finish setting
+    // up the feed/UI whenever it does. bootToAuth() here would blow that away: it signs in a
+    // BRAND NEW anonymous user on top of an already-identified real session purely because
+    // loading it happened to be slow. Confirmed this is a real, reproducible failure mode (a cold
+    // start slow enough to cross 6s -- e.g. right after the app was killed and relaunched -- ends
+    // with a fresh guest account instead of the real one that was genuinely on its way in),
+    // not a hypothetical. Only fall back to the guest-browsing boot path when auth genuinely
+    // hasn't told us anything at all yet after 6 full seconds.
+    if(!userUID){
+      try{ bootToAuth(); }catch(e){ showPage('p-auth'); }
+    }
   }
 },6000);
 
