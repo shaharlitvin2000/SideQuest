@@ -2495,26 +2495,32 @@ function hideLoading(){
   if(el){el.style.display='none';el.classList.remove('active');}
 }
 
-// Force-hide loading after 6s no matter what
+// Force-hide loading after 6s no matter what -- purely cosmetic (lets the UI become visible
+// even if finishLoad()'s own data reads are still slow), safe to do unconditionally.
 setTimeout(()=>{
   const el=document.getElementById('p-loading');
   if(el && el.classList.contains('active')){
     console.warn('[LOADING] force-hiding after 6s timeout');
     hideLoading();
-    // If auth already resolved by now (userUID set), the slow part was finishLoad()'s own data
-    // loading, not auth itself -- that's still running in the background and will finish setting
-    // up the feed/UI whenever it does. bootToAuth() here would blow that away: it signs in a
-    // BRAND NEW anonymous user on top of an already-identified real session purely because
-    // loading it happened to be slow. Confirmed this is a real, reproducible failure mode (a cold
-    // start slow enough to cross 6s -- e.g. right after the app was killed and relaunched -- ends
-    // with a fresh guest account instead of the real one that was genuinely on its way in),
-    // not a hypothetical. Only fall back to the guest-browsing boot path when auth genuinely
-    // hasn't told us anything at all yet after 6 full seconds.
-    if(!userUID){
-      try{ bootToAuth(); }catch(e){ showPage('p-auth'); }
-    }
   }
 },6000);
+// Separate, much more patient timer for the actual guest-fallback DECISION (bootToAuth(), which
+// for a returning user immediately signs in a brand new anonymous account). Originally this used
+// the same 6s mark gated on `!userUID`, but userUID starts as '' (falsy) and only becomes the
+// real uid once onAuthStateChanged fires -- so the guard did nothing to protect against auth
+// ITSELF being the slow part, only the case where auth had already resolved and finishLoad()'s
+// downstream reads were what dragged. Measured live on a genuine cold start (force-stopped, then
+// relaunched -- full WebView/IndexedDB/Firebase/network reinit from scratch): auth didn't resolve
+// to the real, already-persisted account until ~13s in, well past the old 6s cutoff -- and in an
+// earlier run of the exact same scenario, the race went the other way and a fresh anonymous
+// session won instead, silently replacing the real one. 20s gives real cold-start auth resolution
+// enough headroom while still falling back reasonably for a truly session-less launch.
+setTimeout(()=>{
+  if(!userUID){
+    console.warn('[AUTH] no session after 20s -- falling back to guest boot');
+    try{ bootToAuth(); }catch(e){ showPage('p-auth'); }
+  }
+},20000);
 
 // ══════════ TRANSLATION ══════════
 function t(key){var s=(T[curLang]&&T[curLang][key])||T['en'][key]||key;if(typeof s==='string'){s=s.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu,'').replace(/ {2,}/g,' ').trim();}return s;}
