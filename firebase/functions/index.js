@@ -277,6 +277,41 @@ function hasHarmfulContent(text) {
   }
   return false;
 }
+// ══════════ PROFANITY (mission-title specific) ══════════
+// Distinct from HARMFUL_KEYWORDS above: general vulgar/curse words aren't necessarily hateful,
+// dangerous, or sexual-content in the sense those categories mean, but a mission title is a public,
+// prominent, always-visible field (unlike e.g. a comment) that שחר wants hard-blocked from profanity
+// specifically -- e.g. "זין". Reuses the exact same normalize/tokenize/affix-match machinery as
+// hasHarmfulContent above. Deliberately excludes common Hebrew words that are ALSO ordinary vocabulary
+// (כוס="cup", זבל="garbage", כלבה="female dog", דפוק="broken") -- as bare keywords those would
+// false-positive block plausible dare-mission phrasing ("drink a cup of water", "the wifi is broken");
+// the compound-phrase form below still catches the actual curse use of one of them without that risk.
+// ⚠️ KEEP THIS BLOCK IDENTICAL in index.html and firebase/functions/index.js -- same reason as above.
+const PROFANITY_KEYWORDS = [
+  'fuck','fucking','fucker','motherfucker','shit','bullshit','asshole','dick','dickhead','pussy','cunt','douchebag','twat','wanker','bastard','slut','whore',
+  'זין','חרא','מניאק',
+  'كس','زب'
+];
+const PROFANITY_PHRASES = ['כוס אמק','كس امك'];
+function hasProfanity(text) {
+  const base = _modNorm(text);
+  if (!base) return false;
+  const spaced = ' ' + base.replace(_MOD_SEP, ' ').trim() + ' ';
+  const tokens = spaced.split(' ');
+  for (const raw of PROFANITY_KEYWORDS) {
+    const kw = _modKw(raw);
+    if (!kw) continue;
+    for (let t = 0; t < tokens.length; t++) {
+      const tok = tokens[t];
+      if (tok && !MOD_ALLOWLIST.has(tok) && _modAffixHit(tok, kw)) return true;
+    }
+  }
+  for (const raw of PROFANITY_PHRASES) {
+    const kw = _modKw(raw);
+    if (kw && spaced.indexOf(kw) >= 0) return true;
+  }
+  return false;
+}
 
 // Helper: Check email verification for user actions
 function validateEmailVerified(context) {
@@ -2998,7 +3033,7 @@ exports.setRoomMission = functions.https.onCall(async (data, context) => {
   if (!roomCode || !mission || !isValidRoomCode(roomCode)) {
     throw new functions.https.HttpsError('invalid-argument', 'Room code and mission required');
   }
-  if (hasHarmfulContent(mission)) {
+  if (hasHarmfulContent(mission) || hasProfanity(mission)) {
     throw new functions.https.HttpsError('invalid-argument', 'Mission text contains prohibited content');
   }
 
