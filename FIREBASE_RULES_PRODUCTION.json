@@ -265,8 +265,9 @@
       "$reportId": {
         ".validate": "newData.hasChildren(['byUid','reportedUid','reason','createdAt'])",
         "byUid": {".validate": "newData.val() === auth.uid || auth.token.email === 'shahar070510@gmail.com'"},
-        "reason": {".validate": "newData.val() === 'harassment' || newData.val() === 'spam' || newData.val() === 'abuse' || newData.val() === 'inappropriate' || newData.val() === 'hate_speech' || newData.val() === 'scam' || newData.val() === 'auto_low_rating' || newData.val() === 'nudity' || newData.val() === 'violence'"},
-        "status": {".validate": "(newData.val() === 'pending' || newData.val() === 'reviewed' || newData.val() === 'actioned') && (auth.token.email === 'shahar070510@gmail.com' || !data.exists())"}
+        "reason": {".validate": "newData.val() === 'harassment' || newData.val() === 'spam' || newData.val() === 'abuse' || newData.val() === 'inappropriate' || newData.val() === 'hate_speech' || newData.val() === 'scam' || newData.val() === 'auto_low_rating' || newData.val() === 'nudity' || newData.val() === 'violence' || newData.val() === 'pending_rejected'"},
+        "status": {".validate": "(newData.val() === 'pending' || newData.val() === 'reviewed' || newData.val() === 'actioned') && (auth.token.email === 'shahar070510@gmail.com' || !data.exists())"},
+        "action": {".validate": "(newData.val() === 'dismissed' || newData.val() === 'removed' || newData.val() === 'banned') && auth.token.email === 'shahar070510@gmail.com'"}
       }
     },
 

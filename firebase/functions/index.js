@@ -3316,7 +3316,14 @@ exports.adminUpdateReport = functions.https.onCall(async (data, context) => {
   if (!id || !['reviewed', 'actioned', 'pending'].includes(status)) {
     throw new functions.https.HttpsError('invalid-argument', 'Invalid id or status');
   }
-  await db.ref(`reports/${id}/status`).set(status);
+  // What was actually done, distinct from status -- previously every resolution (dismissed /
+  // video removed / user banned) collapsed into the same 'actioned' status with nothing to tell
+  // them apart afterward, so the admin panel could only ever show "still pending" or nothing.
+  // Optional so old clients / other callers don't break; the admin panel now always sends one.
+  const action = String(data.action || '');
+  const updates = { status };
+  if (['dismissed', 'removed', 'banned'].includes(action)) updates.action = action;
+  await db.ref(`reports/${id}`).update(updates);
   if (status === 'reviewed' || status === 'actioned') {
     const reportSnap = await db.ref(`reports/${id}`).once('value');
     const report = reportSnap.val();
@@ -3804,6 +3811,10 @@ exports.adminDeletePost = functions
     requireAdmin(context);
     const postId = typeof data?.postId === 'string' ? data.postId : '';
     if (!postId) throw new functions.https.HttpsError('invalid-argument', 'postId required');
+    // Present when this delete came from an existing report (adminRemovePost) -- that report
+    // already gets its own action:'removed' update via a separate adminUpdateReport call, so
+    // skip the synthetic entry below to avoid a duplicate in the Blocked list.
+    const reportId = typeof data?.reportId === 'string' ? data.reportId : '';
 
     const snap = await db.ref(`feed/${postId}`).once('value');
     const post = snap.val();
@@ -3816,6 +3827,21 @@ exports.adminDeletePost = functions
     }
     await db.ref(`feed/${postId}`).remove();
     await db.ref(`comments/${postId}`).remove().catch(() => {});
+    // This is the only other path (besides a reported post) that removes content, and it had no
+    // trace left behind at all -- a rejected pending upload just vanished. Log it the same way an
+    // auto-flagged report is logged (byUid:'system'), so it shows up in the admin panel's Blocked
+    // list alongside report-driven removals instead of disappearing with zero record.
+    if (!reportId && post) {
+      await db.ref('reports').push({
+        byUid: 'system',
+        reportedUid: post.uid || null,
+        postId: postId,
+        reason: 'pending_rejected',
+        status: 'actioned',
+        action: 'removed',
+        createdAt: admin.database.ServerValue.TIMESTAMP
+      });
+    }
     return { success: true };
   });
 
