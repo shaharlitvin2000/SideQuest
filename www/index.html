@@ -6340,7 +6340,15 @@ function camSyncControls(){
   var g=document.getElementById('cam-grid'); if(g) g.style.display=_camGrid?'block':'none';
   var fb=document.getElementById('cam-flash-btn'); if(fb) fb.classList.toggle('on',_camTorch);
 }
-function camToggleDur(){ _camMaxDur=(_camMaxDur===60)?15:60; camSyncControls(); }
+// Cycles 15s -> 30s -> 60s -> 90s -> back to 15s. Capped at 90s: MediaRecorder here runs at a
+// fixed 6 Mbps (see camStartRec), so 90s is ~67.5MB -- still comfortably under the 100MB upload
+// cap (fileTooLarge check); the next round number, 3min, would blow past it at this bitrate.
+var CAM_DUR_OPTIONS=[15,30,60,90];
+function camToggleDur(){
+  var idx=CAM_DUR_OPTIONS.indexOf(_camMaxDur);
+  _camMaxDur=CAM_DUR_OPTIONS[(idx+1)%CAM_DUR_OPTIONS.length];
+  camSyncControls();
+}
 function camToggleCountdown(){ _camCountdown=(_camCountdown===0)?3:(_camCountdown===3?10:0); camSyncControls(); }
 function camToggleGrid(){ _camGrid=!_camGrid; camSyncControls(); }
 function camToggleTorch(){
