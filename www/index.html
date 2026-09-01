@@ -2552,18 +2552,56 @@ setTimeout(()=>{
 // the same 6s mark gated on `!userUID`, but userUID starts as '' (falsy) and only becomes the
 // real uid once onAuthStateChanged fires -- so the guard did nothing to protect against auth
 // ITSELF being the slow part, only the case where auth had already resolved and finishLoad()'s
-// downstream reads were what dragged. Measured live on a genuine cold start (force-stopped, then
-// relaunched -- full WebView/IndexedDB/Firebase/network reinit from scratch): auth didn't resolve
-// to the real, already-persisted account until ~13s in, well past the old 6s cutoff -- and in an
-// earlier run of the exact same scenario, the race went the other way and a fresh anonymous
-// session won instead, silently replacing the real one. 20s gives real cold-start auth resolution
-// enough headroom while still falling back reasonably for a truly session-less launch.
-setTimeout(()=>{
-  if(!userUID){
-    console.warn('[AUTH] no session after 20s -- falling back to guest boot');
-    try{ bootToAuth(); }catch(e){ showPage('p-auth'); }
-  }
-},20000);
+// downstream reads were what dragged. A flat "just wait N seconds" replacement (20s) helped but
+// wasn't the real fix: measured live, a harsh restart (force-stopped, not just backgrounded, so a
+// full WebView/IndexedDB/Firebase/network reinit from scratch) pushed real auth resolution past
+// even 20s more than once -- and each time that happened, the guest fallback fired, created a
+// fresh anonymous session, and that anonymous session's own credentials got written into the SAME
+// IndexedDB record the real session lives in -- confirmed directly by reading
+// firebaseLocalStorageDb after the fact: it held the anonymous uid, not his real one. No timeout
+// value is really "long enough" here, because the actual question isn't "how long should we
+// wait" -- it's "is a real session even coming". That's answerable directly: Firebase Auth's own
+// persistence is plain IndexedDB, readable independent of whether the Firebase SDK itself has
+// finished starting up. If a persisted session already exists on this device, there is no
+// legitimate reason to ever silently replace it with a guest one -- so give that case a much
+// longer allowance (45s). Only a device with NO persisted session at all (genuinely fresh install
+// or a real logged-out state) gets the fast, original-style guest fallback (8s) new-user UX
+// depends on.
+function _hasPersistedFirebaseAuthUser(){
+  return new Promise(function(resolve){
+    var settled=false;
+    function done(v){ if(!settled){ settled=true; resolve(v); } }
+    try{
+      var req=indexedDB.open('firebaseLocalStorageDb');
+      req.onsuccess=function(){
+        try{
+          var db=req.result;
+          if(!db.objectStoreNames.contains('firebaseLocalStorage')){ done(false); return; }
+          var store=db.transaction('firebaseLocalStorage','readonly').objectStore('firebaseLocalStorage');
+          var getAll=store.getAll();
+          getAll.onsuccess=function(){
+            done((getAll.result||[]).some(function(r){ return r&&r.fbase_key&&r.fbase_key.indexOf('firebase:authUser:')===0&&r.value; }));
+          };
+          getAll.onerror=function(){ done(true); }; // can't tell -- err toward patience, not toward destroying a real session
+        }catch(e){ done(true); }
+      };
+      // A version-upgrade means this IndexedDB is being created for the first time on this
+      // device -- genuinely nothing could be persisted yet.
+      req.onupgradeneeded=function(){ done(false); };
+      req.onerror=function(){ done(true); }; // same reasoning as getAll.onerror above
+      setTimeout(function(){ done(true); },2000); // don't let this itself hang the boot sequence
+    }catch(e){ done(true); }
+  });
+}
+_hasPersistedFirebaseAuthUser().then(function(hasPersisted){
+  var fallbackMs=hasPersisted?45000:8000;
+  setTimeout(()=>{
+    if(!userUID){
+      console.warn('[AUTH] no session after '+fallbackMs+'ms ('+(hasPersisted?'a persisted session exists':'no persisted session')+') -- falling back to guest boot');
+      try{ bootToAuth(); }catch(e){ showPage('p-auth'); }
+    }
+  },fallbackMs);
+});
 
 // ══════════ TRANSLATION ══════════
 function t(key){var s=(T[curLang]&&T[curLang][key])||T['en'][key]||key;if(typeof s==='string'){s=s.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu,'').replace(/ {2,}/g,' ').trim();}return s;}
