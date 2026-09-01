@@ -2283,7 +2283,7 @@ const israelHour = () => israelDate().getUTCHours();
 // ══════════ CONTENT MODERATION CONSTANTS ══════════
 const HARMFUL_KEYWORDS = {
   hateful: [
-    'nazi','nazism','swastika','heil','hitler','fuhrer','auschwitz','kkk','whitepride','whitesupremacy','goebbels','himmler',
+    'nazi','nazism','swastika','heil','hitler','fuhrer','auschwitz','whitepride','whitesupremacy','goebbels','himmler',
     'נאצי','נאציזם','היטלר','גזען','גזענות',
     'מוות לערבים','מוות ליהודים',
     'نازي','هتلر','عنصري','عنصرية','ابادة',
@@ -2300,7 +2300,7 @@ const HARMFUL_KEYWORDS = {
     'تحدي الاختناق'
   ],
   sexual: [
-    'porn','porno','nude','nudity','nsfw','onlyfans','xxx','rape','molestation','childporn','pedophile','pedophilia',
+    'porn','porno','nude','nudity','nsfw','onlyfans','rape','molestation','childporn','pedophile','pedophilia',
     'פורנו','עירום','אונס','לאנוס','זונה','שרמוטה','זיון','לזיין','זנות','פדופיל','פדופיליה',
     'اباحي','بورنو','اغتصاب','اغتصب','مغتصب','عاهرة','شرموطة','قحبة','دعارة','تحرش','بيدوفيل'
   ],
@@ -2328,7 +2328,12 @@ const EVASION_PRONE = [
   'نازي','هتلر','اغتصاب','انتحار','عنصرية','ارهابي','بيدوفيل'
 ];
 // Innocent tokens to never flag (safety net; token matching already clears these). Extend if needed.
-const MOD_ALLOWLIST = new Set(['grape','therapist','methodology','skill','skilled','assassinate','shiitake','scunthorpe']);
+// 'x' and 'k' explicitly included: found live that the (now-removed) bare 'xxx'/'kkk' keywords
+// collapsed to single characters under the repeat-squeeze normalization below (meant to defeat
+// evasion like "nooooo"/"hittttler"), so a caption that was just "x" -- or "k thanks", "miss you x",
+// "Netflix x Marvel" -- was flagging as sexual/hateful content. Keeping both here as a safety net
+// even after removing those two keywords, in case anything else ever collapses the same way.
+const MOD_ALLOWLIST = new Set(['grape','therapist','methodology','skill','skilled','assassinate','shiitake','scunthorpe','x','k']);
 const _MOD_SEP = /[^a-z\p{Script=Hebrew}\p{Script=Arabic}]+/gu;
 const _MOD_STRIP = /[^a-z\p{Script=Hebrew}\p{Script=Arabic}]/gu;
 // Light normalization: lowercase, drop hidden/bidi chars, strip diacritics (Latin+Hebrew+Arabic),
