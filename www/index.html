@@ -3978,7 +3978,10 @@ function feedGetOrRenderSlot(post,className){
   el.removeAttribute('id');
   return el;
 }
-var _fd={drag:false,vert:false,horiz:false,sy:0,sx:0,ly:0,lt:0,vel:0};
+// lastTap/lastTapX/lastTapY live here (not as feedInitEvents locals) so they can be reset from
+// feedSlide/feedSlideFollowing when the current post actually changes -- see the reset calls
+// there and the comment in onDoubleTap below for why that matters.
+var _fd={drag:false,vert:false,horiz:false,sy:0,sx:0,ly:0,lt:0,vel:0,lastTap:0,lastTapX:0,lastTapY:0};
 
 // ──── TEMPORARY SWIPE DIAGNOSTICS ────
 // Captures a rolling window of real swipe/drag events (timing, thresholds, cache-hit state) and
@@ -5442,6 +5445,9 @@ function feedSlideFollowing(direction){
       var leftover=wrap.querySelector(advancing?'.fsl-prev':'.fsl-next');
       try{if(leftover)wrap.removeChild(leftover);}catch(e){}
       followingPos=nextPos;
+      // See the matching reset in feedSlide() -- clears the double-tap-like tracker now that
+      // we've genuinely landed on a different post.
+      _fd.lastTap=0;
       feedMountFollowing();
     },240);
   });});
@@ -5489,6 +5495,11 @@ function feedSlide(direction,vel){
 
   var nextPost=feedSeen[feedPos];
   if(!nextPost){feedSnapBack();return;}
+
+  // Committing to a genuinely different post -- clear the double-tap-like tracker so a touch
+  // that lands on the new post can never be misread as "continuing" a double-tap that actually
+  // started on the post we're leaving. See the comment in onDoubleTap (feedInitEvents) for why.
+  _fd.lastTap=0;
 
   feedAnimating=true;
   var safety=setTimeout(function(){feedAnimating=false;feedMountPosts();},1000);
@@ -6099,7 +6110,6 @@ function feedInitEvents(wrap){
   wrap._feedInited=true;
 
   // Double tap to like anywhere on video
-  var lastTap=0, lastTapX=0, lastTapY=0;
   function onDoubleTap(x,y){
     var now=Date.now();
     // Was time-only (<300ms since the last touch, anywhere on screen) -- any two ordinary quick
@@ -6109,15 +6119,22 @@ function feedInitEvents(wrap){
     // "too easy". Now also requires the two touches to be close together in POSITION -- 60px is
     // generous for a real double-tap's natural finger drift, tight enough to exclude two touches
     // that started in genuinely different places.
-    var closeEnough=Math.abs(x-lastTapX)<60 && Math.abs(y-lastTapY)<60;
-    if(now-lastTap<300 && closeEnough){
+    //
+    // lastTap/lastTapX/lastTapY live on the shared _fd object (not a local here) so a genuine
+    // swipe-commit to a different post (feedSlide/feedSlideFollowing) can reset them. Without
+    // that reset, a tap on post A followed within 300ms+60px by the start of a swipe/tap that
+    // lands on post B (easy during normal fast browsing) read feedPos/followingPos LIVE at fire
+    // time -- i.e. whatever post was CURRENTLY showing -- and liked B instead of the post the
+    // gesture actually started on, sometimes with a visible delay if it fired mid-animation.
+    var closeEnough=Math.abs(x-_fd.lastTapX)<60 && Math.abs(y-_fd.lastTapY)<60;
+    if(now-_fd.lastTap<300 && closeEnough){
       var postId=feedMode==='foryou'?feedSeen[feedPos]?.id:followingSeen[followingPos]?.id;
       if(postId){
         var slot=wrap.querySelector('#feed-slot');
         feedDoubleTapLike(slot,postId);
       }
     }
-    lastTap=now; lastTapX=x; lastTapY=y;
+    _fd.lastTap=now; _fd.lastTapX=x; _fd.lastTapY=y;
   }
 
   function onStart(y,x){
@@ -8388,13 +8405,15 @@ function adminWatchUpload(postId){
   var post=_adminPendingRows.find(function(p){return p.id===postId;});
   if(!post){ toast(t('postNotFoundToast')); return; }
   closeAdmin();
-  // Same direct-jump mechanism as feedJumpToPost()/checkOpenSharedPost(): mount this one post as
-  // the current feed slot and switch to the Feed tab -- goes straight into it playing, not into
-  // the uploader's profile (the previous behavior here) or the general shuffled feed.
-  feedSeen=[post];
-  feedPos=0;
-  feedMountPosts();
-  go('feed');
+  // Standalone single-post viewer (fpv-overlay/feedViewPost) -- the same full feed-style component
+  // (like/comment/share/report + tap avatar or username for profile) that the normal feed and other
+  // profile grids already use, just scoped to this one post. Previously this mounted the post into
+  // the main For You feed and switched to the Feed tab, which dropped the admin into the real
+  // swipeable feed landed on that post -- risking accidentally swiping into the rest of the live
+  // feed while reviewing one specific reported/pending item. With only one post in fppPosts, a
+  // forward swipe just bounces in place and a backward swipe closes the viewer -- self-contained.
+  fppPosts=[post];
+  feedViewPost(0);
 }
 function adminApprovePost(postId){
   if(!postId) return;
