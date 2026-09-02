@@ -3625,19 +3625,22 @@ function _offerAccountLink(e){
   _pendingLinkCredential=e&&e.credential?e.credential:null;
   _pendingLinkEmail=(e&&e.email)||'';
   if(!_pendingLinkCredential||!_pendingLinkEmail){ toast('⚠️ '+t('accountExistsDifferentMethod')); return; }
-  auth.fetchSignInMethodsForEmail(_pendingLinkEmail).then(function(methods){
-    // Only password accounts can be linked this way -- if some other provider already owns this
-    // email (not currently offered anywhere in this app, but fetchSignInMethodsForEmail could
-    // still report one), there's no password to collect and link with, so fall back to the
-    // original message rather than showing a form that can't work.
-    if(methods.indexOf('password')<0){ toast('⚠️ '+t('accountExistsDifferentMethod')); return; }
-    var descEl=document.getElementById('link-account-desc');
-    if(descEl) descEl.textContent=t('linkAccountDesc').replace('{email}',_pendingLinkEmail);
-    var pwEl=document.getElementById('link-account-password');
-    if(pwEl) pwEl.value='';
-    var overlay=document.getElementById('link-account-modal');
-    if(overlay) overlay.classList.add('show');
-  }).catch(function(){ toast('⚠️ '+t('accountExistsDifferentMethod')); });
+  // Was going to confirm this is actually a password account first via fetchSignInMethodsForEmail
+  // -- checked live and it comes back [] regardless of what the email actually has on file.
+  // That's not a bug on our end: Firebase enables Email Enumeration Protection by default on every
+  // project specifically so this call CAN'T be used to probe which emails have accounts, which
+  // means it can't tell us the sign-in method either. Not needed here anyway -- this app only ever
+  // creates accounts via doRegister() (password) or doGoogle() (Google), and this specific error
+  // only fires when Google sign-in collides with an email registered a different way, so "the
+  // other way" can only mean password. Straight to the password prompt; if that assumption were
+  // ever wrong, signInWithEmailAndPassword below just fails and confirmAccountLink()'s existing
+  // catch handles it same as any wrong password.
+  var descEl=document.getElementById('link-account-desc');
+  if(descEl) descEl.textContent=t('linkAccountDesc').replace('{email}',_pendingLinkEmail);
+  var pwEl=document.getElementById('link-account-password');
+  if(pwEl) pwEl.value='';
+  var overlay=document.getElementById('link-account-modal');
+  if(overlay) overlay.classList.add('show');
 }
 function closeLinkAccountModal(){
   var overlay=document.getElementById('link-account-modal');
