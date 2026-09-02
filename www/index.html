@@ -2459,6 +2459,7 @@ let auth=null, db=null, storage=null;
 // from an existing value" -- both trip the same equality invariant, so the write gets rejected and
 // those fields are silently never persisted. See applyLoadedData()'s check on this flag.
 let _registering=false;
+let _uploadingMedia=false;
 let selectedFile=null;
 let curLang='en', selLang='en';
 // True only for the very first boot of a genuinely fresh install (no language ever saved) --
@@ -10543,6 +10544,14 @@ async function submitUploadVideo(){
   if(!requireRealAccount())return;
   if(isVideoFile(file) && !(caption||'').trim()){ toast('✏️ '+t('captionRequired')); try{document.getElementById('upload-video-caption').focus();}catch(e){} return; }
   if(hasHarmfulContent(caption||'')){ toast('🛡️ '+t('contentBlocked')); return; }
+  // btn.disabled below is UI-only -- it stops a real second tap once the DOM updates, but does
+  // nothing against a second call landing before that (a fast double-tap under lag, or anything
+  // calling this function directly). Confirmed live: two back-to-back calls both went all the way
+  // through and created two separate duplicate posts, each with its own Storage/Bunny upload.
+  // _uploadingMedia is the actual code-level guard, same pattern already used for the equivalent
+  // problem in doRegister() (_registering).
+  if(_uploadingMedia) return;
+  _uploadingMedia=true;
 
   var btn=document.getElementById('upload-video-btn');
   var originalText=btn.textContent;
@@ -10600,6 +10609,7 @@ async function submitUploadVideo(){
     console.error('[Upload] Error:',e);
     toast('❌ '+t('uploadFailedPrefix')+' '+(e.message||JSON.stringify(e)));
   }finally{
+    _uploadingMedia=false;
     btn.disabled=false;
     btn.textContent=originalText;
   }
