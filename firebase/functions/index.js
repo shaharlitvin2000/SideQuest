@@ -368,11 +368,19 @@ async function _waitForBunnyMp4(guid, apiKey) {
     if (r.ok) {
       const info = await r.json();
       const resolutions = (info.availableResolutions || '').split(',').filter(Boolean);
-      if (resolutions.length && info.length) return { duration: info.length, resolution: resolutions[0] };
+      // Full list, not just resolutions[0] -- checkVideoSafety wants the smallest (fastest to
+      // download for a pixel check), but callers picking a playback URL want the best one that
+      // actually exists (Bunny never generates anything above the source's own resolution).
+      if (resolutions.length && info.length) return { duration: info.length, resolutions: resolutions };
     }
     await new Promise(res => setTimeout(res, 3000));
   }
   return null;
+}
+// Bunny's availableResolutions has looked ascending in practice, but sort explicitly rather than
+// assume -- this is the "does it actually exist" answer a hardcoded target resolution can't give.
+function _bestBunnyResolution(resolutions) {
+  return resolutions.slice().sort((a, b) => parseInt(b, 10) - parseInt(a, 10))[0];
 }
 async function checkVideoSafety(bunnyGuid, apiKey) {
   const path = require('path');
@@ -391,7 +399,7 @@ async function checkVideoSafety(bunnyGuid, apiKey) {
     if (!ready) return { safe: false, reason: 'still_processing' };
     // Smallest available resolution -- checking pixel content, not quality, and it's the fastest
     // to download.
-    const mp4Url = `https://${BUNNY_CDN_HOST}/${bunnyGuid}/play_${ready.resolution}.mp4`;
+    const mp4Url = `https://${BUNNY_CDN_HOST}/${bunnyGuid}/play_${ready.resolutions[0]}.mp4`;
 
     const dlRes = await fetch(mp4Url);
     if (!dlRes.ok) throw new Error('MP4 download failed: ' + dlRes.status);
@@ -420,7 +428,7 @@ async function checkVideoSafety(bunnyGuid, apiKey) {
       const hit = _unsafeAnnotation(result.safeSearchAnnotation);
       if (hit) return { safe: false, reason: 'frame ' + f + ' ' + hit };
     }
-    return { safe: true };
+    return { safe: true, resolutions: ready.resolutions };
   } catch (e) {
     console.error('[MediaSafety] video check failed, allowing through:', e.message || e);
     return { safe: true, checkFailed: true };
@@ -1847,7 +1855,7 @@ exports.updatePostMedia = functions
   .https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
   const postId = typeof data.postId === 'string' ? data.postId : '';
-  const mediaUrl = data.mediaUrl ? String(data.mediaUrl).slice(0, 600) : null;
+  let mediaUrl = data.mediaUrl ? String(data.mediaUrl).slice(0, 600) : null;
   const mediaType = (data.mediaType === 'image' || data.mediaType === 'video') ? data.mediaType : null;
   const bunnyGuid = data.bunnyGuid ? String(data.bunnyGuid).slice(0, 100) : null;
 
@@ -1874,6 +1882,12 @@ exports.updatePostMedia = functions
       throw new functions.https.HttpsError('deadline-exceeded', 'Your video is still processing -- please try posting again in a moment');
     }
     throw new functions.https.HttpsError('invalid-argument', 'Media contains content that violates our guidelines');
+  }
+  // See the matching comment in createFeedPost -- the client's guessed target resolution 404s
+  // forever if the source video was recorded below it. Use what checkVideoSafety found actually
+  // exists instead.
+  if (mediaType === 'video' && bunnyGuid && mediaCheck.resolutions && mediaCheck.resolutions.length) {
+    mediaUrl = `https://${BUNNY_CDN_HOST}/${bunnyGuid}/play_${_bestBunnyResolution(mediaCheck.resolutions)}.mp4`;
   }
 
   // Attaching real media here (e.g. mission "proof" video/photo added after the post already
@@ -3035,7 +3049,7 @@ exports.createFeedPost = functions
   }
 
   const caption = String(data.caption || '').trim();
-  const mediaURL = data.mediaURL ? String(data.mediaURL).slice(0, 600) : null;
+  let mediaURL = data.mediaURL ? String(data.mediaURL).slice(0, 600) : null;
   const mediaType = (data.mediaType === 'image' || data.mediaType === 'video') ? data.mediaType : null;
   const bunnyGuid = data.bunnyGuid ? String(data.bunnyGuid).slice(0, 100) : null;
   const music = data.music ? String(data.music).slice(0, 20) : null;
@@ -3065,6 +3079,14 @@ exports.createFeedPost = functions
       throw new functions.https.HttpsError('deadline-exceeded', 'Your video is still processing -- please try posting again in a moment');
     }
     throw new functions.https.HttpsError('invalid-argument', 'Media contains content that violates our guidelines');
+  }
+  // The client can't know which renditions Bunny will actually generate -- it uploads and asks
+  // to post in the same breath, before transcoding has even started, so it has to guess a target
+  // resolution (was hardcoded to 1080p). Bunny never generates anything above the source video's
+  // own resolution, so that guess 404s forever for any video recorded below it. checkVideoSafety
+  // just waited for real transcoding to finish and knows what actually exists -- use that instead.
+  if (mediaType === 'video' && bunnyGuid && mediaCheck.resolutions && mediaCheck.resolutions.length) {
+    mediaURL = `https://${BUNNY_CDN_HOST}/${bunnyGuid}/play_${_bestBunnyResolution(mediaCheck.resolutions)}.mp4`;
   }
 
   await addAbuseScore(uid, 3, 'feed_post');
