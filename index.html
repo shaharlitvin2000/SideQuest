@@ -4763,6 +4763,13 @@ function loadFeed(isRefresh){
   clearTimeout(feedCheckTimer);
   var wrap=document.getElementById('feed-wrap-foryou');
   if(wrap) feedInitEvents(wrap);
+  // feedNavTap()/loadFollowingFeed() both show this themselves before calling in here, but the
+  // very first cold-boot call (finishLoad() -> loadFeed(), and the equivalent right after
+  // registration) never did -- confirmed live: on a slow/retrying RTDB connection this left the
+  // feed area a blank black rectangle with zero indication anything was happening, for as long
+  // as the connection took to come up. Setting it here too makes loadFeed() self-sufficient
+  // instead of relying on every caller to remember it.
+  if(wrap) wrap.innerHTML=feedSkeleton();
   if(!db){
     if(wrap) wrap.innerHTML=emptyState(EMPTY_IC.video, t('noConnection'));
     return;
