@@ -1881,7 +1881,12 @@ exports.updatePostMedia = functions
     if (mediaCheck.reason === 'still_processing') {
       throw new functions.https.HttpsError('deadline-exceeded', 'Your video is still processing -- please try posting again in a moment');
     }
-    throw new functions.https.HttpsError('invalid-argument', 'Media contains content that violates our guidelines');
+    // A dedicated code, not 'invalid-argument' -- that's already used above for "Media is
+    // required", and the client wants to tell "your content was blocked" apart from "you sent a
+    // malformed request" so it can show the right message for each (see submitUploadVideo's/
+    // uploadMissionFile's catch in index.html). 'permission-denied' was ruled out too -- it's
+    // already "not your post" here (and "caption blocked"/"rate limited" in createFeedPost).
+    throw new functions.https.HttpsError('failed-precondition', 'Media contains content that violates our guidelines');
   }
   // See the matching comment in createFeedPost -- the client's guessed target resolution 404s
   // forever if the source video was recorded below it. Use what checkVideoSafety found actually
@@ -3078,7 +3083,11 @@ exports.createFeedPost = functions
     if (mediaCheck.reason === 'still_processing') {
       throw new functions.https.HttpsError('deadline-exceeded', 'Your video is still processing -- please try posting again in a moment');
     }
-    throw new functions.https.HttpsError('invalid-argument', 'Media contains content that violates our guidelines');
+    // Dedicated code, not 'invalid-argument' (already "Media is required" above) or
+    // 'permission-denied' (already "caption blocked" and "rate limited" above) -- the client
+    // checks specifically for this one to show its own clean "content blocked" message instead
+    // of dumping this raw message into a generic error toast (see submitUploadVideo's catch).
+    throw new functions.https.HttpsError('failed-precondition', 'Media contains content that violates our guidelines');
   }
   // The client can't know which renditions Bunny will actually generate -- it uploads and asks
   // to post in the same breath, before transcoding has even started, so it has to guess a target
