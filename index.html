@@ -3894,23 +3894,31 @@ function resetMissions(){
 
 function clearFeedData(){
   if(!db){toast(t('noConnection'));return;}
-  if(!confirm(t('delFeedConfirm'))) return;
-  var finish=function(){
-    db.ref('feed').remove().then(function(){
-      feedAllPosts=[]; feedDisplayPosts=[]; feedShuffled=[]; feedIdx=-1; feedAnimating=false;
-      clearTimeout(feedCheckTimer);
-      const wrap=document.getElementById('feed-wrap-foryou');
-      if(wrap) wrap.innerHTML=emptyState(EMPTY_IC.video, t('noPostsYet'), t('noPostsSub'));
-      toast('🗑️ '+t('feedCleared'));
-    }).catch(function(e){toast(t('genericErrorPrefix')+' '+e.message);});
-  };
-  // Admin nuke: delete every bunny.net video referenced in the feed first, then wipe the node.
-  db.ref('feed').once('value').then(function(snap){
-    var guids=[]; snap.forEach(function(c){ var g=c.val()&&c.val().bunnyGuid; if(g) guids.push(g); });
-    if(!guids.length){ finish(); return; }
-    var fn=firebase.functions().httpsCallable('deleteBunnyVideo');
-    Promise.all(guids.map(function(g){ return fn({guid:g}).catch(function(){}); })).then(finish);
-  }).catch(finish);
+  // showConfirm() instead of the native confirm() -- see the matching comment in deleteComment.
+  showConfirm({
+    title:t('delete'),
+    desc:t('delFeedConfirm'),
+    confirmLabel:t('delete'),
+    danger:true,
+    onConfirm:function(){
+      var finish=function(){
+        db.ref('feed').remove().then(function(){
+          feedAllPosts=[]; feedDisplayPosts=[]; feedShuffled=[]; feedIdx=-1; feedAnimating=false;
+          clearTimeout(feedCheckTimer);
+          const wrap=document.getElementById('feed-wrap-foryou');
+          if(wrap) wrap.innerHTML=emptyState(EMPTY_IC.video, t('noPostsYet'), t('noPostsSub'));
+          toast('🗑️ '+t('feedCleared'));
+        }).catch(function(e){toast(t('genericErrorPrefix')+' '+e.message);});
+      };
+      // Admin nuke: delete every bunny.net video referenced in the feed first, then wipe the node.
+      db.ref('feed').once('value').then(function(snap){
+        var guids=[]; snap.forEach(function(c){ var g=c.val()&&c.val().bunnyGuid; if(g) guids.push(g); });
+        if(!guids.length){ finish(); return; }
+        var fn=firebase.functions().httpsCallable('deleteBunnyVideo');
+        Promise.all(guids.map(function(g){ return fn({guid:g}).catch(function(){}); })).then(finish);
+      }).catch(finish);
+    }
+  });
 }
 
 // ══════════ NAVIGATION ══════════
@@ -9189,23 +9197,30 @@ function openRewardsShop(){
   }).join('');
   document.getElementById('rewards-modal').classList.add('show');
 }
-async function redeemReward(id,btn){
+function redeemReward(id,btn){
   const r=REWARDS.find(x=>x.id===id); if(!r) return;
-  if(!confirm(t('redeemConfirm')+' '+r.name+'?')) return;
-  if(btn){btn.disabled=true;btn.textContent='...';}
-  try{
-    const res=await firebase.functions().httpsCallable('redeemPoints')({redeemId:id});
-    pts=Math.max(0,(pts||0)-r.pts); updateUI();
-    const list=document.getElementById('rewards-list');
-    if(list) list.innerHTML='<div style="text-align:center;padding:16px"><div style="color:var(--accent)">'+ACH_SVG.trophy.replace('width="24" height="24"','width="40" height="40"')+'</div><div style="font-weight:700;margin:8px 0">'+r.name+'</div><div style="font-size:13px;color:var(--muted)">Code:</div><div style="font-family:monospace;font-size:18px;font-weight:700;background:var(--bg3);border:2px dashed var(--gold);border-radius:10px;padding:12px;margin-top:8px">'+(res.data.code||'—')+'</div></div>';
-    try{launchConfetti();}catch(e){}
-  }catch(err){
-    var code=(err&&err.code)||'';
-    if(code==='functions/aborted') toast('⚠️ '+t('redeemFailedNoCharge'));   // deducted then failed → refunded
-    else if(isFnUnavailable(err)) toast('⚠️ '+t('rewardsNeedServer'));
-    else toast('⚠️ '+(err.message||t('redemptionFailed')));
-    if(btn){btn.disabled=false;btn.textContent=t('redeem');}
-  }
+  // showConfirm() instead of the native confirm() -- see the matching comment in deleteComment.
+  showConfirm({
+    title:t('redeem'),
+    desc:t('redeemConfirm')+' '+r.name+'?',
+    confirmLabel:t('redeem'),
+    onConfirm:async function(){
+      if(btn){btn.disabled=true;btn.textContent='...';}
+      try{
+        const res=await firebase.functions().httpsCallable('redeemPoints')({redeemId:id});
+        pts=Math.max(0,(pts||0)-r.pts); updateUI();
+        const list=document.getElementById('rewards-list');
+        if(list) list.innerHTML='<div style="text-align:center;padding:16px"><div style="color:var(--accent)">'+ACH_SVG.trophy.replace('width="24" height="24"','width="40" height="40"')+'</div><div style="font-weight:700;margin:8px 0">'+r.name+'</div><div style="font-size:13px;color:var(--muted)">Code:</div><div style="font-family:monospace;font-size:18px;font-weight:700;background:var(--bg3);border:2px dashed var(--gold);border-radius:10px;padding:12px;margin-top:8px">'+(res.data.code||'—')+'</div></div>';
+        try{launchConfetti();}catch(e){}
+      }catch(err){
+        var code=(err&&err.code)||'';
+        if(code==='functions/aborted') toast('⚠️ '+t('redeemFailedNoCharge'));   // deducted then failed → refunded
+        else if(isFnUnavailable(err)) toast('⚠️ '+t('rewardsNeedServer'));
+        else toast('⚠️ '+(err.message||t('redemptionFailed')));
+        if(btn){btn.disabled=false;btn.textContent=t('redeem');}
+      }
+    }
+  });
 }
 
 // ══════════ DIRECT MESSAGES ══════════
@@ -9983,12 +9998,22 @@ function editComment(id){
 }
 function deleteComment(id){
   if(!db||!_cmtPostId||!id) return;
-  if(!confirm(t('deleteCommentConfirm'))) return;
-  db.ref('comments/'+_cmtPostId+'/'+id).remove().then(function(){
-    loadCommentsFull(_cmtPostId);
-    var wrap=document.getElementById('feed-wrap-foryou');
-    if(wrap){ var cn=wrap.querySelector('.feed-comment-num'); if(cn){ var v=parseInt(cn.textContent)||0; if(v>0){cn.textContent=v-1;feedCommentCountCache[_cmtPostId]=v-1;} } }
-  }).catch(function(e){ toast('⚠️ '+((e&&e.message)||'')); });
+  // showConfirm() instead of the native confirm() -- that one used the OS's own unbranded
+  // dialog (white background, untranslated OK/CANCEL) regardless of app language, ignoring the
+  // Hebrew UI around it entirely. Reported back directly after noticing it on this exact flow.
+  showConfirm({
+    title:t('delete'),
+    desc:t('deleteCommentConfirm'),
+    confirmLabel:t('delete'),
+    danger:true,
+    onConfirm:function(){
+      db.ref('comments/'+_cmtPostId+'/'+id).remove().then(function(){
+        loadCommentsFull(_cmtPostId);
+        var wrap=document.getElementById('feed-wrap-foryou');
+        if(wrap){ var cn=wrap.querySelector('.feed-comment-num'); if(cn){ var v=parseInt(cn.textContent)||0; if(v>0){cn.textContent=v-1;feedCommentCountCache[_cmtPostId]=v-1;} } }
+      }).catch(function(e){ toast('⚠️ '+((e&&e.message)||'')); });
+    }
+  });
 }
 function loadCommentsFull(postId){
   if(!db)return;
@@ -10701,23 +10726,31 @@ async function loadMyVideos(){
 }
 
 function deleteMyVideo(postId){
-  if(!confirm(t('deleteVideoConfirm'))) return;
-  if(!db) return;
-  var doRemove=function(){
-    db.ref('feed/'+postId).remove()
-      .then(()=>{toast('🗑️ '+t('videoDeletedToast'));loadMyVideos();})
-      .catch(e=>{toast('❌ '+t('deleteFailedToast'));console.error(e);});
-  };
-  // Remove the bunny.net video first — while feed/$postId still exists for the author check.
-  // A bunny failure must NOT block deleting the post, so doRemove runs either way.
-  db.ref('feed/'+postId+'/bunnyGuid').once('value').then(function(snap){
-    var guid=snap.val();
-    if(guid){
-      firebase.functions().httpsCallable('deleteBunnyVideo')({guid:guid, postId:postId})
-        .catch(function(e){ console.warn('[Bunny] delete failed', e); })
-        .then(doRemove);
-    } else { doRemove(); }
-  }).catch(doRemove);
+  // showConfirm() instead of the native confirm() -- see the matching comment in deleteComment.
+  showConfirm({
+    title:t('delete'),
+    desc:t('deleteVideoConfirm'),
+    confirmLabel:t('delete'),
+    danger:true,
+    onConfirm:function(){
+      if(!db) return;
+      var doRemove=function(){
+        db.ref('feed/'+postId).remove()
+          .then(()=>{toast('🗑️ '+t('videoDeletedToast'));loadMyVideos();})
+          .catch(e=>{toast('❌ '+t('deleteFailedToast'));console.error(e);});
+      };
+      // Remove the bunny.net video first — while feed/$postId still exists for the author check.
+      // A bunny failure must NOT block deleting the post, so doRemove runs either way.
+      db.ref('feed/'+postId+'/bunnyGuid').once('value').then(function(snap){
+        var guid=snap.val();
+        if(guid){
+          firebase.functions().httpsCallable('deleteBunnyVideo')({guid:guid, postId:postId})
+            .catch(function(e){ console.warn('[Bunny] delete failed', e); })
+            .then(doRemove);
+        } else { doRemove(); }
+      }).catch(doRemove);
+    }
+  });
 }
 
 // Rename a post you already uploaded (edit its caption/name after the fact).
