@@ -4,4 +4,8 @@
     <string name="title_activity_main">SideQuest</string>
     <string name="package_name">com.sidequest.app</string>
     <string name="custom_url_scheme">com.sidequest.app</string>
+    <!-- Google's official test AdMob App ID: swap for the real one once שחר's AdMob
+         account/app exists (see ADS_IMPLEMENTATION_PLAN.md). Required even for test ads:
+         without this meta-data tag the Mobile Ads SDK fails to initialize at all. -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
 </resources>

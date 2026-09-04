@@ -3170,6 +3170,7 @@ function finishLoad(){
   try{applyTranslations();}catch(e){console.error('[finishLoad] translations',e);}
   try{updateUI();}catch(e){console.error('[finishLoad] updateUI',e);}
   try{updateAdBanner();}catch(e){console.error('[finishLoad] adBanner',e);}
+  try{initAds();}catch(e){console.error('[finishLoad] ads',e);}
   try{restoreCompletedCards();}catch(e){console.error('[finishLoad] restoreCards',e);}
   // First-run consent is a single combined screen (safety guidelines + cookie/privacy notice,
   // one accept button) — see maybeShowSafety()/acknowledgeSafety(). The onboarding tutorial no
@@ -4402,6 +4403,7 @@ function fpvSlide(direction){
       newSlot.id='fpv-slot';newSlot.style.transition='none';newSlot.style.transform='';
       fpvIdx=newIdx;
       fpvAnimating=false;
+      _adMaybeShow('profile');
       fpvUpdateTitle();
       var vid=newSlot.querySelector('video');
       if(vid){ try{vid.currentTime=0;}catch(e){} vid.play().catch(function(){}); }
@@ -5463,6 +5465,7 @@ function feedSlideFollowing(direction){
       // See the matching reset in feedSlide() -- clears the double-tap-like tracker now that
       // we've genuinely landed on a different post.
       _fd.lastTap=0;
+      _adMaybeShow('feed');
       feedMountFollowing();
     },240);
   });});
@@ -5515,6 +5518,7 @@ function feedSlide(direction,vel){
   // that lands on the new post can never be misread as "continuing" a double-tap that actually
   // started on the post we're leaving. See the comment in onDoubleTap (feedInitEvents) for why.
   _fd.lastTap=0;
+  _adMaybeShow('feed');
 
   feedAnimating=true;
   var safety=setTimeout(function(){feedAnimating=false;feedMountPosts();},1000);
@@ -6790,19 +6794,24 @@ function openRoomViewer(idx){
   var posts=_roomPostsArr.filter(function(p){return !!p.mediaURL;}).slice().sort(function(a,b){return (b.at||0)-(a.at||0);});
   openMediaViewer(posts.map(function(p){
     return {mediaURL:p.mediaURL, mediaType:p.mediaType, caption:p.caption, username:(p.uid===_roomHostUid?'♛ ':'')+(p.name||''), uid:p.uid};
-  }), idx);
+  }), idx, true);
 }
 /* ── generic fullscreen media viewer: sound ON by default, mute toggle top-left,
       tap video = pause/play with a persistent ▶ badge, vertical snap scroll ── */
-var _mvMuted=false, _mvIO=null;
+var _mvMuted=false, _mvIO=null, _mvIsRoom=false, _mvLastActiveEl=null;
 var _MV_ICONS={
   sound:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
   muted:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
 };
-function openMediaViewer(posts,idx){
+// isRoom: only true when opened from a challenge room (openRoomViewer) -- this same
+// viewer is also shared by Saved Posts and hashtag search (see their own callers),
+// which were NOT asked to get ads, so the ad hook below is gated on this flag rather
+// than firing for every use of the viewer.
+function openMediaViewer(posts,idx,isRoom){
   posts=(posts||[]).filter(function(p){return !!p.mediaURL;});
   if(!posts.length) return;
   var sc=document.getElementById('mv-scroll'); if(!sc) return;
+  _mvIsRoom=!!isRoom; _mvLastActiveEl=null;
   sc.innerHTML=posts.map(function(p){
     var nm=p.username||p.name||'', uid=p.uid||'';
     var init=escHtml((nm.replace('♛ ','')||'?').charAt(0).toUpperCase());
@@ -6831,7 +6840,14 @@ function openMediaViewer(posts,idx){
   _mvIO=new IntersectionObserver(function(ents){
     ents.forEach(function(en){
       var v=en.target.querySelector('video'); if(!v) return;
-      if(en.isIntersecting){ v.muted=_mvMuted; try{v.currentTime=0;}catch(e){} v.play().catch(function(){}); en.target.classList.remove('paused'); }
+      if(en.isIntersecting){
+        v.muted=_mvMuted; try{v.currentTime=0;}catch(e){} v.play().catch(function(){}); en.target.classList.remove('paused');
+        // Room-viewer only (see openMediaViewer's isRoom param) -- Saved Posts/hashtag
+        // search share this same viewer and were not asked to get ads. Threshold fires
+        // on genuinely arriving at a new slide, not on every intersection callback
+        // (which also fires for the slide being left).
+        if(_mvIsRoom && _mvLastActiveEl!==en.target){ _mvLastActiveEl=en.target; _adMaybeShow('room'); }
+      }
       else v.pause();
     });
   },{root:sc,threshold:[0.6]});
@@ -6843,6 +6859,7 @@ function closeMediaViewer(){
   var v=document.getElementById('mv-viewer'); if(v) v.classList.remove('show');
   var sc=document.getElementById('mv-scroll'); if(sc) sc.innerHTML='';   // stops all videos
   if(_mvIO){try{_mvIO.disconnect();}catch(e){}_mvIO=null;}
+  _mvIsRoom=false; _mvLastActiveEl=null;
 }
 function mvApplyMute(){
   document.querySelectorAll('#mv-scroll video').forEach(function(v){ v.muted=_mvMuted; });
@@ -7783,6 +7800,82 @@ function updateAdBanner(){
   }
 }
 
+// ══════════ INTERSTITIAL ADS (feed / profile-viewer / rooms) ══════════
+// Separate from watchAd()/the ad-banner above (rewarded, opt-in, points-for-a-view) --
+// these are automatic full-screen interstitials shown between swipes on 3 surfaces,
+// per שחר's brief (roughly every 5-10 items). Test ad unit ID for now (see
+// ADS_IMPLEMENTATION_PLAN.md) -- swap for the real one once his AdMob account/ad
+// units exist. Premium = ad-free everywhere here, full stop -- see _adsAllowed() and
+// the myIsPremium check at the top of initAds() (skips even the consent prompt: a
+// paying, ad-free user shouldn't be asked about ad-tracking consent at all).
+var ADMOB_INTERSTITIAL_ID='ca-app-pub-3940256099942544/1033173712';   // Google's test unit, always fills
+var _admob=null, _adsInited=false, _interstitialReady=false, _interstitialLoading=false;
+function _adRollThreshold(){ return 5+Math.floor(Math.random()*6); }   // 5..10 inclusive
+// Independent per-surface counters -- browsing a room's videos shouldn't spend down
+// progress toward a feed ad, they're different browsing contexts. Each is re-rolled
+// after its own ad shows, so the cadence isn't a learnable fixed number.
+var _adCounters={feed:0,profile:0,room:0};
+var _adThresholds={feed:_adRollThreshold(),profile:_adRollThreshold(),room:_adRollThreshold()};
+
+function _adsAllowed(){
+  return _adsInited && !myIsPremium && !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+}
+
+async function initAds(){
+  if(myIsPremium) return;   // ad-free -- don't even ask about ad-tracking consent
+  if(!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) return;
+  var AdMob=window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
+  if(!AdMob) return;
+  _admob=AdMob;
+  try{
+    AdMob.addListener('interstitialAdLoaded',function(){ _interstitialReady=true; _interstitialLoading=false; });
+    AdMob.addListener('interstitialAdFailedToLoad',function(e){ console.warn('[Ads] failed to load',e); _interstitialReady=false; _interstitialLoading=false; });
+    AdMob.addListener('interstitialAdFailedToShow',function(e){ console.warn('[Ads] failed to show',e); _interstitialReady=false; _preloadInterstitial(); });
+    AdMob.addListener('interstitialAdDismissed',function(){ _interstitialReady=false; _preloadInterstitial(); });
+  }catch(e){ console.warn('[Ads] listener setup failed',e); }
+  try{
+    // GDPR/UMP consent -- required before requesting ads for EU/EEA/UK users regardless
+    // of placement design. canRequestAds (not just the form having been shown) is the
+    // actual gate on whether any ad request -- personalized or not -- may be made at all.
+    var info=await AdMob.requestConsentInfo();
+    if(info.isConsentFormAvailable && info.status==='REQUIRED'){
+      info=await AdMob.showConsentForm();
+    }
+    if(info.canRequestAds===false){ console.warn('[Ads] consent not granted, ads disabled this session'); return; }
+  }catch(e){ console.warn('[Ads] consent flow failed, proceeding anyway',e); }
+  try{
+    await AdMob.initialize();
+    _adsInited=true;
+    _preloadInterstitial();
+  }catch(e){ console.warn('[Ads] init failed',e); }
+}
+
+function _preloadInterstitial(){
+  if(!_admob || !_adsInited || _interstitialLoading || _interstitialReady || myIsPremium) return;
+  _interstitialLoading=true;
+  _admob.prepareInterstitial({adId:ADMOB_INTERSTITIAL_ID, isTesting:true}).catch(function(e){
+    console.warn('[Ads] preload failed',e); _interstitialLoading=false;
+  });
+}
+
+// Called at each surface's swipe-commit point (feedSlide/feedSlideFollowing, fpvSlide,
+// and the room viewer's IntersectionObserver). Never blocks navigation -- if no ad is
+// ready when the counter hits threshold, this is a no-op and the swipe just proceeds;
+// a fresh preload attempt fires either way so one is more likely ready next time.
+function _adMaybeShow(surface){
+  if(!_adsAllowed()) return;
+  _adCounters[surface]=(_adCounters[surface]||0)+1;
+  if(_adCounters[surface]<_adThresholds[surface]) return;
+  _adCounters[surface]=0;
+  _adThresholds[surface]=_adRollThreshold();
+  if(_interstitialReady && _admob){
+    _interstitialReady=false;
+    _admob.showInterstitial().catch(function(e){ console.warn('[Ads] show failed',e); _preloadInterstitial(); });
+  } else {
+    _preloadInterstitial();
+  }
+}
+
 
 const LB_COLORS=[
   'rgba(255,201,60,.13);color:var(--gold)',
@@ -8265,6 +8358,10 @@ function confirmCancelPremium(){
     try{updatePremiumRow();}catch(e){}
     try{updateProfile();}catch(e){}
     try{updateAdBanner();}catch(e){}
+    // No longer ad-free -- initAds() no-ops if already inited (or if premium at call
+    // time), so this is what actually turns ads back on without needing a fresh app
+    // launch. See the matching myIsPremium check at the top of initAds().
+    try{initAds();}catch(e){}
     toast('✓ '+t('premiumCancelled'));
   }).catch(function(e){
     console.error('[premium] cancel failed:',e);
