@@ -1,13 +1,19 @@
 package com.sidequest.app;
 
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.AccelerateDecelerateInterpolator;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -37,28 +43,42 @@ import com.google.android.gms.ads.nativead.NativeAdView;
 @CapacitorPlugin(name = "NativeAdPlugin")
 public class NativeAdPlugin extends Plugin {
 
+    private static final int HINT_HEIGHT_DP = 40;   // reserved strip below the ad, see ensureHost()
+    private static final int HINT_BOUNCE_DP = 7;     // subtle -- not meant to draw the eye, just hint motion
+
     private NativeAd currentNativeAd;
     private SwipeDismissFrameLayout hostLayout;   // sibling of the WebView in the Activity's content view
+    private SwipeDismissFrameLayout hintContainer;   // small "swipe to continue" strip reserved below the ad
+    private TextView hintText;
+    private ObjectAnimator hintAnimator;
     private ViewGroup rootContent;
+    private float density = 1f;
 
     private void ensureHost() {
         if (hostLayout != null) return;
         Activity activity = getActivity();
+        density = activity.getResources().getDisplayMetrics().density;
         // Same pattern @capacitor-community/admob's BannerExecutor uses to find the
         // ViewGroup that actually contains the WebView, so this view can be added as a
         // sibling of it rather than fighting Capacitor's own view hierarchy.
         rootContent = (ViewGroup) ((ViewGroup) activity.findViewById(android.R.id.content)).getChildAt(0);
-        hostLayout = new SwipeDismissFrameLayout(activity);
-        // The ad view sits on top of the WebView and would otherwise swallow the
-        // swipe gesture the feed's JS side relies on to dismiss it (confirmed on real
-        // device testing -- a swipe landing on the ad never reached feedSlide() at
-        // all). This surfaces the dismiss as a plugin event instead of trying to pass
-        // the raw gesture through to the WebView; index.html's _nativeAdInit() listens
-        // for it and treats it exactly like the existing hide-on-next-swipe path.
-        hostLayout.setOnDismissListener(() -> {
+
+        // The ad view sits on top of the WebView and would otherwise swallow the swipe
+        // gesture the feed's JS side relies on to dismiss it (confirmed on real device
+        // testing -- a swipe landing on the ad never reached feedSlide() at all).
+        // SwipeDismissFrameLayout surfaces the dismiss as a plugin event instead of
+        // trying to pass the raw gesture through to the WebView; index.html's
+        // _nativeAdInit() listens for it and treats it exactly like the existing
+        // hide-on-next-swipe path. Both the ad itself and the hint strip below it
+        // (users may well start the swipe from there) use the same dismiss action.
+        SwipeDismissFrameLayout.OnDismissListener onDismiss = () -> {
             hostLayout.setVisibility(View.GONE);
+            hideHint();
             notifyListeners("nativeAdSwipedAway", new JSObject());
-        });
+        };
+
+        hostLayout = new SwipeDismissFrameLayout(activity);
+        hostLayout.setOnDismissListener(onDismiss);
         // rootContent (capacitor_bridge_layout_main.xml's root, confirmed by reading it) is a
         // CoordinatorLayout, not a plain FrameLayout -- addView() with no explicit LayoutParams
         // has the parent generate its default params, which for a CoordinatorLayout parent are
@@ -73,6 +93,52 @@ public class NativeAdPlugin extends Plugin {
         hostLayout.setLayoutParams(lp);
         hostLayout.setVisibility(View.GONE);
         rootContent.addView(hostLayout);
+
+        // Minimal, subtle affordance -- a small muted label with a gentle bounce, not a
+        // banner or anything that competes visually with the ad itself. Its own small
+        // swipe-dismiss zone (same listener as the ad) since a user's dismiss swipe may
+        // well start here rather than on the ad card above it.
+        hintContainer = new SwipeDismissFrameLayout(activity);
+        hintContainer.setOnDismissListener(onDismiss);
+        hintText = new TextView(activity);
+        hintText.setText("↑ החלק להמשך");   // swipe to continue
+        hintText.setTextColor(ContextCompat.getColor(activity, R.color.adMuted));
+        hintText.setTextSize(12);
+        hintText.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        );
+        hintContainer.addView(hintText, tlp);
+        CoordinatorLayout.LayoutParams hlp = new CoordinatorLayout.LayoutParams(
+            CoordinatorLayout.LayoutParams.WRAP_CONTENT,
+            CoordinatorLayout.LayoutParams.WRAP_CONTENT
+        );
+        hintContainer.setLayoutParams(hlp);
+        hintContainer.setVisibility(View.GONE);
+        rootContent.addView(hintContainer);
+    }
+
+    private void startHintAnimation() {
+        if (hintText == null) return;
+        stopHintAnimation();
+        hintAnimator = ObjectAnimator.ofFloat(hintText, "translationY", 0f, -HINT_BOUNCE_DP * density, 0f);
+        hintAnimator.setDuration(1100);
+        hintAnimator.setRepeatCount(ValueAnimator.INFINITE);
+        hintAnimator.setInterpolator(new AccelerateDecelerateInterpolator());
+        hintAnimator.start();
+    }
+
+    private void stopHintAnimation() {
+        if (hintAnimator != null) {
+            hintAnimator.cancel();
+            hintAnimator = null;
+        }
+        if (hintText != null) hintText.setTranslationY(0f);
+    }
+
+    private void hideHint() {
+        if (hintContainer != null) hintContainer.setVisibility(View.GONE);
+        stopHintAnimation();
     }
 
     @PluginMethod
@@ -146,14 +212,33 @@ public class NativeAdPlugin extends Plugin {
                 call.resolve();
                 return;
             }
+            // The hint strip is reserved out of the bottom of the passed rect rather than
+            // overlaid on the ad card itself -- the card already uses its full height for
+            // required/policy assets (media, CTA, etc.), so there's no dead space inside it
+            // to put a hint without crowding those.
+            int hintPx = (int) (HINT_HEIGHT_DP * density);
+            int adHeight = Math.max(0, height - hintPx);
+
             CoordinatorLayout.LayoutParams lp = (CoordinatorLayout.LayoutParams) hostLayout.getLayoutParams();
             lp.width = width;
-            lp.height = height;
+            lp.height = adHeight;
             lp.leftMargin = x;
             lp.topMargin = y;
             hostLayout.setLayoutParams(lp);
             hostLayout.setVisibility(View.VISIBLE);
             hostLayout.bringToFront();
+
+            if (hintContainer != null) {
+                CoordinatorLayout.LayoutParams hlp = (CoordinatorLayout.LayoutParams) hintContainer.getLayoutParams();
+                hlp.width = width;
+                hlp.height = hintPx;
+                hlp.leftMargin = x;
+                hlp.topMargin = y + adHeight;
+                hintContainer.setLayoutParams(hlp);
+                hintContainer.setVisibility(View.VISIBLE);
+                hintContainer.bringToFront();
+                startHintAnimation();
+            }
             call.resolve();
         });
     }
@@ -167,6 +252,7 @@ public class NativeAdPlugin extends Plugin {
         }
         activity.runOnUiThread(() -> {
             if (hostLayout != null) hostLayout.setVisibility(View.GONE);
+            hideHint();
             call.resolve();
         });
     }
