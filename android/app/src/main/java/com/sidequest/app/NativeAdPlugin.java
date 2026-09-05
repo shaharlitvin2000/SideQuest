@@ -5,7 +5,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
@@ -39,7 +38,7 @@ import com.google.android.gms.ads.nativead.NativeAdView;
 public class NativeAdPlugin extends Plugin {
 
     private NativeAd currentNativeAd;
-    private FrameLayout hostLayout;   // sibling of the WebView in the Activity's content view
+    private SwipeDismissFrameLayout hostLayout;   // sibling of the WebView in the Activity's content view
     private ViewGroup rootContent;
 
     private void ensureHost() {
@@ -49,7 +48,17 @@ public class NativeAdPlugin extends Plugin {
         // ViewGroup that actually contains the WebView, so this view can be added as a
         // sibling of it rather than fighting Capacitor's own view hierarchy.
         rootContent = (ViewGroup) ((ViewGroup) activity.findViewById(android.R.id.content)).getChildAt(0);
-        hostLayout = new FrameLayout(activity);
+        hostLayout = new SwipeDismissFrameLayout(activity);
+        // The ad view sits on top of the WebView and would otherwise swallow the
+        // swipe gesture the feed's JS side relies on to dismiss it (confirmed on real
+        // device testing -- a swipe landing on the ad never reached feedSlide() at
+        // all). This surfaces the dismiss as a plugin event instead of trying to pass
+        // the raw gesture through to the WebView; index.html's _nativeAdInit() listens
+        // for it and treats it exactly like the existing hide-on-next-swipe path.
+        hostLayout.setOnDismissListener(() -> {
+            hostLayout.setVisibility(View.GONE);
+            notifyListeners("nativeAdSwipedAway", new JSObject());
+        });
         // rootContent (capacitor_bridge_layout_main.xml's root, confirmed by reading it) is a
         // CoordinatorLayout, not a plain FrameLayout -- addView() with no explicit LayoutParams
         // has the parent generate its default params, which for a CoordinatorLayout parent are

@@ -7947,6 +7947,12 @@ function _nativeAdInit(){
   if(!plugin) return;
   plugin.addListener('nativeAdLoaded',function(){ _nativeAdLoading=false; _nativeAdLoaded=true; });
   plugin.addListener('nativeAdFailedToLoad',function(e){ console.warn('[NativeAd] failed to load',e); _nativeAdLoading=false; _nativeAdLoaded=false; setTimeout(_nativeAdPreload,4000); });
+  // The ad view sits on top of the WebView and swallows touch input while shown (confirmed
+  // on real device testing -- a swipe landing on it never reached feedSlide() at all), so
+  // dismissal can't rely on the swipe reaching the WebView. NativeAdPlugin's own
+  // SwipeDismissFrameLayout detects the vertical drag natively and emits this instead --
+  // already-hidden on the native side (setVisibility GONE), just sync the JS-side flags.
+  plugin.addListener('nativeAdSwipedAway',function(){ _nativeAdShowing=false; _nativeAdPreload(); });
   _nativeAdPreload();
 }
 
