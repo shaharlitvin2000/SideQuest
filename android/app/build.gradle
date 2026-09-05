@@ -59,6 +59,14 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
+    // NativeAdPlugin.java (custom, native-ads-experiment branch) uses
+    // com.google.android.gms.ads.nativead.* directly. @capacitor-community/admob
+    // already pulls this in transitively for the interstitial work, but that doesn't
+    // put it on this module's own compile classpath -- confirmed by a build failure
+    // ("package com.google.android.gms.ads.nativead does not exist") without this
+    // explicit line. Pinned to the exact version Gradle already resolves elsewhere
+    // (checked via the dependency cache) so this doesn't introduce a second version.
+    implementation "com.google.android.gms:play-services-ads:25.4.0"
 }
 
 apply from: 'capacitor.build.gradle'

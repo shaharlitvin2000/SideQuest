@@ -27,6 +27,12 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        // Must run before super.onCreate() -- that's where BridgeActivity actually builds
+        // the Bridge (and therefore finalizes which plugins exist); registering after
+        // would be too late for this plugin to ever appear in window.Capacitor.Plugins.
+        // Local plugin (not an npm package), so it needs this explicit registration --
+        // unlike @capacitor-community/admob etc., which auto-register via `npx cap sync`.
+        registerPlugin(NativeAdPlugin.class);
         super.onCreate(savedInstanceState);
         getBridge().getWebView().addJavascriptInterface(new ExitBridge(), "AndroidExit");
         try {

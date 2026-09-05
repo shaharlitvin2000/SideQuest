@@ -7800,6 +7800,16 @@ function updateAdBanner(){
   }
 }
 
+// ══════════ AD MODE (feature flag -- the fallback switch) ══════════
+// 'interstitial' is the known-working, fully-verified system below (shipped on master,
+// commit 1082b0b). 'native' is the in-progress native-embedded experiment (this branch,
+// native-ads-experiment) -- see ADS_IMPLEMENTATION_PLAN.md for why it's the harder,
+// higher-risk path and NATIVE_ADS_PLAN.md (once written) for the build log. Flip this
+// back to 'interstitial' at any time to revert instantly: the interstitial code is
+// never modified or removed by the native work, both live side by side and only this
+// one flag decides which one actually runs.
+var AD_MODE='interstitial';   // 'interstitial' | 'native'
+
 // ══════════ INTERSTITIAL ADS (feed / profile-viewer / rooms) ══════════
 // Separate from watchAd()/the ad-banner above (rewarded, opt-in, points-for-a-view) --
 // these are automatic full-screen interstitials shown between swipes on 3 surfaces,
@@ -7874,6 +7884,41 @@ function _adMaybeShow(surface){
   } else {
     _preloadInterstitial();
   }
+}
+
+// ══════════ NATIVE ADS (experimental -- Approach A, see ADS_IMPLEMENTATION_PLAN.md) ══════════
+// PHASE 1: isolated verification only. Not wired into finishLoad(), not wired into any
+// of the 3 surfaces, not affected by AD_MODE yet -- _testNativeAd() is a manual-only
+// harness for confirming the native plugin pipeline (load a real native ad, render it
+// with the app's own styling via NativeAdPlugin.java + native_ad_view.xml) works AT ALL
+// before any feed/scroll integration is attempted. Nothing here runs unless explicitly
+// called. See NATIVE_ADS_PLAN.md for the phase plan and progress log.
+var ADMOB_NATIVE_TEST_ID='ca-app-pub-3940256099942544/2247696110';   // Google's test native-advanced unit
+function _nativeAdPlugin(){
+  return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeAdPlugin;
+}
+// Manual test: shows a real (test) native ad in a fixed on-screen box, independent of
+// the feed entirely. Call from devtools: _testNativeAd()
+async function _testNativeAd(){
+  var plugin=_nativeAdPlugin();
+  if(!plugin){ console.warn('[NativeAd test] plugin not found on window.Capacitor.Plugins'); return; }
+  var loadedPromise=new Promise(function(resolve){
+    plugin.addListener('nativeAdLoaded',function(){ console.log('[NativeAd test] loaded'); resolve(true); });
+    plugin.addListener('nativeAdFailedToLoad',function(e){ console.warn('[NativeAd test] failed to load',e); resolve(false); });
+  });
+  plugin.addListener('nativeAdClicked',function(){ console.log('[NativeAd test] clicked'); });
+  plugin.addListener('nativeAdImpression',function(){ console.log('[NativeAd test] impression'); });
+  await plugin.load({adUnitId:ADMOB_NATIVE_TEST_ID});
+  var ok=await loadedPromise;
+  if(!ok) return false;
+  // Fixed test box: roughly centered, phone-sized -- device px, not CSS px (the plugin
+  // works in native/device pixels; production wiring will convert from a real feed
+  // slot's getBoundingClientRect() via devicePixelRatio, same conversion already used
+  // throughout this session's on-device coordinate work).
+  var dpr=window.devicePixelRatio||1;
+  await plugin.showAt({x:40*dpr, y:200*dpr, width:(window.innerWidth-80)*dpr, height:420*dpr});
+  console.log('[NativeAd test] shown');
+  return true;
 }
 
 
