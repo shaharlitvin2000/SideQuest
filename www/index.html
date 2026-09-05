@@ -7817,12 +7817,11 @@ var AD_MODE='interstitial';   // 'interstitial' | 'native'
 // ══════════ INTERSTITIAL ADS (feed / profile-viewer / rooms) ══════════
 // Separate from watchAd()/the ad-banner above (rewarded, opt-in, points-for-a-view) --
 // these are automatic full-screen interstitials shown between swipes on 3 surfaces,
-// per שחר's brief (roughly every 5-10 items). Test ad unit ID for now (see
-// ADS_IMPLEMENTATION_PLAN.md) -- swap for the real one once his AdMob account/ad
-// units exist. Premium = ad-free everywhere here, full stop -- see _adsAllowed() and
+// per שחר's brief (roughly every 5-10 items). Real ad unit from his own AdMob account.
+// Premium = ad-free everywhere here, full stop -- see _adsAllowed() and
 // the myIsPremium check at the top of initAds() (skips even the consent prompt: a
 // paying, ad-free user shouldn't be asked about ad-tracking consent at all).
-var ADMOB_INTERSTITIAL_ID='ca-app-pub-3940256099942544/1033173712';   // Google's test unit, always fills
+var ADMOB_INTERSTITIAL_ID='ca-app-pub-5459616644507008/1637367879';
 var _admob=null, _adsInited=false, _interstitialReady=false, _interstitialLoading=false;
 function _adRollThreshold(){ return 5+Math.floor(Math.random()*6); }   // 5..10 inclusive
 // Independent per-surface counters -- browsing a room's videos shouldn't spend down
@@ -7868,7 +7867,11 @@ async function initAds(){
 function _preloadInterstitial(){
   if(!_admob || !_adsInited || _interstitialLoading || _interstitialReady || myIsPremium) return;
   _interstitialLoading=true;
-  _admob.prepareInterstitial({adId:ADMOB_INTERSTITIAL_ID, isTesting:true}).catch(function(e){
+  // isTesting:true would silently substitute Google's own test interstitial ID here
+  // regardless of adId (confirmed by reading the plugin's own AdViewIdHelper.java) --
+  // fine while ADMOB_INTERSTITIAL_ID genuinely was a test unit, but now that it's
+  // שחר's real ad unit, isTesting must be false or the real ID is never actually used.
+  _admob.prepareInterstitial({adId:ADMOB_INTERSTITIAL_ID, isTesting:false}).catch(function(e){
     console.warn('[Ads] preload failed',e); _interstitialLoading=false;
   });
 }
@@ -7902,7 +7905,7 @@ function _adMaybeShow(surface){
 // with the app's own styling via NativeAdPlugin.java + native_ad_view.xml) works AT ALL
 // before any feed/scroll integration is attempted. Nothing here runs unless explicitly
 // called. See NATIVE_ADS_PLAN.md for the phase plan and progress log.
-var ADMOB_NATIVE_TEST_ID='ca-app-pub-3940256099942544/2247696110';   // Google's test native-advanced unit
+var ADMOB_NATIVE_ID='ca-app-pub-5459616644507008/4909081825';   // real native-advanced unit, שחר's AdMob account
 function _nativeAdPlugin(){
   return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeAdPlugin;
 }
@@ -7917,7 +7920,7 @@ async function _testNativeAd(){
   });
   plugin.addListener('nativeAdClicked',function(){ console.log('[NativeAd test] clicked'); });
   plugin.addListener('nativeAdImpression',function(){ console.log('[NativeAd test] impression'); });
-  await plugin.load({adUnitId:ADMOB_NATIVE_TEST_ID});
+  await plugin.load({adUnitId:ADMOB_NATIVE_ID});
   var ok=await loadedPromise;
   if(!ok) return false;
   // Fixed test box: roughly centered, phone-sized -- device px, not CSS px (the plugin
@@ -7961,7 +7964,7 @@ function _nativeAdPreload(){
   var plugin=_nativeAdPlugin();
   if(!plugin || _nativeAdLoading || _nativeAdLoaded) return;
   _nativeAdLoading=true;
-  plugin.load({adUnitId:ADMOB_NATIVE_TEST_ID}).catch(function(e){ console.warn('[NativeAd] load failed',e); _nativeAdLoading=false; });
+  plugin.load({adUnitId:ADMOB_NATIVE_ID}).catch(function(e){ console.warn('[NativeAd] load failed',e); _nativeAdLoading=false; });
 }
 
 // Positions the ad over feed-wrap-foryou's own content area, device px via
