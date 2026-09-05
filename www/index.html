@@ -6157,7 +6157,13 @@ function feedInitEvents(wrap){
     // to be showing, with no actual double-tap intended. Reported back directly as liking feeling
     // "too easy". Now also requires the two touches to be close together in POSITION -- 60px is
     // generous for a real double-tap's natural finger drift, tight enough to exclude two touches
-    // that started in genuinely different places.
+    // that started in genuinely different places. Still wasn't the whole fix, though: two
+    // ordinary swipes in opposite directions (e.g. scrolling away from a post, then straight back
+    // to it) very often start from roughly the same habitual spot on screen and within 300ms of
+    // each other, satisfying both checks with no tap involved at all -- reported back as the
+    // like-heart-burst animation replaying just from scrolling back to an already-liked post. See
+    // the call site below (onEnd, not onStart) for the actual fix: this only fires once the
+    // current touch is confirmed to have resolved as a real tap, not a drag.
     //
     // lastTap/lastTapX/lastTapY live on the shared _fd object (not a local here) so a genuine
     // swipe-commit to a different post (feedSlide/feedSlideFollowing) can reset them. Without
@@ -6188,7 +6194,6 @@ function feedInitEvents(wrap){
     _fd.H=feedGetH();
     _diagLastMoveLog=_fd.st;
     _diagPush({ev:'start',y:Math.round(y)});
-    onDoubleTap(x,y);
   }
   function onMove(y,x){
     if(!_fd.drag||feedAnimating)return;
@@ -6248,6 +6253,13 @@ function feedInitEvents(wrap){
     _fd.drag=false;
     _fd.pastThreshold=false;
     clearTimeout(_fd.autoCommitTimer);
+    // Double-tap-to-like is checked here (once the gesture is known), not at touchstart --
+    // _fd.vert/_fd.horiz only ever become true once a real drag is detected (see onMove), so
+    // neither being set means this touch never moved beyond tap-slop, a genuine tap. Doing this
+    // check at touchstart instead (the original design) meant two ordinary swipes could satisfy
+    // onDoubleTap's own timing+position check purely from where/when they STARTED, with neither
+    // ever actually being a tap -- see onDoubleTap's own comment for the reported symptom.
+    if(!_fd.vert && !_fd.horiz) onDoubleTap(_fd.sx,_fd.sy);
     var dy=y-_fd.sy;
     var H=_fd.H||feedGetH();
     var _diagHoldMs=Date.now()-_fd.st;
