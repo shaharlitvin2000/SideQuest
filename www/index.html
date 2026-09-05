@@ -5378,6 +5378,7 @@ function ratingSliderCommit(){
 
 function feedSlideFollowing(direction){
   if(feedAnimating)return;
+  if(AD_MODE==='native') _nativeAdHideIfShowing();
   var wrap=document.getElementById('feed-wrap-following');
   if(!wrap)return;
 
@@ -5466,6 +5467,7 @@ function feedSlideFollowing(direction){
       // we've genuinely landed on a different post.
       _fd.lastTap=0;
       _adMaybeShow('feed');
+      if(AD_MODE==='native' && _nativeAdDueSurface==='feed'){ _nativeAdDueSurface=null; _nativeAdShowOverFeed(); }
       feedMountFollowing();
     },240);
   });});
@@ -5478,6 +5480,7 @@ function feedSlide(direction,vel){
   }
 
   if(feedAnimating)return;
+  if(AD_MODE==='native') _nativeAdHideIfShowing();
   var wrap=document.getElementById('feed-wrap-foryou');
   if(!wrap)return;
 
@@ -5617,6 +5620,7 @@ function feedSlide(direction,vel){
       // just-completed swipe first, then doing this background work, avoids competing with input.
       requestAnimationFrame(function(){ feedPreloadAhead(feedPeekAhead()); });
       if(isNew)feedCheckNew(2000);
+      if(AD_MODE==='native' && _nativeAdDueSurface==='feed'){ _nativeAdDueSurface=null; _nativeAdShowOverFeed(); }
     },commitMs);
   });});
 }
@@ -7857,6 +7861,7 @@ async function initAds(){
     await AdMob.initialize();
     _adsInited=true;
     _preloadInterstitial();
+    _nativeAdInit();
   }catch(e){ console.warn('[Ads] init failed',e); }
 }
 
@@ -7878,6 +7883,10 @@ function _adMaybeShow(surface){
   if(_adCounters[surface]<_adThresholds[surface]) return;
   _adCounters[surface]=0;
   _adThresholds[surface]=_adRollThreshold();
+  if(AD_MODE==='native'){
+    if(surface==='feed') _nativeAdDueSurface='feed';   // shown at the swipe's own settle point, not here
+    return;
+  }
   if(_interstitialReady && _admob){
     _interstitialReady=false;
     _admob.showInterstitial().catch(function(e){ console.warn('[Ads] show failed',e); _preloadInterstitial(); });
@@ -7919,6 +7928,60 @@ async function _testNativeAd(){
   await plugin.showAt({x:40*dpr, y:200*dpr, width:(window.innerWidth-80)*dpr, height:420*dpr});
   console.log('[NativeAd test] shown');
   return true;
+}
+
+// PHASE 2: main-feed integration only (profile-viewer/rooms not wired yet). Deliberately
+// does NOT touch feedSlide/feedSlideFollowing's own transform/timing animation or the
+// feedSeen/feedPos/feedIdx real-post sequence -- the ad is a transient overlay positioned
+// over the feed's content area only once the swipe that triggered it has fully settled
+// (each function's own existing settle point, where _adMaybeShow already ran), and is
+// hidden again the instant the next swipe starts (top of feedSlide/feedSlideFollowing,
+// before anything else runs). No per-frame bridge calls during the drag itself -- that's
+// the specific jank/timing risk שחר flagged when weighing this against interstitials.
+var _nativeAdShowing=false, _nativeAdLoaded=false, _nativeAdLoading=false;
+var _nativeAdDueSurface=null;   // set by _adMaybeShow when AD_MODE==='native', consumed at the next settle point
+
+function _nativeAdInit(){
+  if(AD_MODE!=='native') return;
+  var plugin=_nativeAdPlugin();
+  if(!plugin) return;
+  plugin.addListener('nativeAdLoaded',function(){ _nativeAdLoading=false; _nativeAdLoaded=true; });
+  plugin.addListener('nativeAdFailedToLoad',function(e){ console.warn('[NativeAd] failed to load',e); _nativeAdLoading=false; _nativeAdLoaded=false; setTimeout(_nativeAdPreload,4000); });
+  _nativeAdPreload();
+}
+
+function _nativeAdPreload(){
+  if(AD_MODE!=='native') return;
+  var plugin=_nativeAdPlugin();
+  if(!plugin || _nativeAdLoading || _nativeAdLoaded) return;
+  _nativeAdLoading=true;
+  plugin.load({adUnitId:ADMOB_NATIVE_TEST_ID}).catch(function(e){ console.warn('[NativeAd] load failed',e); _nativeAdLoading=false; });
+}
+
+// Positions the ad over feed-wrap-foryou's own content area, device px via
+// devicePixelRatio -- same conversion already verified working in _testNativeAd().
+// No-op if nothing is loaded yet, matching _adMaybeShow's own "never block navigation"
+// rule for interstitials -- the swipe already happened, this just silently skips.
+function _nativeAdShowOverFeed(){
+  var plugin=_nativeAdPlugin();
+  if(!plugin || !_nativeAdLoaded) return;
+  var wrap=document.getElementById('feed-wrap-foryou');
+  if(!wrap) return;
+  var r=wrap.getBoundingClientRect();
+  var dpr=window.devicePixelRatio||1;
+  _nativeAdShowing=true;
+  _nativeAdLoaded=false;
+  plugin.showAt({x:r.left*dpr, y:r.top*dpr, width:r.width*dpr, height:r.height*dpr}).catch(function(e){
+    console.warn('[NativeAd] showAt failed',e); _nativeAdShowing=false;
+  });
+}
+
+function _nativeAdHideIfShowing(){
+  if(!_nativeAdShowing) return;
+  _nativeAdShowing=false;
+  var plugin=_nativeAdPlugin();
+  if(plugin) plugin.hide().catch(function(){});
+  _nativeAdPreload();
 }
 
 
