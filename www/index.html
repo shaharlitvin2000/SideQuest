@@ -3979,6 +3979,22 @@ function feedGetOrRenderSlot(post,className){
       var poster=el.querySelector('.feed-vid-poster');
       if(poster) poster.style.display='';
     }
+    // A cached slot's like button reflects whatever the liked-state was AT THE TIME it was
+    // rendered -- if the user liked/unliked this post since then, the cached DOM never got
+    // told (refreshFeedSlotLikeState only reaches slots currently attached to the document,
+    // not ones sitting detached in feedSlotCache), so reusing it as-is would show a stale
+    // heart when scrolling back to an already-liked post. Re-sync from the real liked-state
+    // on every reuse, same as feedRenderPost would compute if this were built fresh.
+    var likeBtn=el.querySelector('#feed-like-btn');
+    if(likeBtn){
+      var isLiked=feedGetLikedSet().has(post.id);
+      likeBtn.classList.toggle('liked',isLiked);
+      var svg=likeBtn.querySelector('svg');
+      if(svg) svg.setAttribute('fill',isLiked?'currentColor':'none');
+      var cnt=likeBtn.parentElement&&likeBtn.parentElement.querySelector('.feed-like-num');
+      var freshPost=feedAllPosts.find(function(p){return p.id===post.id;});
+      if(cnt&&freshPost) cnt.textContent=formatFeedCount(freshPost.likes||0);
+    }
   } else {
     el=document.createElement('div');
     feedRenderPost(post,el);
