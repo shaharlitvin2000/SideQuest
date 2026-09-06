@@ -2604,6 +2604,33 @@ _hasPersistedFirebaseAuthUser().then(function(hasPersisted){
   },fallbackMs);
 });
 
+// This guard only ever protected the "onAuthStateChanged never fires at all" case above --
+// three other call sites (Firebase init throwing, onAuthStateChanged firing with a null user,
+// and its own error callback) all called bootToAuth() immediately, no persisted-session check at
+// all. Confirmed live: the exact harsh-restart race this file already diagnosed (see
+// _hasPersistedFirebaseAuthUser's own comment) most commonly shows up as onAuthStateChanged
+// actually firing -- just with null -- not as it never firing, so those three unguarded call
+// sites were the more likely real-world trigger, not the one already covered. _authResolvedOnce
+// scopes this to the FIRST resolution attempt only: a real sign-out or session expiry later in
+// the same session (after auth has already resolved once) still boots to guest immediately, same
+// as before -- there's no "still starting up" ambiguity to be patient about at that point.
+var _authResolvedOnce=false;
+function _guardedBootToAuth(reason){
+  _hasPersistedFirebaseAuthUser().then(function(hasPersisted){
+    if(!hasPersisted){
+      userUID='';isGuestUser=false;hideLoading();bootToAuth();stopSessionTimeout();
+      return;
+    }
+    console.warn('[AUTH] '+reason+' but a persisted session exists -- waiting up to 45s for it to actually resolve before falling back to guest');
+    setTimeout(function(){
+      if(!userUID){
+        console.warn('[AUTH] still no session after the patience window -- falling back to guest boot');
+        userUID='';isGuestUser=false;hideLoading();bootToAuth();stopSessionTimeout();
+      }
+    },45000);
+  });
+}
+
 // ══════════ TRANSLATION ══════════
 function t(key){var s=(T[curLang]&&T[curLang][key])||T['en'][key]||key;if(typeof s==='string'){s=s.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu,'').replace(/ {2,}/g,' ').trim();}return s;}
 
@@ -2759,8 +2786,21 @@ function tryInitFirebase(attempts){
     setupAuthListener();
   } catch(e){
     console.error('[Firebase] init failed:',e);
-    hideLoading();
-    try{ bootToAuth(); }catch(e){ showPage('p-auth'); }
+    // A persisted session existing is a real signal this is the same harsh-restart timing race
+    // documented on _hasPersistedFirebaseAuthUser -- initializeApp()/auth()/database() throwing
+    // here isn't necessarily permanent, so retry a handful of times (reusing this same attempts
+    // counter/cap) before actually giving up, rather than wiping straight to guest on the first
+    // throw. No persisted session at all means there's nothing to protect, so that path is
+    // unchanged.
+    _hasPersistedFirebaseAuthUser().then(function(hasPersisted){
+      if(hasPersisted && attempts<30){
+        console.warn('[Firebase] init failed but a persisted session exists -- retrying, attempt '+attempts);
+        setTimeout(()=>tryInitFirebase(attempts+1),500);
+        return;
+      }
+      hideLoading();
+      try{ bootToAuth(); }catch(e2){ showPage('p-auth'); }
+    });
   }
 }
 
@@ -2841,6 +2881,8 @@ function setupAuthListener(){
   console.log('[Auth] waiting for user...');
   auth.onAuthStateChanged(user=>{
     console.log('[Auth] state received, user:', user ? user.uid : 'none');
+    var _wasFirstResolution=!_authResolvedOnce;
+    _authResolvedOnce=true;
     if(user){
       userUID=user.uid;
       isGuestUser=!!user.isAnonymous;
@@ -2882,15 +2924,33 @@ function setupAuthListener(){
       // but this is the one place Firebase itself confirms there's genuinely no user, so it's the
       // real backstop against a stale userUID surviving into a screen (like the language picker's
       // back-button handling) that trusts it as an is-authenticated check.
-      userUID='';isGuestUser=false;
-      hideLoading();
-      bootToAuth();
-      stopSessionTimeout();  // Clear timeout
+      //
+      // On the FIRST resolution only, this can fire with a null user even though a real session
+      // is persisted on this device -- confirmed live, the same harsh-restart timing race
+      // _hasPersistedFirebaseAuthUser was built for, just reaching this call site instead of the
+      // "never resolves at all" one that guard already covers. _guardedBootToAuth checks for a
+      // persisted session before actually giving up. A null user on any LATER resolution (already
+      // logged in once this session, then a real sign-out or session expiry) has no such
+      // ambiguity, so it keeps the original immediate behavior.
+      if(_wasFirstResolution){
+        _guardedBootToAuth('onAuthStateChanged resolved with no user');
+      } else {
+        userUID='';isGuestUser=false;
+        hideLoading();
+        bootToAuth();
+        stopSessionTimeout();  // Clear timeout
+      }
     }
   }, err=>{
     console.error('[Auth] error:', err);
-    hideLoading();
-    bootToAuth();
+    var _wasFirstErrResolution=!_authResolvedOnce;
+    _authResolvedOnce=true;
+    if(_wasFirstErrResolution){
+      _guardedBootToAuth('onAuthStateChanged error: '+err);
+    } else {
+      hideLoading();
+      bootToAuth();
+    }
   });
 }
 
