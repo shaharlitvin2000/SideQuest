@@ -1672,18 +1672,65 @@ exports.rateVideo = functions.https.onCall(async (data, context) => {
 exports.rateVideoImpl = rateVideoImpl; // exposed only for the test script, not a real deployable trigger
 
 // ══════════════════════════════════════════════════════════════════
+// COMMENT RANKING
+// Score = (likes*1 + replies*2.5 + authority + creatorBonus) * qualityPenalty, then decayed by
+// time. baseScore intentionally EXCLUDES time-decay: decay is a pure function of `at` (which
+// never changes), so it's cheap to compute fresh at read time instead of being stored and going
+// stale between the events that actually change the other terms. See COMMENT_RANKING_PLAN.md.
+// ══════════════════════════════════════════════════════════════════
+
+// Matches a string made up of nothing but whitespace and emoji/symbol codepoints -- "😂😂" or
+// "👍" is emoji-only; "lol 😂" is not (the letters fail the match).
+const EMOJI_ONLY_RE = /^[\s\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{2190}-\u{21FF}\u{2300}-\u{23FF}]+$/u;
+
+function computeQualityPenalty(text) {
+  const t = (text || '').trim();
+  if (t.length < 4) return 0.3;
+  if (EMOJI_ONLY_RE.test(t)) return 0.3;
+  return 1;
+}
+
+// +150 for a verified/premium account, plus a follower-count tier -- 0 under 10k, +100 at
+// 10k-100k, +250 at 100k+ -- capped at +400 total (spec: "נוסחה משוקללת, מקסימום +400").
+function authorityBonusFromUser(u) {
+  if (!u) return 0;
+  let bonus = u.premium === true ? 150 : 0;
+  const followers = u.followerCount || 0;
+  if (followers >= 100000) bonus += 250;
+  else if (followers >= 10000) bonus += 100;
+  return Math.min(400, bonus);
+}
+
+async function getUserAuthorityBonus(uid) {
+  const snap = await db.ref(`users/${uid}`).once('value');
+  return authorityBonusFromUser(snap.val());
+}
+
+// Recomputes and stores baseScore from a comment's current stored fields. Called after every
+// event that changes one of those inputs (new reply, like/unlike, edit, creator like/reply) --
+// incremental by construction: always one read + one write on the single affected comment, never
+// a scan.
+async function recomputeCommentBaseScore(postId, commentId) {
+  const snap = await db.ref(`comments/${postId}/${commentId}`).once('value');
+  const c = snap.val();
+  if (!c) return;
+  const authority = await getUserAuthorityBonus(c.uid);
+  const creatorBonus = (c.creatorLiked ? 300 : 0) + (c.creatorReplied ? 500 : 0);
+  const quality = c.qualityPenalty != null ? c.qualityPenalty : 1;
+  const base = ((c.likeCount || 0) * 1 + (c.replyCount || 0) * 2.5 + authority + creatorBonus) * quality;
+  await db.ref(`comments/${postId}/${commentId}/baseScore`).set(base);
+}
+
+exports.computeQualityPenalty = computeQualityPenalty; // exposed for the test script and the backfill script
+exports.authorityBonusFromUser = authorityBonusFromUser; // exposed for the test script and the backfill script
+exports.recomputeCommentBaseScore = recomputeCommentBaseScore; // exposed for the test script
+
+// ══════════════════════════════════════════════════════════════════
 // SUBMIT COMMENT - WITH CONTENT VERIFICATION & RATE LIMITING
 // ══════════════════════════════════════════════════════════════════
 
-exports.submitComment = functions.https.onCall(async (data, context) => {
-  const uid = context.auth?.uid;
-  const postId = data.postId;
-  const text = (data.text || '').trim();
-  const parentId = data.parentId || null;  // For replies (client schema)
-
-  if (!uid || isAnonymousCaller(context)) {
-    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
-  }
+async function submitCommentImpl(uid, postId, rawText, parentId) {
+  const text = (rawText || '').trim();
 
   if (!postId) {
     throw new functions.https.HttpsError('invalid-argument', 'Post ID required');
@@ -1751,11 +1798,27 @@ exports.submitComment = functions.https.onCall(async (data, context) => {
   };
   if (parentId) commentData.parentId = parentId;
 
+  // Initial ranking fields, computed inline from userData (already fetched above) rather than a
+  // second users/{uid} read -- see recomputeCommentBaseScore for the same formula used on every
+  // later event. A brand-new comment has 0 likes/replies/creatorBonus, so baseScore here is just
+  // authority * qualityPenalty.
+  commentData.qualityPenalty = computeQualityPenalty(text);
+  commentData.baseScore = authorityBonusFromUser(userData) * commentData.qualityPenalty;
+
   await commentRef.set(commentData);
 
   // If this is a reply, notify the parent comment's author
   if (parentId) {
-    const parentSnap = await db.ref(`comments/${postId}/${parentId}`).once('value');
+    const parentRef = db.ref(`comments/${postId}/${parentId}`);
+    await parentRef.child('replyCount').transaction(cur => (cur || 0) + 1);
+    if (post.uid === uid) {
+      // The post owner replied to this comment -- one-time flat bonus, matches creatorLiked's
+      // "permanent once triggered" semantics (see likeComment).
+      await parentRef.child('creatorReplied').set(true);
+    }
+    await recomputeCommentBaseScore(postId, parentId);
+
+    const parentSnap = await parentRef.once('value');
     const parentData = parentSnap.val();
     if (parentData && parentData.uid && parentData.uid !== uid) {
       // Single inbox entry (was duplicated before). inPost/inComment let the client deep-link.
@@ -1781,34 +1844,44 @@ exports.submitComment = functions.https.onCall(async (data, context) => {
   }
 
   return { success: true, commentId: commentId };
+}
+
+exports.submitComment = functions.https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+  if (!uid || isAnonymousCaller(context)) {
+    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+  return submitCommentImpl(uid, data.postId, data.text, data.parentId || null);
 });
+exports.submitCommentImpl = submitCommentImpl; // exposed only for the test script, not a real deployable trigger
 
 // ══════════════════════════════════════════════════════════════════
 // LIKE COMMENT - WITH DEDUPLICATION
 // ══════════════════════════════════════════════════════════════════
 
-exports.likeComment = functions.https.onCall(async (data, context) => {
-  const uid = context.auth?.uid;
-  const postId = data.postId;
-  const commentId = data.commentId;
-
-  if (!uid || isAnonymousCaller(context) || !postId || !commentId) {
+async function likeCommentImpl(uid, postId, commentId) {
+  if (!postId || !commentId) {
     throw new functions.https.HttpsError('invalid-argument', 'Missing required fields');
   }
 
-  // Atomically add like (will only add if doesn't exist)
+  // Atomically add like (will only add if doesn't exist). Real bug found and fixed while testing
+  // this (not pre-existing to this feature's changes, but discovered here): the RTDB SDK can
+  // invoke a transaction's update function more than once internally (an optimistic local guess
+  // first, then again with the server-confirmed value if that guess was wrong) -- a callback-
+  // scoped flag set inside the function latches `true` on that first speculative call and never
+  // resets on the correcting retry, so it doesn't reliably reflect whether the transaction
+  // actually committed. txn.committed is the real, correct signal -- confirmed live against the
+  // emulator that the flag-based version let a second like through when it should have aborted.
   const likeRef = db.ref(`commentLikes/${postId}/${commentId}/${uid}`);
-  let likeAdded = false;
 
   const txn = await likeRef.transaction(cur => {
     if (cur !== null) {
       return;  // abort - already liked
     }
-    likeAdded = true;
     return true;
   });
 
-  if (!likeAdded) {
+  if (!txn.committed) {
     throw new functions.https.HttpsError('already-exists', 'Already liked this comment');
   }
 
@@ -1816,19 +1889,33 @@ exports.likeComment = functions.https.onCall(async (data, context) => {
   await db.ref(`comments/${postId}/${commentId}/likeCount`)
     .transaction(cur => (cur || 0) + 1);
 
+  // Creator-interaction bonus: only the POST owner liking counts, not just any liker. Permanent
+  // once triggered (an unlike afterward doesn't revert it -- the engagement genuinely happened).
+  const postSnap = await db.ref(`feed/${postId}`).once('value');
+  const post = postSnap.val();
+  if (post && post.uid === uid) {
+    await db.ref(`comments/${postId}/${commentId}/creatorLiked`).set(true);
+  }
+  await recomputeCommentBaseScore(postId, commentId);
+
   return { success: true };
+}
+
+exports.likeComment = functions.https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+  if (!uid || isAnonymousCaller(context)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Missing required fields');
+  }
+  return likeCommentImpl(uid, data.postId, data.commentId);
 });
+exports.likeCommentImpl = likeCommentImpl; // exposed only for the test script, not a real deployable trigger
 
 // ══════════════════════════════════════════════════════════════════
 // UNLIKE COMMENT
 // ══════════════════════════════════════════════════════════════════
 
-exports.unlikeComment = functions.https.onCall(async (data, context) => {
-  const uid = context.auth?.uid;
-  const postId = data.postId;
-  const commentId = data.commentId;
-
-  if (!uid || isAnonymousCaller(context) || !postId || !commentId) {
+async function unlikeCommentImpl(uid, postId, commentId) {
+  if (!postId || !commentId) {
     throw new functions.https.HttpsError('invalid-argument', 'Missing required fields');
   }
 
@@ -1843,8 +1930,19 @@ exports.unlikeComment = functions.https.onCall(async (data, context) => {
   await db.ref(`comments/${postId}/${commentId}/likeCount`)
     .transaction(cur => Math.max(0, (cur || 1) - 1));
 
+  await recomputeCommentBaseScore(postId, commentId);
+
   return { success: true };
+}
+
+exports.unlikeComment = functions.https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+  if (!uid || isAnonymousCaller(context)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Missing required fields');
+  }
+  return unlikeCommentImpl(uid, data.postId, data.commentId);
 });
+exports.unlikeCommentImpl = unlikeCommentImpl; // exposed only for the test script, not a real deployable trigger
 
 // ══════════════════════════════════════════════════════════════════
 // UPDATE POST MEDIA
@@ -3362,15 +3460,8 @@ exports.editFeedCaption = functions.https.onCall(async (data, context) => {
   return { success: true };
 });
 
-exports.editComment = functions.https.onCall(async (data, context) => {
-  const uid = context.auth?.uid;
-  if (!uid) {
-    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
-  }
-
-  const postId = String(data.postId || '').trim();
-  const commentId = String(data.commentId || '').trim();
-  const text = String(data.text || '').trim().slice(0, 500);
+async function editCommentImpl(uid, postId, rawText, commentId) {
+  const text = String(rawText || '').trim().slice(0, 500);
 
   if (!postId || !commentId || !text) {
     throw new functions.https.HttpsError('invalid-argument', 'Post ID, comment ID and text required');
@@ -3388,9 +3479,174 @@ exports.editComment = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError('permission-denied', 'Not your comment');
   }
 
-  await db.ref(`comments/${postId}/${commentId}`).update({ text: text, edited: true });
+  // qualityPenalty is text-dependent, so an edit can change it -- likes/replies/authority/
+  // creatorBonus are unaffected by an edit, but recomputeCommentBaseScore re-reads all of them
+  // anyway rather than special-casing "only the penalty changed".
+  await db.ref(`comments/${postId}/${commentId}`).update({ text: text, edited: true, qualityPenalty: computeQualityPenalty(text) });
+  await recomputeCommentBaseScore(postId, commentId);
   return { success: true };
+}
+
+exports.editComment = functions.https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+  if (!uid) {
+    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+  return editCommentImpl(uid, String(data.postId || '').trim(), data.text, String(data.commentId || '').trim());
 });
+exports.editCommentImpl = editCommentImpl; // exposed only for the test script, not a real deployable trigger
+
+// ══════════════════════════════════════════════════════════════════
+// PIN / UNPIN COMMENT
+// Server-side only for now (no UI yet) -- a pinned comment always sorts first in
+// renderCommentList, ahead of both social-graph priority and score. Post-owner-gated the same
+// way ownership is checked everywhere else in this file (post.uid === auth uid).
+// ══════════════════════════════════════════════════════════════════
+
+async function pinCommentImpl(uid, postId, commentId, pinned) {
+  if (!postId || !commentId) {
+    throw new functions.https.HttpsError('invalid-argument', 'Post ID and comment ID required');
+  }
+
+  const postSnap = await db.ref(`feed/${postId}`).once('value');
+  const post = postSnap.val();
+  if (!post || post.uid !== uid) {
+    throw new functions.https.HttpsError('permission-denied', `Only the post owner can ${pinned ? 'pin' : 'unpin'} comments`);
+  }
+
+  if (pinned) {
+    const commentSnap = await db.ref(`comments/${postId}/${commentId}`).once('value');
+    if (!commentSnap.exists()) {
+      throw new functions.https.HttpsError('not-found', 'Comment not found');
+    }
+  }
+
+  await db.ref(`comments/${postId}/${commentId}/isPinned`).set(pinned);
+  return { success: true };
+}
+
+exports.pinComment = functions.https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+  if (!uid || isAnonymousCaller(context)) {
+    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+  return pinCommentImpl(uid, String(data.postId || '').trim(), String(data.commentId || '').trim(), true);
+});
+exports.unpinComment = functions.https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+  if (!uid || isAnonymousCaller(context)) {
+    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+  return pinCommentImpl(uid, String(data.postId || '').trim(), String(data.commentId || '').trim(), false);
+});
+exports.pinCommentImpl = pinCommentImpl; // exposed only for the test script, not a real deployable trigger
+
+// ══════════════════════════════════════════════════════════════════
+// BACKFILL COMMENT SCORES (one-time migration, admin-only)
+// Existing comments predate baseScore/qualityPenalty/replyCount/creatorLiked/creatorReplied --
+// this computes all of them from data that already exists (likeCount, parentId links,
+// commentLikes) so old comments rank correctly from day one instead of sitting at baseScore=0
+// until their next event. dryRun defaults to true: call once to review `sample`/counts, call
+// again with {dryRun:false} to actually commit.
+// ══════════════════════════════════════════════════════════════════
+
+async function runInBatches(items, batchSize, fn) {
+  for (let i = 0; i < items.length; i += batchSize) {
+    await Promise.all(items.slice(i, i + batchSize).map(fn));
+  }
+}
+
+async function backfillCommentScoresImpl(dryRun) {
+    const [feedSnap, commentsSnap] = await Promise.all([
+      db.ref('feed').once('value'),
+      db.ref('comments').once('value')
+    ]);
+
+    const authorityCache = new Map();
+    async function authorityFor(uid) {
+      if (authorityCache.has(uid)) return authorityCache.get(uid);
+      const bonus = await getUserAuthorityBonus(uid);
+      authorityCache.set(uid, bonus);
+      return bonus;
+    }
+
+    let postsScanned = 0, commentsScanned = 0;
+    const updates = {};
+    const jobs = [];
+
+    commentsSnap.forEach(postChild => {
+      const postId = postChild.key;
+      postsScanned++;
+      const postOwnerUid = feedSnap.child(postId).child('uid').val() || null;
+
+      // Pass 1: group replies by parentId -- gives replyCount and, if the replier is the post
+      // owner, creatorReplied -- both derivable from data that already exists.
+      const replyCounts = {};
+      const creatorRepliedParents = new Set();
+      postChild.forEach(c => {
+        const val = c.val();
+        if (val.parentId) {
+          replyCounts[val.parentId] = (replyCounts[val.parentId] || 0) + 1;
+          if (postOwnerUid && val.uid === postOwnerUid) creatorRepliedParents.add(val.parentId);
+        }
+      });
+
+      postChild.forEach(c => {
+        const cid = c.key;
+        const val = c.val();
+        commentsScanned++;
+        jobs.push(async () => {
+          const qualityPenalty = computeQualityPenalty(val.text);
+          const replyCount = replyCounts[cid] || 0;
+          const creatorReplied = creatorRepliedParents.has(cid);
+          // creatorLiked is also derivable -- did the post owner ever like this specific comment.
+          let creatorLiked = false;
+          if (postOwnerUid) {
+            const likeSnap = await db.ref(`commentLikes/${postId}/${cid}/${postOwnerUid}`).once('value');
+            creatorLiked = likeSnap.val() === true;
+          }
+          const authority = await authorityFor(val.uid);
+          const creatorBonus = (creatorLiked ? 300 : 0) + (creatorReplied ? 500 : 0);
+          const base = ((val.likeCount || 0) * 1 + replyCount * 2.5 + authority + creatorBonus) * qualityPenalty;
+
+          updates[`comments/${postId}/${cid}/qualityPenalty`] = qualityPenalty;
+          updates[`comments/${postId}/${cid}/replyCount`] = replyCount;
+          if (creatorLiked) updates[`comments/${postId}/${cid}/creatorLiked`] = true;
+          if (creatorReplied) updates[`comments/${postId}/${cid}/creatorReplied`] = true;
+          updates[`comments/${postId}/${cid}/baseScore`] = base;
+        });
+      });
+    });
+
+    await runInBatches(jobs, 25, fn => fn());
+
+    if (!dryRun) {
+      // Chunked so one giant multi-path update never risks the RTDB per-request payload limit.
+      const paths = Object.keys(updates);
+      const CHUNK = 500;
+      for (let i = 0; i < paths.length; i += CHUNK) {
+        const slice = {};
+        paths.slice(i, i + CHUNK).forEach(p => { slice[p] = updates[p]; });
+        await db.ref().update(slice);
+      }
+    }
+
+    return {
+      dryRun,
+      postsScanned,
+      commentsScanned,
+      fieldsToWrite: Object.keys(updates).length,
+      sample: Object.fromEntries(Object.entries(updates).slice(0, 10))
+    };
+}
+
+exports.backfillCommentScores = functions
+  .runWith({ timeoutSeconds: 540, memory: '512MB' })
+  .https.onCall(async (data, context) => {
+    requireAdmin(context);
+    return backfillCommentScoresImpl(data.dryRun !== false);
+  });
+exports.backfillCommentScoresImpl = backfillCommentScoresImpl; // exposed only for the test script, not a real deployable trigger
 
 exports.changeUsername = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;

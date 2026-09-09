@@ -10326,7 +10326,12 @@ function deleteComment(id){
 }
 function loadCommentsFull(postId){
   if(!db)return;
-  onceWithTimeout(db.ref('comments/'+postId).orderByChild('at').limitToLast(200)).then(function(snap){
+  // orderByChild('baseScore') (not 'at') so that when a post has 200+ comments, the slice we
+  // actually fetch is biased toward the highest-potential ones -- baseScore excludes time-decay
+  // (see COMMENT_RANKING_PLAN.md), decay is applied fresh at render time in renderCommentList's
+  // sort below, not here. Under 200 comments this has no effect at all -- everything gets fetched
+  // regardless of which field the query is ordered by.
+  onceWithTimeout(db.ref('comments/'+postId).orderByChild('baseScore').limitToLast(200)).then(function(snap){
     var list=[];
     snap.forEach(function(c){list.push({id:c.key,...c.val()});});
     _lastCommentList=list;
@@ -10399,6 +10404,16 @@ function bumpFeedCommentCount(delta){
   cn.textContent=nv;
   if(_cmtPostId) feedCommentCountCache[_cmtPostId]=nv;
 }
+// Time_Decay = 1 / (hoursSinceCommentCreated + 2)^1.5, matching the server-side scoring spec.
+// Computed fresh here (not stored) since it's a pure function of `at`, which never changes --
+// see loadCommentsFull's comment on why baseScore itself excludes this.
+function _commentTimeDecay(at){
+  var hours=Math.max(0,(Date.now()-(at||Date.now()))/3600000);
+  return 1/Math.pow(hours+2,1.5);
+}
+function _commentDisplayScore(c){
+  return (c.baseScore||0)*_commentTimeDecay(c.at);
+}
 function renderCommentList(list){
   var el=document.getElementById('comment-list');
   list=list.filter(function(c){ return !(c.uid&&_mutedSet.has(c.uid)); });
@@ -10411,7 +10426,19 @@ function renderCommentList(list){
   list.forEach(function(c){ if(c.parentId){ (byParent[c.parentId]=byParent[c.parentId]||[]).push(c); } else tops.push(c); });
   // replies whose parent is gone -> surface as top-level so they aren't lost
   Object.keys(byParent).forEach(function(pid){ if(!tops.some(function(t){return t.id===pid;})){ byParent[pid].forEach(function(r){tops.push(r);}); delete byParent[pid]; } });
-  tops.sort(function(a,b){return (a.at||0)-(b.at||0);});
+  // Ranking order: pinned first, then comments from people the viewer follows (social-graph
+  // priority -- inherently per-viewer, so this can only happen here, not in the RTDB query
+  // itself -- see COMMENT_RANKING_PLAN.md §0), then by score. baseScore excludes time-decay by
+  // design (it's a pure function of `at`, which never changes, so it's cheap to compute fresh
+  // here instead of being stored and going stale between the events that update baseScore).
+  // Replies keep their own separate chronological order below, unaffected by any of this.
+  tops.sort(function(a,b){
+    var ap=!!a.isPinned, bp=!!b.isPinned;
+    if(ap!==bp) return ap?-1:1;
+    var af=!!(_myFollowingSet && _myFollowingSet.has(a.uid)), bf=!!(_myFollowingSet && _myFollowingSet.has(b.uid));
+    if(af!==bf) return af?-1:1;
+    return _commentDisplayScore(b)-_commentDisplayScore(a);
+  });
   el.innerHTML=tops.map(function(c){
     var reps=(byParent[c.id]||[]).sort(function(a,b){return (a.at||0)-(b.at||0);});
     return renderOneComment(c,false)+reps.map(function(r){return renderOneComment(r,true);}).join('');

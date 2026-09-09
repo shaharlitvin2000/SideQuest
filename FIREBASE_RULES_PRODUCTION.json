@@ -104,7 +104,7 @@
       ".indexOn": ["postId", "timestamp", "createdAt", "at", "replyCount"],
 
       "$postId": {
-        ".indexOn": ["at"],
+        ".indexOn": ["at", "baseScore"],
         "$commentId": {
           ".write": "auth !== null && data.exists() && data.child('uid').val() === auth.uid && !newData.exists()",
           ".validate": "!newData.exists() || newData.hasChildren(['uid','text','at'])",
@@ -117,6 +117,11 @@
           "parentId": {".validate": "newData.isString() && newData.val().length <= 60"},
           "replyCount": {".validate": "newData.isNumber() && newData.val() >= 0"},
           "likeCount": {".validate": "newData.isNumber() && newData.val() >= 0"},
+          "baseScore": {".validate": "newData.isNumber()"},
+          "qualityPenalty": {".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 1"},
+          "creatorLiked": {".validate": "newData.isBoolean()"},
+          "creatorReplied": {".validate": "newData.isBoolean()"},
+          "isPinned": {".validate": "newData.isBoolean()"},
           "$other": {".validate": false}
         }
       }
