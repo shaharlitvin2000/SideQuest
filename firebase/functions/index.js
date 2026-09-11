@@ -3182,6 +3182,10 @@ exports.createFeedPost = functions
   const music = data.music ? String(data.music).slice(0, 20) : null;
   const roomCodeRaw = data.roomCode ? String(data.roomCode).trim() : null;
   const roomCode = (roomCodeRaw && isValidRoomCode(roomCodeRaw)) ? roomCodeRaw : null;
+  // שחר: uploading from inside a room used to ALWAYS also post to the main feed, no way to opt
+  // out. Only meaningful with a roomCode -- a normal upload has no room to keep it out of, so
+  // this can't accidentally suppress the main-feed post for anyone who isn't posting from a room.
+  const postToFeed = !roomCode || data.postToFeed !== false;
 
   if (!mediaURL || !mediaType) {
     throw new functions.https.HttpsError('invalid-argument', 'Media is required');
@@ -3235,27 +3239,31 @@ exports.createFeedPost = functions
     throw new functions.https.HttpsError('permission-denied', 'Account blocked');
   }
 
-  const postRef = db.ref('feed').push();
-  await postRef.set({
-    uid: uid,
-    username: userData.username || 'Player',
-    caption: caption,
-    mediaURL: mediaURL,
-    mediaType: mediaType,
-    bunnyGuid: bunnyGuid,
-    timestamp: admin.database.ServerValue.TIMESTAMP,
-    views: 0,
-    likes: 0,
-    status: 'pending',
-    isUserVideo: true,
-    approved: false,
-    music: music
-  });
+  // null when postToFeed is false -- a room-only post, per the new prompt (askPostToFeed in
+  // index.html). Always created for a non-room upload (postToFeed is forced true above when
+  // there's no roomCode at all).
+  let postRef = null;
+  if (postToFeed) {
+    postRef = db.ref('feed').push();
+    await postRef.set({
+      uid: uid,
+      username: userData.username || 'Player',
+      caption: caption,
+      mediaURL: mediaURL,
+      mediaType: mediaType,
+      bunnyGuid: bunnyGuid,
+      timestamp: admin.database.ServerValue.TIMESTAMP,
+      views: 0,
+      likes: 0,
+      status: 'pending',
+      isUserVideo: true,
+      approved: false,
+      music: music
+    });
+  }
 
   if (roomCode) {
-    try {
-      // The main feed post above already succeeded regardless -- a room ban only blocks the
-      // cross-post into that specific room, same as sendRoomChat, not the upload itself.
+    const postToRoom = async () => {
       const bannedSnap = await db.ref(`rooms/${roomCode}/banned/${uid}`).once('value');
       if (bannedSnap.val() !== true) {
         const roomPost = {
@@ -3274,10 +3282,21 @@ exports.createFeedPost = functions
         }
         await db.ref(`rooms/${roomCode}/posts`).push(roomPost);
       }
-    } catch (e) { console.error('[createFeedPost] room cross-post failed', e); }
+    };
+    if (postToFeed) {
+      // The main feed post above is a guaranteed fallback copy -- a room-post hiccup here (rare:
+      // a transient write failure; being banned isn't one, handled above) shouldn't fail the
+      // whole call over content that's already safely posted elsewhere.
+      try { await postToRoom(); } catch (e) { console.error('[createFeedPost] room cross-post failed', e); }
+    } else {
+      // postToFeed:false means this IS the only copy of the content -- unlike the case above,
+      // swallowing a failure here would silently lose it (uploaded to Bunny, passed moderation,
+      // visible nowhere). Let it throw like the feed-post write above does.
+      await postToRoom();
+    }
   }
 
-  return { success: true, postId: postRef.key };
+  return { success: true, postId: postRef ? postRef.key : null };
 });
 
 exports.sendRoomChat = functions.https.onCall(async (data, context) => {
