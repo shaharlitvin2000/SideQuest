@@ -17,6 +17,10 @@ const bunnyApiKey = defineSecret('BUNNY_API_KEY');
 const BUNNY_LIBRARY_ID = 710175;
 const BUNNY_CDN_HOST = 'vz-a21c2c74-90a.b-cdn.net';
 
+// Twitch login (see TWITCH_LOGIN_PLAN.md). Set the secret with:
+//   firebase functions:secrets:set TWITCH_CLIENT_SECRET
+const twitchClientSecret = defineSecret('TWITCH_CLIENT_SECRET');
+
 // Delete a video from the Bunny Stream library. Returns true on success (404 = already gone).
 async function bunnyDeleteVideo(guid, apiKey) {
   if (!guid) return false;
@@ -3902,6 +3906,132 @@ exports.ensureUser = functions.https.onCall(async (data, context) => {
   console.log(`[EnsureUser] Created record for ${uid} (${username})`);
   return { success: true, created: true, username: username };
 });
+
+// ══════════════════════════════════════════════════════════════════
+// TWITCH LOGIN — custom-token flow (see TWITCH_LOGIN_PLAN.md, Approach B)
+// Firebase Auth has no native Twitch provider. The client runs a normal Twitch OAuth
+// code flow (popup on web, Custom Tab on native), then hands the authorization code
+// here. We exchange it server-side (client secret never touches the client), read the
+// Twitch profile from Helix, mint a Firebase custom token for uid `twitch:<twitchId>`,
+// and the client finishes with auth.signInWithCustomToken(). This is unauthenticated by
+// design — it's how a user *becomes* authenticated.
+// ══════════════════════════════════════════════════════════════════
+
+// Public identifier, embedded in the client-side authorize URL too. Kept in sync with
+// index.html's TWITCH_CLIENT_ID. TODO: fill in the real value from the Twitch Developer
+// app once שחר creates it (the secret goes in Cloud Functions secrets, not here).
+const TWITCH_CLIENT_ID = '';
+
+// The only redirect URIs we'll ever use / accept back. Both must be registered on the
+// Twitch Developer app. The native flow also lands here first (the page then bounces
+// into the app via the com.sidequest.app:// scheme).
+const TWITCH_REDIRECT_URIS = [
+  'https://flasharena-f35b1.web.app/twitch-callback.html'
+];
+
+// Twitch usernames are [a-zA-Z0-9_] 4-25 chars -- already inside the app's own
+// 3-30 / [a-zA-Z0-9_-] rule, so no sanitising needed, only collision handling.
+async function _resolveTwitchUsername(desired, uid) {
+  const dupSnap = await db.ref('users').orderByChild('username').equalTo(desired).once('value');
+  let taken = false;
+  dupSnap.forEach(c => { if (c.key !== uid) taken = true; });
+  if (!taken) return desired;
+  // Same fallback shape doRegister uses for its own collisions.
+  return (desired + '_' + uid.replace('twitch:', '').slice(0, 4)).slice(0, 30);
+}
+
+async function twitchAuthImpl(code, redirectUri) {
+  if (!TWITCH_CLIENT_ID) {
+    throw new functions.https.HttpsError('failed-precondition', 'Twitch login is not configured yet');
+  }
+  if (typeof code !== 'string' || !code || code.length > 512) {
+    throw new functions.https.HttpsError('invalid-argument', 'Missing or invalid authorization code');
+  }
+  if (!TWITCH_REDIRECT_URIS.includes(redirectUri)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Unrecognized redirect URI');
+  }
+
+  const clientSecret = twitchClientSecret.value();
+
+  // 1. Exchange the code for a Twitch access token.
+  const tokenRes = await fetch('https://id.twitch.tv/oauth2/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: TWITCH_CLIENT_ID,
+      client_secret: clientSecret,
+      code: code,
+      grant_type: 'authorization_code',
+      redirect_uri: redirectUri
+    })
+  });
+  if (!tokenRes.ok) {
+    const detail = await tokenRes.text().catch(() => '');
+    console.error('[TwitchAuth] token exchange failed', tokenRes.status, detail);
+    throw new functions.https.HttpsError('permission-denied', 'Twitch rejected the sign-in');
+  }
+  const tokenJson = await tokenRes.json();
+  const accessToken = tokenJson.access_token;
+  if (!accessToken) {
+    throw new functions.https.HttpsError('permission-denied', 'No access token from Twitch');
+  }
+
+  // 2. Read the Twitch profile (id + username) from Helix.
+  const userRes = await fetch('https://api.twitch.tv/helix/users', {
+    headers: { Authorization: `Bearer ${accessToken}`, 'Client-Id': TWITCH_CLIENT_ID }
+  });
+  if (!userRes.ok) {
+    console.error('[TwitchAuth] helix/users failed', userRes.status);
+    throw new functions.https.HttpsError('internal', 'Could not read your Twitch profile');
+  }
+  const userJson = await userRes.json();
+  const tw = userJson && userJson.data && userJson.data[0];
+  if (!tw || !tw.id) {
+    throw new functions.https.HttpsError('internal', 'Empty Twitch profile');
+  }
+
+  const uid = 'twitch:' + tw.id;
+  const twitchName = tw.display_name || tw.login || ('twitch_' + tw.id);
+
+  // 3. Create the app user record on first sign-in (mirrors ensureUser).
+  const existingSnap = await db.ref(`users/${uid}`).once('value');
+  const isNewUser = !existingSnap.exists();
+  let username = existingSnap.child('username').val() || null;
+
+  if (isNewUser) {
+    username = await _resolveTwitchUsername(twitchName, uid);
+    const userData = {
+      email: (tw.email || '').toLowerCase(),
+      username: username,
+      createdAt: admin.database.ServerValue.TIMESTAMP,
+      pts: 0,
+      totalMissionsDone: 0,
+      missionsDate: getIsraelDate(),
+      completedMissionsToday: {},
+      verified: false,
+      blocked: false,
+      agreedToTerms: true,
+      consentAt: admin.database.ServerValue.TIMESTAMP
+    };
+    const updates = {};
+    updates[`users/${uid}`] = userData;
+    updates[`usernames/${uid}`] = username.toLowerCase();
+    updates[`leaderboard/${uid}`] = { username: username, pts: 0, missions: 0 };
+    await db.ref().update(updates);
+    console.log(`[TwitchAuth] created ${uid} (${username})`);
+  }
+
+  // 4. Mint the Firebase custom token the client signs in with.
+  const token = await admin.auth().createCustomToken(uid, { provider: 'twitch' });
+  return { token: token, username: username, isNewUser: isNewUser };
+}
+
+exports.twitchAuth = functions
+  .runWith({ secrets: [twitchClientSecret] })
+  .https.onCall(async (data, context) => {
+    return twitchAuthImpl(data && data.code, data && data.redirectUri);
+  });
+exports.twitchAuthImpl = twitchAuthImpl; // exposed only for the test script, not a real deployable trigger
 
 exports.updateBio = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;

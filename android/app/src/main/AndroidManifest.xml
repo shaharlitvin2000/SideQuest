@@ -23,6 +23,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Twitch OAuth callback (see TWITCH_LOGIN_PLAN.md). Twitch only allows http(s)
+                 redirect URIs, so the flow lands on our hosted twitch-callback.html page first,
+                 which then bounces here via this custom scheme. @string/custom_url_scheme is
+                 already "com.sidequest.app" (Capacitor's default); this is the first
+                 intent-filter that actually registers it. singleTask + the App plugin's
+                 appUrlOpen delivers the URL to the running WebView without restarting it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="@string/custom_url_scheme" android:host="twitch-callback" />
+            </intent-filter>
+
         </activity>
 
         <provider
