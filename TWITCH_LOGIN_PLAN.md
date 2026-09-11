@@ -162,3 +162,33 @@ web path.
    `twitch:<id>` uids = always separate. Approach A = Firebase's
    `account-exists-with-different-credential` handling kicks in, which the app already partially
    handles for Google/password.)
+
+## Status (implemented, live)
+
+Approach B, shipped. Answered along the way:
+- Client ID: `y8iv0k519z9qgppbbetn7xot8pc478` (Confidential client, redirect URL
+  `https://flasharena-f35b1.web.app/twitch-callback.html` registered on the Twitch app).
+  `TWITCH_CLIENT_SECRET` is a Cloud Functions secret, never in code.
+- Username collisions: **not** auto-suffixed. On collision the account is created with a
+  throwaway unique placeholder and the client immediately opens the existing change-username
+  modal so the user picks their own name (see `needsUsernameChoice` in `twitchAuthImpl`).
+- Button: "Continue with Twitch" next to Google, same style.
+- Existing-user merge: not built — a Twitch sign-in is always a separate `twitch:<id>` account,
+  same as Approach B's original tradeoff. Not revisited since it wasn't flagged as needed.
+
+### One-time infra gotcha (already fixed on this project, document in case of a fresh project)
+
+`admin.auth().createCustomToken()` failed in production with:
+`FirebaseAuthError: Permission 'iam.serviceAccounts.signBlob' denied ... code: 'auth/insufficient-permission'`
+
+Cloud Functions Gen1 runs as the App Engine default service account
+(`<project-id>@appspot.gserviceaccount.com`), which has no local private key to sign a custom
+token with — it has to ask the IAM API to sign it, which requires that service account to hold
+`roles/iam.serviceAccountTokenCreator` **on itself**. This isn't granted by default. Fixed once
+via the IAM API (`serviceAccounts.setIamPolicy` on
+`flasharena-f35b1@appspot.gserviceaccount.com`, granting
+`roles/iam.serviceAccountTokenCreator` to `serviceAccount:flasharena-f35b1@appspot.gserviceaccount.com`).
+Console equivalent: IAM & Admin → Service Accounts → the App Engine default service account →
+Permissions → grant itself "Service Account Token Creator". Verified end-to-end on שחר's real
+device (real Twitch OAuth grant, real custom-token sign-in, correct RTDB records) on 2026-09-11;
+test records cleaned up immediately after.
