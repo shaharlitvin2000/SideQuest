@@ -3918,9 +3918,9 @@ exports.ensureUser = functions.https.onCall(async (data, context) => {
 // ══════════════════════════════════════════════════════════════════
 
 // Public identifier, embedded in the client-side authorize URL too. Kept in sync with
-// index.html's TWITCH_CLIENT_ID. TODO: fill in the real value from the Twitch Developer
-// app once שחר creates it (the secret goes in Cloud Functions secrets, not here).
-const TWITCH_CLIENT_ID = '';
+// index.html's TWITCH_CLIENT_ID. The secret goes in Cloud Functions secrets, not here --
+// see twitchClientSecret / TWITCH_CLIENT_SECRET near the top of this file.
+const TWITCH_CLIENT_ID = 'y8iv0k519z9qgppbbetn7xot8pc478';
 
 // The only redirect URIs we'll ever use / accept back. Both must be registered on the
 // Twitch Developer app. The native flow also lands here first (the page then bounces
