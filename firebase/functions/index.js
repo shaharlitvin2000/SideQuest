@@ -386,6 +386,22 @@ async function _waitForBunnyMp4(guid, apiKey) {
 function _bestBunnyResolution(resolutions) {
   return resolutions.slice().sort((a, b) => parseInt(b, 10) - parseInt(a, 10))[0];
 }
+// App-wide video length cap (שחר, matches MAX_VIDEO_SEC in index.html). The client already blocks
+// anything over this before an upload even starts and the in-app recorder can't produce anything
+// longer -- this is the real, non-bypassable gate (createFeedPost/updatePostMedia, right after
+// checkVideoSafety resolves a real duration). A few seconds of slack over the client's own 120s
+// specifically covers the in-app recorder's own stop-timer/encoder overshoot, not a looser public
+// limit -- anything reaching the server from outside that (a raw API call, a modified client) is
+// held to the same real limit the number implies.
+const MAX_VIDEO_DURATION_SEC = 125;
+// Pulled out as its own function (rather than inlined at both call sites) so it's directly
+// testable without a real Bunny round-trip -- see test-video-duration-limit.js.
+function _enforceVideoDurationLimit(mediaType, duration) {
+  if (mediaType === 'video' && typeof duration === 'number' && duration > MAX_VIDEO_DURATION_SEC) {
+    throw new functions.https.HttpsError('out-of-range', 'Videos must be 2 minutes or shorter');
+  }
+}
+exports._enforceVideoDurationLimit = _enforceVideoDurationLimit; // exposed only for the test script
 async function checkVideoSafety(bunnyGuid, apiKey) {
   const path = require('path');
   const os = require('os');
@@ -1992,6 +2008,8 @@ exports.updatePostMedia = functions
     // already "not your post" here (and "caption blocked"/"rate limited" in createFeedPost).
     throw new functions.https.HttpsError('failed-precondition', 'Media contains content that violates our guidelines');
   }
+  // See the matching comment in createFeedPost.
+  _enforceVideoDurationLimit(mediaType, mediaCheck.duration);
   // See the matching comment in createFeedPost -- the client's guessed target resolution 404s
   // forever if the source video was recorded below it. Use what checkVideoSafety found actually
   // exists instead.
@@ -3193,6 +3211,10 @@ exports.createFeedPost = functions
     // of dumping this raw message into a generic error toast (see submitUploadVideo's catch).
     throw new functions.https.HttpsError('failed-precondition', 'Media contains content that violates our guidelines');
   }
+  // 2-minute cap (שחר) -- the client already blocks this before upload, this is the real gate.
+  // 'out-of-range' is a dedicated code (not reused from any check above) so the client can show
+  // its own clean "video too long" message instead of the generic upload-failed one.
+  _enforceVideoDurationLimit(mediaType, mediaCheck.duration);
   // The client can't know which renditions Bunny will actually generate -- it uploads and asks
   // to post in the same breath, before transcoding has even started, so it has to guess a target
   // resolution (was hardcoded to 1080p). Bunny never generates anything above the source video's
