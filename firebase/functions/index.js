@@ -432,7 +432,9 @@ async function checkVideoSafety(bunnyGuid, apiKey) {
       const hit = _unsafeAnnotation(result.safeSearchAnnotation);
       if (hit) return { safe: false, reason: 'frame ' + f + ' ' + hit };
     }
-    return { safe: true, resolutions: ready.resolutions };
+    // duration (seconds, from Bunny) was only ever used internally above for the screenshot
+    // timestamps -- surface it too so callers can store it (room video-length filters need it).
+    return { safe: true, resolutions: ready.resolutions, duration: ready.duration };
   } catch (e) {
     console.error('[MediaSafety] video check failed, allowing through:', e.message || e);
     return { safe: true, checkFailed: true };
@@ -3234,14 +3236,21 @@ exports.createFeedPost = functions
       // cross-post into that specific room, same as sendRoomChat, not the upload itself.
       const bannedSnap = await db.ref(`rooms/${roomCode}/banned/${uid}`).once('value');
       if (bannedSnap.val() !== true) {
-        await db.ref(`rooms/${roomCode}/posts`).push({
+        const roomPost = {
           uid: uid,
           name: userData.username || 'Player',
           caption: caption,
           mediaURL: mediaURL,
           mediaType: mediaType,
           at: admin.database.ServerValue.TIMESTAMP
-        });
+        };
+        // Only known for videos, and only when the safety check actually got as far as
+        // downloading/transcoding it (not on the checkFailed fail-open path) -- duration filters
+        // in the room just won't match a post that's missing this, same as any optional field.
+        if (mediaType === 'video' && typeof mediaCheck.duration === 'number') {
+          roomPost.duration = mediaCheck.duration;
+        }
+        await db.ref(`rooms/${roomCode}/posts`).push(roomPost);
       }
     } catch (e) { console.error('[createFeedPost] room cross-post failed', e); }
   }
