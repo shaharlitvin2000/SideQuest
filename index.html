@@ -2075,7 +2075,7 @@ svg.ic-lg{width:19px;height:19px}
             <div class="chevron">›</div>
           </div>
         </div>
-        <button class="logout-btn" onclick="doLogout()" data-i="logout">Log Out</button>
+        <button class="logout-btn" id="logout-btn" onclick="doLogout()" data-i="logout">Log Out</button>
       </div>
     </div>
   </div>
@@ -3165,7 +3165,16 @@ function applyLoadedData(data, user){
 function openSettings(){
   var o=document.getElementById('settings-overlay');
   if(o){
-    o.classList.add('show'); try{applyTranslations();}catch(e){} try{syncPushToggle();}catch(e){} try{syncFxToggle();}catch(e){}
+    o.classList.add('show');
+    // A guest never actually signed in, so "Log Out" doesn't make sense for them -- show "Log In"
+    // and send them to sign-up instead of the logout confirmation. Set data-i before the
+    // applyTranslations() call right below so the sweep picks up the right text immediately.
+    var lb=document.getElementById('logout-btn');
+    if(lb){
+      if(isGuestUser){ lb.setAttribute('data-i','login'); lb.onclick=function(){ closeSettings(); showAuthOverlay(); switchAuthTab('reg'); }; }
+      else { lb.setAttribute('data-i','logout'); lb.onclick=doLogout; }
+    }
+    try{applyTranslations();}catch(e){} try{syncPushToggle();}catch(e){} try{syncFxToggle();}catch(e){}
     var ar=document.getElementById('admin-setting-row'); if(ar) ar.style.display=isAdmin()?'':'none';
     // A guest has no username/password/email of their own to change -- these rows don't apply
     // until they actually register, so hide them rather than let the tap redirect to sign-up.
