@@ -3931,13 +3931,19 @@ const TWITCH_REDIRECT_URIS = [
 
 // Twitch usernames are [a-zA-Z0-9_] 4-25 chars -- already inside the app's own
 // 3-30 / [a-zA-Z0-9_-] rule, so no sanitising needed, only collision handling.
-async function _resolveTwitchUsername(desired, uid) {
-  const dupSnap = await db.ref('users').orderByChild('username').equalTo(desired).once('value');
+async function _isUsernameTaken(name, excludeUid) {
+  const dupSnap = await db.ref('users').orderByChild('username').equalTo(name).once('value');
   let taken = false;
-  dupSnap.forEach(c => { if (c.key !== uid) taken = true; });
-  if (!taken) return desired;
-  // Same fallback shape doRegister uses for its own collisions.
-  return (desired + '_' + uid.replace('twitch:', '').slice(0, 4)).slice(0, 30);
+  dupSnap.forEach(c => { if (c.key !== excludeUid) taken = true; });
+  return taken;
+}
+// שחר: on collision, don't auto-suffix the user's real name -- let them pick their own
+// (client shows the existing changeUsername prompt right after sign-in). This only resolves
+// the throwaway internal placeholder the account is created with in the meantime, so it's
+// still guaranteed unique even in the astronomically unlikely case that's also taken.
+async function _resolveTwitchPlaceholder(base, uid) {
+  if (!(await _isUsernameTaken(base, uid))) return base;
+  return (base + '_' + uid.replace('twitch:', '').slice(0, 4)).slice(0, 30);
 }
 
 async function twitchAuthImpl(code, redirectUri) {
@@ -3997,9 +4003,15 @@ async function twitchAuthImpl(code, redirectUri) {
   const existingSnap = await db.ref(`users/${uid}`).once('value');
   const isNewUser = !existingSnap.exists();
   let username = existingSnap.child('username').val() || null;
+  let needsUsernameChoice = false;
 
   if (isNewUser) {
-    username = await _resolveTwitchUsername(twitchName, uid);
+    if (await _isUsernameTaken(twitchName, uid)) {
+      needsUsernameChoice = true;
+      username = await _resolveTwitchPlaceholder('twitch_' + tw.id, uid);
+    } else {
+      username = twitchName;
+    }
     const userData = {
       email: (tw.email || '').toLowerCase(),
       username: username,
@@ -4023,7 +4035,7 @@ async function twitchAuthImpl(code, redirectUri) {
 
   // 4. Mint the Firebase custom token the client signs in with.
   const token = await admin.auth().createCustomToken(uid, { provider: 'twitch' });
-  return { token: token, username: username, isNewUser: isNewUser };
+  return { token: token, username: username, isNewUser: isNewUser, needsUsernameChoice: needsUsernameChoice };
 }
 
 exports.twitchAuth = functions
@@ -4032,6 +4044,8 @@ exports.twitchAuth = functions
     return twitchAuthImpl(data && data.code, data && data.redirectUri);
   });
 exports.twitchAuthImpl = twitchAuthImpl; // exposed only for the test script, not a real deployable trigger
+exports._isUsernameTaken = _isUsernameTaken; // exposed only for the test script
+exports._resolveTwitchPlaceholder = _resolveTwitchPlaceholder; // exposed only for the test script
 
 exports.updateBio = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;

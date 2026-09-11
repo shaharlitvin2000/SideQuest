@@ -3733,6 +3733,14 @@ function _handleTwitchSignIn(o){
   userName=resp.username||userName||('Player_'+userUID.slice(0,8));
   setAuthLoading(false);
   closeAuthOverlay();
+  if(resp.needsUsernameChoice){
+    // Desired Twitch name was already taken -- the account was created with a throwaway
+    // placeholder (resp.username); prompt to pick a real one now instead of silently
+    // auto-suffixing it. Reuses the existing change-username modal (same server-side
+    // uniqueness check as doRegister/changeUsername).
+    toast('ℹ️ '+t('errNameTaken'));
+    openAccountEdit('username');
+  }
 }
 
 function _handleTwitchSignInError(e){
