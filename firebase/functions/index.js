@@ -1666,6 +1666,34 @@ async function rateVideoImpl(uid, postId, stars) {
   // For You: nudge the rater's preference profile toward/away from this content's category/vibe.
   await logInteraction(uid, postId, 'rate', Object.assign(getPostContentSignals(post), { stars: stars })).catch(() => {});
 
+  // Notify the post author. Rating is an upsert (one per rater per post), so a rater changing
+  // their mind updates the SAME notification in place instead of spamming a new one each time --
+  // mirrors the like/unlike notif-cleanup pattern just above. (post.uid === uid was already
+  // rejected above, so the author here is always someone other than the rater.)
+  const raterSnap = await db.ref(`users/${uid}`).once('value');
+  const rater = raterSnap.val();
+  try {
+    const notifsSnap = await db.ref(`notifications/${post.uid}`)
+      .orderByChild('byUid').equalTo(uid).once('value');
+    let existingKey = null;
+    notifsSnap.forEach(c => { if (c.val() && c.val().type === 'rate' && c.val().postId === postId) existingKey = c.key; });
+    if (existingKey) {
+      await db.ref(`notifications/${post.uid}/${existingKey}`).update({
+        stars: stars,
+        read: false,
+        createdAt: admin.database.ServerValue.TIMESTAMP
+      });
+    } else {
+      await writeNotification(post.uid, 'rate', uid, rater?.username, { postId: postId, stars: stars });
+    }
+  } catch (e) { console.error('[rateVideo notify]', e); }
+  await sendPushNotification(
+    post.uid,
+    '⭐ ' + (rater?.username || 'Someone') + ' rated your video ' + stars + '/5',
+    post.missionTitle || 'Your post',
+    { type: 'rate', byUid: uid, postId: postId }
+  ).catch(err => console.error('[Rate Notify]', err));
+
   // Quality/abuse net: enough consistent 1-2-star ratings queues the video for manual review,
   // same `reports` collection + admin panel as user-submitted reports. Fires once per post.
   if (newCount >= RATING_FLAG_MIN_COUNT && newAvg <= RATING_FLAG_MAX_AVG && !post.moderationFlaggedAt) {
