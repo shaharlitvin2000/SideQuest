@@ -7145,13 +7145,46 @@ function openRoomViewer(idx){
   // same helper) -- otherwise tapping card #i here can open a different video than what's
   // actually in that grid slot whenever a filter/sort other than the default is active.
   var posts=_roomFilteredSortedPosts();
+  // Seeds the "already shown this viewer session" set BEFORE the first live update can fire --
+  // see _roomViewerAppendNew()/roomRenderAll(). Non-null is also how that function (and
+  // closeMediaViewer) know the open viewer is a room one worth live-appending to at all.
+  _roomViewerSeenIds=new Set(posts.map(function(p){return p.id;}));
   openMediaViewer(posts.map(function(p){
-    return {mediaURL:p.mediaURL, mediaType:p.mediaType, caption:p.caption, username:(p.uid===_roomHostUid?'♛ ':'')+(p.name||''), uid:p.uid};
+    return {id:p.id, mediaURL:p.mediaURL, mediaType:p.mediaType, caption:p.caption, username:(p.uid===_roomHostUid?'♛ ':'')+(p.name||''), uid:p.uid};
   }), idx, true);
 }
 /* ── generic fullscreen media viewer: sound ON by default, mute toggle top-left,
       tap video = pause/play with a persistent ▶ badge, vertical snap scroll ── */
 var _mvMuted=false, _mvIO=null, _mvIsRoom=false, _mvLastActiveEl=null;
+// Set of room-post ids already rendered into the currently-open viewer (seeded by openRoomViewer,
+// cleared to null by closeMediaViewer). null means either the viewer is closed or it's showing
+// something other than a room (Saved Posts/hashtag search) -- roomRenderAll's live-append call
+// is a no-op either way, so a room's own posts listener firing while some OTHER viewer is open
+// can't reach into it.
+var _roomViewerSeenIds=null;
+// Called from roomRenderAll with the SAME filtered+sorted list the grid just rendered, every time
+// the room's live posts listener fires -- appends only posts not already in _roomViewerSeenIds to
+// the END of the open viewer, in arrival order. Never reorders or re-renders anything already on
+// screen (that would yank the user's scroll position/restart their video), and a post that's
+// already been rendered once (a caption edit, a mod-approval toggle, anything that keeps the same
+// id) is skipped, not re-added -- that's the actual "don't see the same video twice" guarantee.
+function _roomViewerAppendNew(posts){
+  if(!_roomViewerSeenIds||!_mvIO) return;
+  var sc=document.getElementById('mv-scroll'); if(!sc) return;
+  var toAdd=(posts||[]).filter(function(p){ return p.mediaURL && p.id && !_roomViewerSeenIds.has(p.id); });
+  if(!toAdd.length) return;
+  var wrap=document.createElement('div');
+  wrap.innerHTML=toAdd.map(function(p){
+    return _mvSlideHtml({id:p.id, mediaURL:p.mediaURL, mediaType:p.mediaType, caption:p.caption, username:(p.uid===_roomHostUid?'♛ ':'')+(p.name||''), uid:p.uid});
+  }).join('');
+  var frag=document.createDocumentFragment();
+  Array.prototype.slice.call(wrap.children).forEach(function(el){
+    _roomViewerSeenIds.add(el.dataset.id);
+    _mvIO.observe(el);
+    frag.appendChild(el);
+  });
+  sc.appendChild(frag);
+}
 var _MV_ICONS={
   sound:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
   muted:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
@@ -7160,24 +7193,29 @@ var _MV_ICONS={
 // viewer is also shared by Saved Posts and hashtag search (see their own callers),
 // which were NOT asked to get ads, so the ad hook below is gated on this flag rather
 // than firing for every use of the viewer.
+// Pulled out of openMediaViewer so _roomViewerAppendNew can build one more slide the exact same
+// way when a live update brings in a new room post, instead of duplicating this HTML. data-id
+// (room posts only -- Saved Posts/hashtag search callers just don't pass p.id, harmless) is what
+// that function checks against _roomViewerSeenIds to avoid ever rendering the same post twice.
+function _mvSlideHtml(p){
+  var nm=p.username||p.name||'', uid=p.uid||'';
+  var init=escHtml((nm.replace('♛ ','')||'?').charAt(0).toUpperCase());
+  var col=(typeof getUserColor==='function')?getUserColor(nm||uid||'?'):'var(--accent)';
+  var cap=p.caption||p.missionTitle||'';
+  var media=(p.mediaType==='video')
+    ? '<div class="mv-blur-bg" style="background-image:url(\''+escHtml(bunnyThumb(p.mediaURL))+'\')"></div><video src="'+escHtml(p.mediaURL)+'#t=0.1" poster="'+escHtml(bunnyThumb(p.mediaURL))+'" playsinline loop preload="metadata"></video>'
+    : '<div class="mv-blur-bg" style="background-image:url(\''+escHtml(p.mediaURL)+'\')"></div><img src="'+escHtml(p.mediaURL)+'" alt="">';
+  return '<div class="mv-slide" data-id="'+escHtml(p.id||'')+'">'+media
+    +'<div class="mv-pause"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>'
+    +'<div class="mv-info">'+(nm?'<span class="mv-author" data-uid="'+escHtml(uid)+'" data-name="'+escHtml(nm)+'"><span class="mv-av" style="background:'+col+'">'+init+'</span>'+escHtml(nm)+'</span>':'')
+    +(cap?'<div class="mv-cap">'+escHtml(cap)+'</div>':'')+'</div></div>';
+}
 function openMediaViewer(posts,idx,isRoom){
   posts=(posts||[]).filter(function(p){return !!p.mediaURL;});
   if(!posts.length) return;
   var sc=document.getElementById('mv-scroll'); if(!sc) return;
   _mvIsRoom=!!isRoom; _mvLastActiveEl=null;
-  sc.innerHTML=posts.map(function(p){
-    var nm=p.username||p.name||'', uid=p.uid||'';
-    var init=escHtml((nm.replace('♛ ','')||'?').charAt(0).toUpperCase());
-    var col=(typeof getUserColor==='function')?getUserColor(nm||uid||'?'):'var(--accent)';
-    var cap=p.caption||p.missionTitle||'';
-    var media=(p.mediaType==='video')
-      ? '<div class="mv-blur-bg" style="background-image:url(\''+escHtml(bunnyThumb(p.mediaURL))+'\')"></div><video src="'+escHtml(p.mediaURL)+'#t=0.1" poster="'+escHtml(bunnyThumb(p.mediaURL))+'" playsinline loop preload="metadata"></video>'
-      : '<div class="mv-blur-bg" style="background-image:url(\''+escHtml(p.mediaURL)+'\')"></div><img src="'+escHtml(p.mediaURL)+'" alt="">';
-    return '<div class="mv-slide">'+media
-      +'<div class="mv-pause"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>'
-      +'<div class="mv-info">'+(nm?'<span class="mv-author" data-uid="'+escHtml(uid)+'" data-name="'+escHtml(nm)+'"><span class="mv-av" style="background:'+col+'">'+init+'</span>'+escHtml(nm)+'</span>':'')
-      +(cap?'<div class="mv-cap">'+escHtml(cap)+'</div>':'')+'</div></div>';
-  }).join('');
+  sc.innerHTML=posts.map(_mvSlideHtml).join('');
   _mvMuted=false; mvApplyMute();
   sc.onclick=function(e){
     var a=e.target.closest('.mv-author');
@@ -7212,7 +7250,7 @@ function closeMediaViewer(){
   var v=document.getElementById('mv-viewer'); if(v) v.classList.remove('show');
   var sc=document.getElementById('mv-scroll'); if(sc) sc.innerHTML='';   // stops all videos
   if(_mvIO){try{_mvIO.disconnect();}catch(e){}_mvIO=null;}
-  _mvIsRoom=false; _mvLastActiveEl=null;
+  _mvIsRoom=false; _mvLastActiveEl=null; _roomViewerSeenIds=null;
 }
 function mvApplyMute(){
   document.querySelectorAll('#mv-scroll video').forEach(function(v){ v.muted=_mvMuted; });
@@ -7518,6 +7556,11 @@ function roomRenderAll(){
   if(vids){
     var hasAnyMedia=_roomPostsArr.some(function(p){ return !!p.mediaURL; });
     var posts=_roomFilteredSortedPosts();
+    // No-op unless the fullscreen viewer is currently open on this room's own content (see
+    // _roomViewerAppendNew) -- lets scrolling through it keep going into videos that get posted
+    // while it's open, same list/filter state the grid is already showing, without ever
+    // re-rendering (or re-showing) a slide that's already there.
+    try{ _roomViewerAppendNew(posts); }catch(e){}
     if(!posts.length){
       // distinguish "this room has no videos at all" from "none match the current filters" --
       // the latter needs a different empty state so it's clear filters (not the room) are why.
