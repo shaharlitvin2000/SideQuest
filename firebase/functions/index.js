@@ -3913,6 +3913,27 @@ exports.adminSetBlocked = functions.https.onCall(async (data, context) => {
   return { success: true };
 });
 
+// Blocking a user only ever stopped them from posting NEW content (createFeedPost already rejects
+// a blocked uid) -- their existing videos stayed fully visible to everyone, which is not what
+// "block" means to שחר. This hides (not deletes) every existing post of theirs, the same
+// reversible way moderationFlaggedAt already hides low-rated posts, so unblocking cleanly
+// restores everything. A trigger on the flag itself (not logic inside adminSetBlocked) so this
+// holds no matter which admin surface flips it -- admin-dashboard.html's Users tab writes
+// users/$uid/blocked directly from the client, bypassing adminSetBlocked entirely.
+exports.onUserBlockedChanged = functions.database.ref('/users/{uid}/blocked')
+  .onWrite(async (change, context) => {
+    const wasBlocked = change.before.val() === true;
+    const isBlocked = change.after.val() === true;
+    if (wasBlocked === isBlocked) return null;
+
+    const uid = context.params.uid;
+    const snap = await db.ref('feed').orderByChild('uid').equalTo(uid).once('value');
+    const updates = {};
+    snap.forEach(child => { updates[`${child.key}/hiddenByBlock`] = isBlocked ? true : null; });
+    if (Object.keys(updates).length) await db.ref('feed').update(updates);
+    return null;
+  });
+
 // Sync the caller's public leaderboard entry from their user record.
 // Called on login so existing users (created before the leaderboard node) appear too.
 exports.syncLeaderboard = functions.https.onCall(async (data, context) => {

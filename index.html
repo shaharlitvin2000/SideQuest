@@ -5041,6 +5041,10 @@ function isSafePost(post){
   // hide it from the public feed the moment it's flagged rather than just queuing a report that
   // had no actual effect on visibility. An admin resolving the report clears the flag again.
   if(post.moderationFlaggedAt) return false;
+  // Set/cleared server-side by onUserBlockedChanged the moment an admin blocks/unblocks the
+  // author (any admin surface, not just one Cloud Function) -- blocking a user hides all their
+  // existing posts too, not just stops new ones (createFeedPost already rejects those).
+  if(post.hiddenByBlock) return false;
   // Post-hoc moderation (changed from pre-approval on 2026-08-28, at explicit request): a fresh
   // user-uploaded video/photo is visible immediately, same as any other post -- approved no longer
   // gates visibility here. It still exists and still starts false (see createFeedPost/

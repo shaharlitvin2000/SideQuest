@@ -96,7 +96,8 @@
         "moderationFlaggedAt": {".write": false, ".validate": "newData.isNumber()"},
         "isUserVideo": {".write": false, ".validate": "newData.isBoolean()"},
         "approved": {".write": false, ".validate": "newData.isBoolean()"},
-        "roomCrossPost": {".write": false, ".validate": "newData.hasChildren(['roomCode','roomPostId'])"}
+        "roomCrossPost": {".write": false, ".validate": "newData.hasChildren(['roomCode','roomPostId'])"},
+        "hiddenByBlock": {".write": false, ".validate": "newData.isBoolean()"}
       }
     },
 
