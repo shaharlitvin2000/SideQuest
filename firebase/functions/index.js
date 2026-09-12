@@ -3280,7 +3280,15 @@ exports.createFeedPost = functions
         if (mediaType === 'video' && typeof mediaCheck.duration === 'number') {
           roomPost.duration = mediaCheck.duration;
         }
-        await db.ref(`rooms/${roomCode}/posts`).push(roomPost);
+        // Reverse link (feedPostId) plus the forward one written onto the feed post right below --
+        // without BOTH directions, adminDeletePost has no way to find this copy at all when someone
+        // deletes the feed post: confirmed live that a "removed" video stayed fully visible in its
+        // room forever, since the two records share nothing to look the other one up by.
+        if (postRef) roomPost.feedPostId = postRef.key;
+        const roomPostRef = await db.ref(`rooms/${roomCode}/posts`).push(roomPost);
+        if (postRef) {
+          await postRef.child('roomCrossPost').set({ roomCode: roomCode, roomPostId: roomPostRef.key });
+        }
       }
     };
     if (postToFeed) {
@@ -4463,9 +4471,20 @@ exports.deleteBunnyVideo = functions
     return { success: true };
   });
 
-// Admin-only: delete a single feed post AND free its bunny video + comments. Deleting from the main
-// feed removes the SOURCE (the video is no longer shown anywhere), so bunny is cleaned too — unlike a
-// room copy. Runs via Admin SDK so it works on any user's post (feed rules only allow self-deletes).
+// Admin-only: delete a single feed post AND free its bunny video + comments + its room cross-post
+// copy, if it has one. Runs via Admin SDK so it works on any user's post (feed rules only allow
+// self-deletes).
+//
+// The room cross-post used to be left completely untouched -- a genuinely real bug, confirmed
+// live (not just from reading the code): a video uploaded from a room, then "removed" from here,
+// stayed fully visible in that room forever. The two records shared no reference to find one
+// from the other. createFeedPost now writes that reference both ways the moment a cross-post is
+// made (feed/{postId}/roomCrossPost + rooms/{code}/posts/{id}/feedPostId), which is what makes the
+// cascade below possible -- but ONLY for posts created after that fix shipped. A post cross-posted
+// before it has no roomCrossPost field to find its room copy by, so it's still an orphan; there's
+// no reliable way to backfill that link after the fact (nothing on either existing record ties a
+// specific feed post to a specific room post -- matching by uid+mediaURL+near-timestamp risks
+// deleting the WRONG room post for someone who cross-posted twice close together).
 exports.adminDeletePost = functions
   .runWith({ secrets: [bunnyApiKey] })
   .https.onCall(async (data, context) => {
@@ -4485,6 +4504,9 @@ exports.adminDeletePost = functions
     }
     if (post) {
       await Promise.allSettled([deleteFirebaseStorageUrl(post.mediaURL), deleteFirebaseStorageUrl(post.thumbnailURL)]);
+    }
+    if (post && post.roomCrossPost && post.roomCrossPost.roomCode && post.roomCrossPost.roomPostId) {
+      await db.ref(`rooms/${post.roomCrossPost.roomCode}/posts/${post.roomCrossPost.roomPostId}`).remove().catch(() => {});
     }
     await db.ref(`feed/${postId}`).remove();
     await db.ref(`comments/${postId}`).remove().catch(() => {});

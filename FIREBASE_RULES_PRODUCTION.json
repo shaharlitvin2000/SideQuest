@@ -95,7 +95,8 @@
         "ratingAvg": {".write": false, ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5"},
         "moderationFlaggedAt": {".write": false, ".validate": "newData.isNumber()"},
         "isUserVideo": {".write": false, ".validate": "newData.isBoolean()"},
-        "approved": {".write": false, ".validate": "newData.isBoolean()"}
+        "approved": {".write": false, ".validate": "newData.isBoolean()"},
+        "roomCrossPost": {".write": false, ".validate": "newData.hasChildren(['roomCode','roomPostId'])"}
       }
     },
 
@@ -455,6 +456,7 @@
               ".write": "auth != null && (root.child('rooms').child($code).child('meta').child('host').val() === auth.uid || root.child('rooms').child($code).child('mods').child(auth.uid).val() === true)",
               ".validate": "newData.isBoolean() && (root.child('rooms').child($code).child('meta').child('host').val() === auth.uid || root.child('rooms').child($code).child('mods').child(auth.uid).val() === true)"
             },
+            "feedPostId": {".validate": "false"},
             "$other": {".validate": false}
           }
         }
