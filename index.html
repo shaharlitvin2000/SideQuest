@@ -271,6 +271,11 @@ img,video{max-width:100%}
 .admin-act.view{background:var(--bg3);color:var(--text)}
 .admin-act.done{background:var(--accent);color:#fff}
 .admin-act.warn{background:#C23B56;color:#fff}
+.feed-admin-review-row{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+.feed-admin-review-label{background:rgba(193,88,26,.85);color:#fff;font-size:11px;font-weight:700;padding:4px 10px;border-radius:10px}
+.feed-admin-review-btn{border:none;border-radius:10px;padding:6px 14px;font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer}
+.feed-admin-review-btn.approve{background:var(--accent);color:#fff}
+.feed-admin-review-btn.reject{background:#C23B56;color:#fff}
 .admin-act:active{transform:scale(.96)}
 .admin-stats{margin:4px 0 10px}
 .admin-stat-grid{display:flex;gap:8px;margin-bottom:12px}
@@ -1469,7 +1474,7 @@ svg.ic-lg{width:19px;height:19px}
 /* Lighter than the shared .overlay modal backdrop on purpose: TikTok-style comment sheets sit over
    still-playing video, so the visible strip above the sheet should stay crisp, not dimmed/blurred
    like a focus-stealing dialog. */
-.comment-overlay{display:none;position:fixed;inset:0;z-index:500;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.15)}
+.comment-overlay{display:none;position:fixed;inset:0;z-index:10220;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.15)}
 .comment-overlay.show{display:flex}
 .comment-sheet{background:var(--bg2);border-radius:var(--r-xl) var(--r-xl) 0 0;width:100%;max-width:480px;height:72vh;display:flex;flex-direction:column;animation:up .25s cubic-bezier(.4,0,.2,1);box-shadow:0 -12px 48px rgba(0,0,0,.18)}
 .comment-handle{width:36px;height:4px;background:var(--muted);opacity:.25;border-radius:2px;margin:14px auto 0;flex-shrink:0}
@@ -3312,6 +3317,22 @@ function registerPushToken(){
   }catch(e){console.warn('[push] register',e);}
 }
 
+// Deep-link a tapped push notification to the right screen (see handleDeepLink). The native
+// plugin queues/replays this event once a listener exists even for the "app was killed, tap
+// launched it" case, so binding it here (once, after finishLoad's normal init) is enough — no
+// separate cold-start check needed for the native path.
+var _fmActionListenerBound=false;
+function bindPushActionListener(){
+  if(_fmActionListenerBound) return;
+  if(!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())) return;
+  var FM=window.Capacitor.Plugins&&window.Capacitor.Plugins.FirebaseMessaging;
+  if(!FM||!FM.addListener) return;
+  _fmActionListenerBound=true;
+  FM.addListener('notificationActionPerformed',function(event){
+    try{ handleDeepLink((event&&event.notification&&event.notification.data)||{}); }catch(e){}
+  });
+}
+
 function finishLoad(){
   total=3;
   try{
@@ -3348,6 +3369,22 @@ function finishLoad(){
   // native registration path existed would show as "enabled" locally while never actually holding
   // a valid token server-side.
   try{registerPushToken();}catch(e){}
+  try{bindPushActionListener();}catch(e){}
+  // Web-push path (plain browser, not the native app): the service worker can't call app JS
+  // directly, so a tap while the app is already open arrives as a postMessage, and a cold start
+  // arrives as a ?deeplink= query param on the opened/focused window instead (see
+  // firebase-messaging-sw.js's notificationclick).
+  try{
+    if(navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',function(e){
+      if(e.data&&e.data.__deepLink) handleDeepLink(e.data.__deepLink);
+    });
+    var _dl=new URLSearchParams(location.search).get('deeplink');
+    if(_dl){
+      history.replaceState(null,'',location.pathname);
+      var _dlData=JSON.parse(_dl);
+      setTimeout(function(){ handleDeepLink(_dlData); },600);
+    }
+  }catch(e){}
   // Analytics: daily-active marker + last-active (for retention). The dau ping is fine for a
   // guest too (anonymous, no profile data, just an activity count) -- but users/$uid's write rule
   // rejects anonymous callers outright, and correctly so: a guest has no users/{uid} record at all
@@ -5452,6 +5489,13 @@ function feedRenderPost(post,slot){
       +'<div class="feed-caption"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;color:var(--gold-ic)"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg> '+feedLinkifyTags(post.missionTitle||'Mission')+'</div>'
       +(post.caption?'<div class="feed-caption">'+feedLinkifyTags(post.caption)+'</div>':'')
       +'<div class="feed-pts-tag">'+_starIc+' +'+(post.pts||0)+' '+t('points')+' · <span style="color:var(--accent)">'+(post.status==='verified'?t('statusVerified'):t('statusPending'))+'</span> · '+(post.views||0)+' '+t('viewsShort')+'</div>'
+      +(isAdmin()&&post.isUserVideo&&post.approved!==true?
+        '<div class="feed-admin-review-row">'
+        +'<span class="feed-admin-review-label">🔍 '+t('pendingReview')+'</span>'
+        +'<button class="feed-admin-review-btn approve" onclick="event.stopPropagation();adminApprovePost(\''+postId+'\',feedCloseViewer)">'+t('approve')+'</button>'
+        +'<button class="feed-admin-review-btn reject" onclick="event.stopPropagation();adminRejectPending(\''+postId+'\',feedCloseViewer)">'+t('reject')+'</button>'
+        +'</div>'
+        :'')
       +feedRatingRowHtml(post,postId,postUid)
       +(age?'<div class="feed-ts">'+age+'</div>':'')
     +'</div>'
@@ -9139,19 +9183,19 @@ function adminWatchUpload(postId){
   fppPosts=[post];
   feedViewPost(0);
 }
-function adminApprovePost(postId){
+function adminApprovePost(postId,onDone){
   if(!postId) return;
-  firebase.functions().httpsCallable('adminApprovePost')({postId:postId}).then(function(){ toast('✅ '+t('saved')); renderAdminPendingUploads(); })
+  firebase.functions().httpsCallable('adminApprovePost')({postId:postId}).then(function(){ toast('✅ '+t('saved')); renderAdminPendingUploads(); if(onDone) onDone(); })
     .catch(function(e){ toast('⚠️ '+((e&&e.message)||'')); });
 }
-function adminRejectPending(postId){
+function adminRejectPending(postId,onDone){
   if(!postId) return;
   showConfirm({
     title:t('reject'),
     desc:t('removePostConfirm'),
     confirmLabel:t('reject'),
     onConfirm:function(){
-      firebase.functions().httpsCallable('adminDeletePost')({postId:postId}).then(function(){ toast('✅ '+t('saved')); renderAdminPendingUploads(); renderAdminBlocked(); })
+      firebase.functions().httpsCallable('adminDeletePost')({postId:postId}).then(function(){ toast('✅ '+t('saved')); renderAdminPendingUploads(); renderAdminBlocked(); if(onDone) onDone(); })
         .catch(function(e){ toast('⚠️ '+((e&&e.message)||'')); });
     }
   });
@@ -9319,8 +9363,10 @@ function openNotifications(){
     var notifHtml=items.map(function(n){
       var tap='';
       var pid=n.postId||n.inPost;   // 'like' sends postId; comment/reply/mention send inPost
-      if((n.type==='like'||n.type==='rate'||n.type==='comment'||n.type==='comment_reply'||n.type==='mentioned') && pid){
+      if((n.type==='like'||n.type==='rate') && pid){
         tap=' role="button" tabindex="0" onclick="openNotifPost(\''+escHtml(pid)+'\',\''+escHtml(n.byUid||'')+'\',\''+escHtml(n.byUsername||t('playerFallback'))+'\')"';
+      } else if((n.type==='comment'||n.type==='comment_reply'||n.type==='mentioned') && pid){
+        tap=' role="button" tabindex="0" onclick="openNotifComment(\''+escHtml(pid)+'\',\''+escHtml(n.byUid||'')+'\',\''+escHtml(n.byUsername||t('playerFallback'))+'\')"';
       } else if(n.type==='streak_milestone'){
         tap=' role="button" tabindex="0" onclick="openDailyReward()"';
       } else if(n.byUid){
@@ -9341,15 +9387,80 @@ function openNotifications(){
   }).catch(function(){ list.innerHTML=aRows||(emptyState(EMPTY_IC.bell, t('notifEmpty'))); updateNotifDot(); });
 }
 function closeNotifications(){ document.getElementById('notif-overlay')?.classList.remove('show'); }
+// Open an arbitrary post by id in the standalone single-post viewer (same fppPosts=[post];
+// feedViewPost(0) pattern adminWatchUpload/My-Videos/What-I-Rated already use), regardless of
+// whether it happens to be in the currently-loaded feedAllPosts cache. Deep-linking from a
+// notification or push can't assume that -- a post from days ago, or one that just hasn't paged
+// into this session's feed yet, would previously silently fall through to onNotFound even though
+// it's still a perfectly real, viewable post.
+function openPostById(postId,onOpen,onNotFound){
+  if(!postId){ if(onNotFound) onNotFound(); return; }
+  var cached=(feedAllPosts||[]).find(function(x){return x.id===postId;});
+  if(cached){ fppPosts=[cached]; feedViewPost(0); if(onOpen) onOpen(); return; }
+  if(!db){ if(onNotFound) onNotFound(); return; }
+  db.ref('feed/'+postId).once('value').then(function(snap){
+    var post=snap.val();
+    if(!post){ if(onNotFound) onNotFound(); return; }
+    fppPosts=[Object.assign({id:postId},post)];
+    feedViewPost(0);
+    if(onOpen) onOpen();
+  }).catch(function(){ if(onNotFound) onNotFound(); });
+}
 function openNotifPost(postId,byUid,byUsername){
   closeNotifications();
-  var p=(feedAllPosts||[]).find(function(x){return x.id===postId;});
-  if(p){ feedJumpToPost(postId); }
-  // Post isn't in the loaded feed (deleted, or not paged in yet) — don't crash. Show a gentle
-  // note; still let the user reach the actor's profile when we know who it was.
-  else{
+  openPostById(postId,null,function(){
     toast(t('postUnavailable'));
     if(byUid) feedOpenProfile(byUid,byUsername||t('playerFallback'),(byUsername||'?')[0].toUpperCase());
+  });
+}
+// Comment/reply/mention notifications: open the post (video keeps playing) AND bring up the
+// comment sheet on top of it, instead of just landing on the video like a plain like/rate does.
+function openNotifComment(postId,byUid,byUsername){
+  closeNotifications();
+  openPostById(postId,function(){
+    setTimeout(function(){ openCommentSheet(postId); },300);
+  },function(){
+    toast(t('postUnavailable'));
+    if(byUid) feedOpenProfile(byUid,byUsername||t('playerFallback'),(byUsername||'?')[0].toUpperCase());
+  });
+}
+// chatId is peerUidA_peerUidB (see chatIdFor) -- a push only carries the chatId, not the peer's
+// uid/name on its own, so pull the other half out and look their name up before opening. Reading
+// users/{peerUid}/username directly is NOT an option (users/$uid is private to its own owner) --
+// chatMeta/{myUid}/{chatId}/peerName is the same denormalized, self-owned copy the chat list
+// itself already relies on for this, written server-side by sendMessage.
+function openChatById(chatId){
+  if(!chatId||!userUID) return;
+  var peerUid=chatId.split('_').find(function(u){return u!==userUID;});
+  if(!peerUid) return;
+  if(!db){ _openChatWith(peerUid,t('playerFallback')); return; }
+  db.ref('chatMeta/'+userUID+'/'+chatId+'/peerName').once('value').then(function(s){
+    _openChatWith(peerUid,s.val()||t('playerFallback'));
+  }).catch(function(){ _openChatWith(peerUid,t('playerFallback')); });
+}
+// Single entry point for both push-tap sources (native FirebaseMessaging plugin's
+// notificationActionPerformed, and the web-push service worker's postMessage) -- same routing a
+// notification's in-app row already does, so a tap always lands somewhere useful regardless of
+// which surface delivered it. Types with no in-app inbox entry at all (message, admin_review)
+// only ever reach this via a real push.
+function handleDeepLink(data){
+  if(!data||!data.type) return;
+  switch(data.type){
+    case 'like':
+    case 'rate':
+      openPostById(data.postId);
+      break;
+    case 'comment':
+    case 'comment_reply':
+    case 'mentioned':
+      openPostById(data.postId,function(){ setTimeout(function(){ openCommentSheet(data.postId); },300); });
+      break;
+    case 'message':
+      openChatById(data.chatId);
+      break;
+    case 'admin_review':
+      openPostById(data.postId);
+      break;
   }
 }
 
@@ -10058,7 +10169,7 @@ function openMyRatings(){
   var o=document.getElementById('my-ratings-overlay'); if(!o) return;
   o.classList.add('show');
   _myRatingsFilter=0;
-  loadMyRatings();
+  loadMyRatedPostsGrid();
 }
 function closeMyRatings(){ var o=document.getElementById('my-ratings-overlay'); if(o) o.classList.remove('show'); }
 function renderMyRatingsFilters(){
@@ -10070,7 +10181,7 @@ function renderMyRatingsFilters(){
   }).join('');
 }
 function setMyRatingsFilter(n){ _myRatingsFilter=n; renderMyRatingsFilters(); renderMyRatingsGrid(); }
-async function loadMyRatings(){
+async function loadMyRatedPostsGrid(){
   var grid=document.getElementById('my-ratings-grid'); if(!grid) return;
   renderMyRatingsFilters();
   if(!db||!userUID){ grid.innerHTML=emptyState(EMPTY_IC.video, t('noRatingsGiven')); return; }

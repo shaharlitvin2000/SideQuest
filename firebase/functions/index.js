@@ -1378,8 +1378,11 @@ async function sendPushNotification(targetUid, title, body, data) {
       data: {
         type: data.type || 'general',
         byUid: data.byUid || '',
-        postId: data.postId || '',
-        commentId: data.commentId || ''
+        // comment/comment_reply pass inPost/inComment (the in-app inbox's own field names, see
+        // writeNotification call sites) -- without this fallback the push payload silently sent
+        // postId:'' for both, so tapping a comment push had no post to deep-link to at all.
+        postId: data.postId || data.inPost || '',
+        commentId: data.commentId || data.inComment || ''
       },
       token: token,
       webpush: {

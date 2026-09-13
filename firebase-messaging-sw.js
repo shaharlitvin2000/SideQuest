@@ -32,8 +32,16 @@ messaging.onBackgroundMessage(function(payload) {
 
 self.addEventListener('notificationclick', function(event) {
   event.notification.close();
-  event.waitUntil(clients.matchAll({ type: 'window' }).then(function(list) {
-    for (const c of list) { if ('focus' in c) return c.focus(); }
-    if (clients.openWindow) return clients.openWindow('/');
+  const data = event.notification.data || {};
+  event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(list) {
+    for (const c of list) {
+      if ('focus' in c) {
+        c.postMessage({ __deepLink: data });
+        return c.focus();
+      }
+    }
+    if (clients.openWindow) {
+      return clients.openWindow('/?deeplink=' + encodeURIComponent(JSON.stringify(data)));
+    }
   }));
 });
