@@ -271,7 +271,7 @@ img,video{max-width:100%}
 .admin-act.view{background:var(--bg3);color:var(--text)}
 .admin-act.done{background:var(--accent);color:#fff}
 .admin-act.warn{background:#C23B56;color:#fff}
-.feed-admin-review-row{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+.feed-admin-review-row{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap;pointer-events:all}
 .feed-admin-review-label{background:rgba(193,88,26,.85);color:#fff;font-size:11px;font-weight:700;padding:4px 10px;border-radius:10px}
 .feed-admin-review-btn{border:none;border-radius:10px;padding:6px 14px;font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer}
 .feed-admin-review-btn.approve{background:var(--accent);color:#fff}
@@ -5321,7 +5321,12 @@ function feedLikePost(postId,btn){
 
   var wasLiked=feedGetLikedSet().has(postId);
   var willLike=!wasLiked;
-  var post=feedAllPosts.find(p=>p.id===postId);
+  // feedAllPosts is only the main swipeable feed's cache -- a post opened in the standalone
+  // single-post viewer (admin review, My Videos, What I Rated, any deep link) lives in fppPosts
+  // instead and isn't in there at all. Without this fallback the heart still toggled (that part
+  // doesn't depend on finding the post) but the count display was skipped entirely and silently
+  // stuck at 0 forever -- confirmed live on-device, real DB likes:1 while the shown count stayed 0.
+  var post=feedAllPosts.find(p=>p.id===postId)||fppPosts.find(p=>p.id===postId);
   var countEl=(btn&&btn.closest('.feed-action'))?btn.closest('.feed-action').querySelector('.feed-like-num'):null;
 
   // ── Optimistic UI: flip the heart + count INSTANTLY, before the server answers ──
