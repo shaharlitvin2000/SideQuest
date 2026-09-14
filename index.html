@@ -883,6 +883,10 @@ img,video{max-width:100%}
 .room-mission-edit:active{transform:scale(.96)}
 .room-main{flex:1;position:relative;display:flex;min-height:0}
 #upload-video-bg{z-index:10100!important}
+/* Shown (askPostToFeed) while #upload-video-bg is still open above it -- without this override
+   the generic .overlay z-index:200 puts it behind that sheet: visible in the DOM/class list but
+   fully hidden and untappable, leaving submitUploadVideo() awaiting it with no visible sign. */
+#room-post-feed-modal{z-index:10120!important}
 .room-videos-col{flex:1;min-width:0;overflow-y:auto;padding:var(--sp-3) var(--sp-3) 110px;scrollbar-width:none}
 .room-videos-col::-webkit-scrollbar{display:none}
 .room-videos{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
