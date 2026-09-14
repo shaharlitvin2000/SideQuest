@@ -12104,6 +12104,14 @@ document.addEventListener('visibilitychange',function(){
   if(document.visibilityState==='visible'){
     feedAutoplayCurrent();
     try{updateDailyDot();}catch(e){} // a new day may have started while the app was backgrounded
+    // A brief background is enough for the RTDB connection to drop and the room's onDisconnect()
+    // (registered in roomOpen()) to remove this membership server-side -- confirmed live, within
+    // ~10s. Restore it so a room still open on screen doesn't eventually get swept by
+    // cleanupEmptyRooms (functions/index.js) while we're still looking at it; this also clears
+    // the room's grace-period marker via onRoomMemberJoined.
+    if(_roomCode && db && userUID && !isGuestUser){
+      db.ref('rooms/'+_roomCode+'/members/'+userUID).set({name:myName(),at:firebase.database.ServerValue.TIMESTAMP}).catch(function(){});
+    }
   } else {
     feedPauseCurrent();
   }

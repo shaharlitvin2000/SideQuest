@@ -3473,7 +3473,12 @@ exports.getTopRooms = functions.https.onCall(async (data, context) => {
 exports.onRoomMemberJoined = functions.database
   .ref('rooms/{roomCode}/members/{uid}')
   .onCreate(async (snap, context) => {
-    await db.ref(`roomMemberCounts/${context.params.roomCode}`).transaction(v => (v || 0) + 1);
+    const roomCode = context.params.roomCode;
+    await db.ref(`roomMemberCounts/${roomCode}`).transaction(v => (v || 0) + 1);
+    // Cancel any pending empty-room cleanup (see onRoomMemberLeft/cleanupEmptyRooms) -- someone
+    // is here now, whether that's a genuine new member or the same person reconnecting after a
+    // brief drop.
+    await db.ref(`rooms/${roomCode}/meta/emptySince`).remove().catch(() => {});
   });
 
 // A member leaving without a clean roomClose() call -- the app killed, crashed, network dropped,
@@ -3498,8 +3503,15 @@ exports.onRoomMemberLeft = functions.database
 
     const membersSnap = await db.ref(`rooms/${roomCode}/members`).once('value');
     if (!membersSnap.exists() || membersSnap.numChildren() === 0) {
-      await db.ref(`rooms/${roomCode}`).remove().catch(() => {});
-      await countRef.remove().catch(() => {});
+      // Used to delete the room right here -- but this fires from the SAME onDisconnect() that
+      // fires from a briefly backgrounded app (confirmed live: Android can drop a backgrounded
+      // WebView's RTDB connection within ~10s, well before anyone would call themselves "gone"),
+      // not just a deliberate leave. That wiped a solo host's entire room -- meta, every video in
+      // it -- the moment they switched apps for a few seconds. Mark it instead; cleanupEmptyRooms
+      // below does the actual delete, and only once it's stayed empty for a real grace period.
+      // onRoomMemberJoined clears this the instant anyone (including the same person reconnecting)
+      // shows back up.
+      await db.ref(`rooms/${roomCode}/meta/emptySince`).set(admin.database.ServerValue.TIMESTAMP).catch(() => {});
       return;
     }
     // Defensive resync -- the counter should already match membersSnap's real count, but if it
@@ -3523,6 +3535,40 @@ exports.onRoomMemberLeft = functions.database
       await db.ref(`rooms/${roomCode}/meta`).update({ host: best.uid, hostName: best.name }).catch(() => {});
     }
   });
+
+// ══════════════════════════════════════════════════════════════════
+// EMPTY ROOM CLEANUP -- SCHEDULED, does the actual delete onRoomMemberLeft only marks for
+// ══════════════════════════════════════════════════════════════════
+// Grace period between "emptySince was set" and "actually eligible for deletion" -- long enough
+// to outlast a briefly backgrounded app or a transient reconnect, short enough that a genuinely
+// abandoned room doesn't linger for long. onRoomMemberJoined clears emptySince the moment anyone
+// (including the same person) rejoins, which is what actually protects a room someone is still
+// using -- this sweep only ever reaps ones that stayed marked the whole time.
+const ROOM_EMPTY_GRACE_MS = 5 * 60 * 1000;
+exports.cleanupEmptyRooms = functions.pubsub.schedule('every 5 minutes').onRun(async (context) => {
+  const roomsSnap = await db.ref('rooms').once('value');
+  const now = Date.now();
+  let deleted = 0;
+  const updates = {};
+
+  roomsSnap.forEach(roomChild => {
+    const meta = roomChild.val()?.meta;
+    const emptySince = meta?.emptySince;
+    if (!emptySince || (now - emptySince) < ROOM_EMPTY_GRACE_MS) return;
+    // Still empty right now, not just when it was marked -- someone may have joined since without
+    // the marker having been cleared yet (shouldn't happen, but this is the actual room-destroying
+    // step, so don't trust a stale read for it).
+    const members = roomChild.val()?.members;
+    if (members && Object.keys(members).length > 0) return;
+    updates[`rooms/${roomChild.key}`] = null;
+    updates[`roomMemberCounts/${roomChild.key}`] = null;
+    deleted++;
+  });
+
+  if (deleted > 0) await db.ref().update(updates);
+  console.log(`[cleanupEmptyRooms] Deleted ${deleted} room(s) empty for over ${ROOM_EMPTY_GRACE_MS / 60000}m`);
+  return { deleted };
+});
 
 exports.editFeedCaption = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
