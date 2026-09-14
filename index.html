@@ -5513,6 +5513,15 @@ function feedUnfollowUser(targetUID){
   }
 }
 
+// Removes just the tapped row (not feedCloseViewer, which used to run instead) -- this same
+// admin-review row renders both in the main scrolling feed and the single-post fpv viewer, and
+// closing the whole viewer after every approve/reject made no sense while scrolling the feed. The
+// approve/reject call already updated the server; this only needs to stop showing stale "pending"
+// UI for a post that no longer is.
+function _feedRemoveReviewRow(btn){
+  var row=btn&&btn.closest?btn.closest('.feed-admin-review-row'):null;
+  if(row) row.remove();
+}
 function feedRenderPost(post,slot){
   var postId=post.id||'';
   slot.dataset.postId=postId;
@@ -5605,8 +5614,8 @@ function feedRenderPost(post,slot){
       +(isAdmin()&&post.isUserVideo&&post.approved!==true?
         '<div class="feed-admin-review-row">'
         +'<span class="feed-admin-review-label">🔍 '+t('pendingReview')+'</span>'
-        +'<button class="feed-admin-review-btn approve" onclick="event.stopPropagation();adminApprovePost(\''+postId+'\',feedCloseViewer)">'+t('approve')+'</button>'
-        +'<button class="feed-admin-review-btn reject" onclick="event.stopPropagation();adminRejectPending(\''+postId+'\',feedCloseViewer)">'+t('reject')+'</button>'
+        +'<button class="feed-admin-review-btn approve" onclick="event.stopPropagation();var _b=this;adminApprovePost(\''+postId+'\',function(){_feedRemoveReviewRow(_b);})">'+t('approve')+'</button>'
+        +'<button class="feed-admin-review-btn reject" onclick="event.stopPropagation();var _b=this;adminRejectPending(\''+postId+'\',function(){_feedRemoveReviewRow(_b);})">'+t('reject')+'</button>'
         +'</div>'
         :'')
       +feedRatingRowHtml(post,postId,postUid)
