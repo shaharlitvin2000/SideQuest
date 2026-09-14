@@ -460,6 +460,12 @@
             "feedPostId": {".validate": "false"},
             "$other": {".validate": false}
           }
+        },
+        "tierList": {
+          "$slot": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+            ".validate": "newData.val() === null || (newData.isString() && root.child('rooms').child($code).child('posts').child(newData.val()).exists())"
+          }
         }
       }
     }
