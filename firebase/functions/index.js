@@ -3474,11 +3474,18 @@ exports.onRoomMemberJoined = functions.database
   .ref('rooms/{roomCode}/members/{uid}')
   .onCreate(async (snap, context) => {
     const roomCode = context.params.roomCode;
+    const joinedUid = context.params.uid;
     await db.ref(`roomMemberCounts/${roomCode}`).transaction(v => (v || 0) + 1);
     // Cancel any pending empty-room cleanup (see onRoomMemberLeft/cleanupEmptyRooms) -- someone
     // is here now, whether that's a genuine new member or the same person reconnecting after a
     // brief drop.
     await db.ref(`rooms/${roomCode}/meta/emptySince`).remove().catch(() => {});
+    // If the host is who just (re)joined, cancel any pending handoff too (see onRoomMemberLeft/
+    // cleanupEmptyRooms) -- they're back, so no reason to hand their room off to someone else.
+    const hostSnap = await db.ref(`rooms/${roomCode}/meta/host`).once('value');
+    if (hostSnap.val() === joinedUid) {
+      await db.ref(`rooms/${roomCode}/meta/hostAwaySince`).remove().catch(() => {});
+    }
   });
 
 // A member leaving without a clean roomClose() call -- the app killed, crashed, network dropped,
@@ -3525,49 +3532,72 @@ exports.onRoomMemberLeft = functions.database
     const meta = metaSnap.val();
     if (!meta || meta.host !== leftUid) return;   // not the host leaving -- nothing else to do
 
-    let best = null;
-    membersSnap.forEach(child => {
-      const v = child.val() || {};
-      const at = v.at || 0;
-      if (!best || at < best.at) best = { uid: child.key, name: v.name || '?', at };
-    });
-    if (best) {
-      await db.ref(`rooms/${roomCode}/meta`).update({ host: best.uid, hostName: best.name }).catch(() => {});
-    }
+    // Used to hand the room off to another member right here, immediately -- but this fires from
+    // the same onDisconnect() a briefly backgrounded app triggers within seconds (see above), not
+    // just a deliberate leave. Confirmed live with two accounts: switching apps for a few seconds
+    // as host instantly and permanently demoted them and promoted someone else, crown and all,
+    // with no way back even the moment they returned. Mark it instead; cleanupEmptyRooms below
+    // does the actual handoff, and only once it's stayed marked for a real grace period.
+    // onRoomMemberJoined clears this the instant the same host reconnects.
+    await db.ref(`rooms/${roomCode}/meta/hostAwaySince`).set(admin.database.ServerValue.TIMESTAMP).catch(() => {});
   });
 
 // ══════════════════════════════════════════════════════════════════
-// EMPTY ROOM CLEANUP -- SCHEDULED, does the actual delete onRoomMemberLeft only marks for
+// ROOM CLEANUP -- SCHEDULED. Does the two things onRoomMemberLeft only marks for: deletes a room
+// that's stayed empty past the grace period, and hands off a room whose host has stayed away past
+// it -- both re-checked fresh against current members here rather than trusting the original mark,
+// since that's what actually destroys data or takes someone's host status.
 // ══════════════════════════════════════════════════════════════════
-// Grace period between "emptySince was set" and "actually eligible for deletion" -- long enough
-// to outlast a briefly backgrounded app or a transient reconnect, short enough that a genuinely
-// abandoned room doesn't linger for long. onRoomMemberJoined clears emptySince the moment anyone
-// (including the same person) rejoins, which is what actually protects a room someone is still
-// using -- this sweep only ever reaps ones that stayed marked the whole time.
+// Grace period between "marked" and "actually eligible" -- long enough to outlast a briefly
+// backgrounded app or a transient reconnect, short enough that a genuinely abandoned room (or an
+// actually-gone host) doesn't linger for long. onRoomMemberJoined clears both markers the moment
+// the relevant person rejoins, which is what actually protects a room/host someone is still using
+// -- this sweep only ever acts on ones that stayed marked the whole time.
 const ROOM_EMPTY_GRACE_MS = 5 * 60 * 1000;
 exports.cleanupEmptyRooms = functions.pubsub.schedule('every 5 minutes').onRun(async (context) => {
   const roomsSnap = await db.ref('rooms').once('value');
   const now = Date.now();
-  let deleted = 0;
+  let deleted = 0, handedOff = 0;
   const updates = {};
 
   roomsSnap.forEach(roomChild => {
-    const meta = roomChild.val()?.meta;
-    const emptySince = meta?.emptySince;
-    if (!emptySince || (now - emptySince) < ROOM_EMPTY_GRACE_MS) return;
-    // Still empty right now, not just when it was marked -- someone may have joined since without
-    // the marker having been cleared yet (shouldn't happen, but this is the actual room-destroying
-    // step, so don't trust a stale read for it).
-    const members = roomChild.val()?.members;
-    if (members && Object.keys(members).length > 0) return;
-    updates[`rooms/${roomChild.key}`] = null;
-    updates[`roomMemberCounts/${roomChild.key}`] = null;
-    deleted++;
+    const room = roomChild.val() || {};
+    const meta = room.meta || {};
+    const members = room.members || {};
+    const hasMembers = Object.keys(members).length > 0;
+
+    if (meta.emptySince && (now - meta.emptySince) >= ROOM_EMPTY_GRACE_MS && !hasMembers) {
+      updates[`rooms/${roomChild.key}`] = null;
+      updates[`roomMemberCounts/${roomChild.key}`] = null;
+      deleted++;
+      return;   // room is gone -- no point also considering it for handoff below
+    }
+
+    if (meta.hostAwaySince && (now - meta.hostAwaySince) >= ROOM_EMPTY_GRACE_MS) {
+      if (members[meta.host]) {
+        // The host is actually back (its onRoomMemberJoined write and this sweep raced) --
+        // nothing to do, just drop the stale marker.
+        updates[`rooms/${roomChild.key}/meta/hostAwaySince`] = null;
+        return;
+      }
+      let best = null;
+      Object.keys(members).forEach(uid => {
+        const v = members[uid] || {};
+        const at = v.at || 0;
+        if (!best || at < best.at) best = { uid, name: v.name || '?', at };
+      });
+      if (best) {
+        updates[`rooms/${roomChild.key}/meta/host`] = best.uid;
+        updates[`rooms/${roomChild.key}/meta/hostName`] = best.name;
+      }
+      updates[`rooms/${roomChild.key}/meta/hostAwaySince`] = null;
+      handedOff++;
+    }
   });
 
-  if (deleted > 0) await db.ref().update(updates);
-  console.log(`[cleanupEmptyRooms] Deleted ${deleted} room(s) empty for over ${ROOM_EMPTY_GRACE_MS / 60000}m`);
-  return { deleted };
+  if (Object.keys(updates).length > 0) await db.ref().update(updates);
+  console.log(`[cleanupEmptyRooms] Deleted ${deleted} room(s), handed off ${handedOff} host(s) after ${ROOM_EMPTY_GRACE_MS / 60000}m`);
+  return { deleted, handedOff };
 });
 
 exports.editFeedCaption = functions.https.onCall(async (data, context) => {
