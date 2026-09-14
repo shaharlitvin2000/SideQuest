@@ -3023,7 +3023,7 @@ exports.notifyNewFollower = functions.database
     const nameSnap = await db.ref(`users/${followerUid}/username`).once('value');
     const name = nameSnap.val() || 'Someone';
 
-    await sendPushTo(uid, '👥 New follower!', `${name} started following you`, { type: 'follower' });
+    await sendPushTo(uid, '👥 New follower!', `${name} started following you`, { type: 'follower', byUid: followerUid, byUsername: name });
   });
 
 // Daily missions reset → morning reminder to everyone with a token
@@ -3385,6 +3385,34 @@ exports.sendRoomChat = functions.https.onCall(async (data, context) => {
     at: admin.database.ServerValue.TIMESTAMP
   });
 
+  return { success: true };
+});
+
+// rooms/{code}/chat/$mid has .write:false in the RTDB rules -- sendRoomChat above is the only
+// write path, via the Admin SDK, same as every other room-chat mutation. Removing a single bad
+// message needed the same server-side path rather than a rules change opening chat up to direct
+// client deletes. Host+mods only, same gate roomDeleteVideo's own rule uses for posts.
+exports.roomDeleteChatMessage = functions.https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+  if (!uid || isAnonymousCaller(context)) {
+    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+
+  const roomCode = String(data.roomCode || '').trim();
+  const messageId = String(data.messageId || '').trim();
+  if (!roomCode || !isValidRoomCode(roomCode) || !messageId) {
+    throw new functions.https.HttpsError('invalid-argument', 'Room code and message id required');
+  }
+
+  const [hostSnap, modSnap] = await Promise.all([
+    db.ref(`rooms/${roomCode}/meta/host`).once('value'),
+    db.ref(`rooms/${roomCode}/mods/${uid}`).once('value')
+  ]);
+  if (hostSnap.val() !== uid && modSnap.val() !== true) {
+    throw new functions.https.HttpsError('permission-denied', 'Only the host or a moderator can delete a message');
+  }
+
+  await db.ref(`rooms/${roomCode}/chat/${messageId}`).remove();
   return { success: true };
 });
 

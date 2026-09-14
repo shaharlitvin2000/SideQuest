@@ -422,6 +422,13 @@
             ".validate": "newData.val() === true"
           }
         },
+        "bannedNames": {
+          "$uid": {
+            ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+            ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid || root.child('rooms').child($code).child('mods').child(auth.uid).val() === true",
+            ".validate": "newData.val() === null || (newData.isString() && newData.val().length <= 40)"
+          }
+        },
         "mods": {
           "$uid": {
             ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
