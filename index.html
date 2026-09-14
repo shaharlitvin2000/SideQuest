@@ -5522,6 +5522,25 @@ function _feedRemoveReviewRow(btn){
   var row=btn&&btn.closest?btn.closest('.feed-admin-review-row'):null;
   if(row) row.remove();
 }
+// Reject actually deletes the post server-side (adminDeletePost), unlike approve -- just hiding
+// the review row here (like approve does) left the now-deleted video still fully visible and
+// playable, indistinguishable from having been kept: confirmed live, this is exactly what שחר
+// reported ("Block acts like it saved the video"). Nothing keeps feedAllPosts/the rendered slide
+// in sync with a server-side delete on its own, so this has to update it explicitly. In the
+// single-post admin viewer there's nothing left to show once it's gone -- close it, same as
+// before this row could also appear inline in the normal feed. There, replace the review row with
+// a plain "deleted" label instead -- reusing videoDeletedToast's own text rather than a new key.
+function _feedPostRejected(btn){
+  var fpv=document.getElementById('fpv-overlay');
+  if(fpv&&fpv.classList.contains('show')){ feedCloseViewer(); return; }
+  var slot=btn&&btn.closest?btn.closest('[data-post-id]'):null;
+  var post=slot?slot.querySelector('.feed-post'):null;
+  if(!post) return;
+  var vid=post.querySelector('video'); if(vid) vid.pause();
+  var overlay=post.querySelector('.feed-overlay');
+  var row=overlay?overlay.querySelector('.feed-admin-review-row'):null;
+  if(row) row.outerHTML='<div class="feed-admin-review-row"><span class="feed-admin-review-label">🗑️ '+t('videoDeletedToast')+'</span></div>';
+}
 function feedRenderPost(post,slot){
   var postId=post.id||'';
   slot.dataset.postId=postId;
@@ -5615,7 +5634,7 @@ function feedRenderPost(post,slot){
         '<div class="feed-admin-review-row">'
         +'<span class="feed-admin-review-label">🔍 '+t('pendingReview')+'</span>'
         +'<button class="feed-admin-review-btn approve" onclick="event.stopPropagation();var _b=this;adminApprovePost(\''+postId+'\',function(){_feedRemoveReviewRow(_b);})">'+t('approve')+'</button>'
-        +'<button class="feed-admin-review-btn reject" onclick="event.stopPropagation();var _b=this;adminRejectPending(\''+postId+'\',function(){_feedRemoveReviewRow(_b);})">'+t('reject')+'</button>'
+        +'<button class="feed-admin-review-btn reject" onclick="event.stopPropagation();var _b=this;adminRejectPending(\''+postId+'\',function(){_feedPostRejected(_b);})">'+t('reject')+'</button>'
         +'</div>'
         :'')
       +feedRatingRowHtml(post,postId,postUid)
@@ -9519,7 +9538,7 @@ function adminRejectPending(postId,onDone){
     desc:t('removePostConfirm'),
     confirmLabel:t('reject'),
     onConfirm:function(){
-      firebase.functions().httpsCallable('adminDeletePost')({postId:postId}).then(function(){ toast('✅ '+t('saved')); renderAdminPendingUploads(); renderAdminBlocked(); if(onDone) onDone(); })
+      firebase.functions().httpsCallable('adminDeletePost')({postId:postId}).then(function(){ toast('🗑️ '+t('videoDeletedToast')); renderAdminPendingUploads(); renderAdminBlocked(); if(onDone) onDone(); })
         .catch(function(e){ toast('⚠️ '+((e&&e.message)||'')); });
     }
   });
