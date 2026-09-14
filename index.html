@@ -1013,18 +1013,28 @@ img,video{max-width:100%}
 .room-tier-pick-num{position:absolute;top:3px;left:3px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:1px 5px;z-index:1}
 .room-tier-pick-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:10px;text-align:center;padding:4px}
 .room-tier-list{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto}
-.room-tier-row{display:flex;align-items:center;gap:10px;padding:8px;background:var(--bg3);border:1px solid var(--border);border-radius:12px;touch-action:pan-y}
+.room-tier-row{display:flex;align-items:center;gap:9px;padding:7px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);touch-action:pan-y;transition:border-color .15s,background-color .15s,transform .15s}
 .room-tier-row.draggable{cursor:grab}
 .room-tier-row.dragging{opacity:.35}
-.room-tier-rank{width:28px;flex-shrink:0;text-align:center;font-weight:800;color:var(--accent);font-size:14px}
-.room-tier-thumb{width:52px;height:52px;border-radius:8px;overflow:hidden;background:var(--bg2);flex-shrink:0;cursor:pointer}
+.room-tier-row.drag-over{border-color:var(--accent);background:var(--accent-soft);transform:scale(1.02)}
+.room-tier-row.empty{border-style:dashed}
+.room-tier-row.top3{border-color:var(--gold-ic);background:var(--gold-soft)}
+.room-tier-row.top1{box-shadow:0 6px 18px -12px rgba(224,152,43,.5)}
+.room-tier-rank{width:24px;flex-shrink:0;text-align:center;font-weight:800;color:var(--accent);font-size:14px}
+.room-tier-row.top3 .room-tier-rank{color:var(--gold)}
+.room-tier-row.top1 .room-tier-rank{font-size:17px}
+.room-tier-drag-handle{flex-shrink:0;display:flex;align-items:center;color:var(--muted)}
+.room-tier-drag-handle svg{width:14px;height:14px}
+.room-tier-thumb{width:44px;height:58px;border-radius:8px;overflow:hidden;background:var(--bg2);flex-shrink:0;cursor:pointer;box-shadow:0 1px 5px rgba(0,0,0,.3)}
+.room-tier-row.top1 .room-tier-thumb{width:50px;height:66px}
 .room-tier-thumb img{width:100%;height:100%;object-fit:cover}
 .room-tier-name{flex:1;font-size:13px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room-tier-row.top1 .room-tier-name{font-size:13.5px;font-weight:700}
 .room-tier-empty{flex:1;font-size:12.5px;color:var(--muted)}
 .room-tier-trash{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) scale(.8);width:56px;height:56px;border-radius:50%;background:#C23B56;color:#fff;display:none;align-items:center;justify-content:center;z-index:20;box-shadow:0 6px 20px rgba(0,0,0,.4);opacity:0;transition:opacity .15s,transform .15s}
 .room-tier-trash.show{display:flex;opacity:1;transform:translateX(-50%) scale(1)}
 .room-tier-trash svg{width:24px;height:24px}
-.room-tier-ghost{position:fixed;top:0;left:0;width:52px;height:52px;border-radius:8px;overflow:hidden;pointer-events:none;z-index:21;display:none;transform:translate(-1000px,-1000px);box-shadow:0 4px 16px rgba(0,0,0,.5)}
+.room-tier-ghost{position:fixed;top:0;left:0;width:44px;height:58px;border-radius:8px;overflow:hidden;pointer-events:none;z-index:21;display:none;transform:translate(-1000px,-1000px);box-shadow:0 4px 16px rgba(0,0,0,.5)}
 .room-tier-ghost.show{display:block}
 .room-tier-ghost img{width:100%;height:100%;object-fit:cover}
 .room-sheet-save{background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:var(--r);padding:12px;font-family:var(--font);font-size:14px;font-weight:600;cursor:pointer}
@@ -7800,8 +7810,20 @@ function closeRoomTierList(){
 function roomTierListOpenVideo(postId){
   var post=_roomPostsArr.find(function(p){return p.id===postId;});
   if(!post){ toast(t('postUnavailable')); return; }
+  closeRoomTierList();
   openMediaViewer([{id:post.id,mediaURL:post.mediaURL,mediaType:post.mediaType,caption:post.caption,username:(post.uid===_roomHostUid?'♛ ':'')+(post.name||''),uid:post.uid}],0,false);
 }
+// Swaps two slots' videos directly (works for occupied<->occupied and occupied<->empty alike --
+// dragging onto an empty slot naturally becomes a "move" since the empty slot's id is just null).
+function roomTierListSwap(fromSlot,toSlot){
+  if(!_roomIsHost||!_roomCode||!db||fromSlot===toSlot) return;
+  var fromId=_roomTierList[fromSlot]||null, toId=_roomTierList[toSlot]||null;
+  var updates={};
+  updates['rooms/'+_roomCode+'/tierList/'+fromSlot]=toId;
+  updates['rooms/'+_roomCode+'/tierList/'+toSlot]=fromId;
+  db.ref().update(updates).catch(function(){ toast('❌ '+t('roomPostFail')); });
+}
+var ROOM_TIER_DRAG_HANDLE_SVG='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
 function renderRoomTierList(){
   var list=document.getElementById('room-tierlist-list'); if(!list) return;
   var html='';
@@ -7809,8 +7831,11 @@ function renderRoomTierList(){
     var postId=_roomTierList[slot];
     var post=postId?_roomPostsArr.find(function(p){return p.id===postId;}):null;
     var thumb=post?(post.mediaType==='video'?bunnyThumb(post.mediaURL):post.mediaURL):'';
-    html+='<div class="room-tier-row'+(_roomIsHost&&post?' draggable':'')+'" data-slot="'+slot+'"'+(post?' data-post-id="'+escHtml(post.id)+'"':'')+'>'
+    var canDrag=_roomIsHost&&post;
+    var rankClass=slot===1?' top1 top3':(slot<=3?' top3':'');
+    html+='<div class="room-tier-row'+(canDrag?' draggable':'')+(post?'':' empty')+rankClass+'" data-slot="'+slot+'"'+(post?' data-post-id="'+escHtml(post.id)+'"':'')+'>'
       +'<div class="room-tier-rank">#'+slot+'</div>'
+      +(canDrag?'<div class="room-tier-drag-handle">'+ROOM_TIER_DRAG_HANDLE_SVG+'</div>':'')
       +(post
         ? '<div class="room-tier-thumb">'+(thumb?'<img src="'+escHtml(thumb)+'" alt="">':'')+'</div><div class="room-tier-name">'+escHtml(post.name||'')+'</div>'
         : '<div class="room-tier-empty">'+t('roomTierEmpty')+'</div>')
@@ -7827,9 +7852,11 @@ function renderRoomTierList(){
   });
   if(_roomIsHost) roomTierListBindDrag();
 }
-// Host-only drag-to-remove: pointer-based (touch + mouse in one, matches the room chat box's own
-// drag pattern elsewhere in this file) rather than HTML5 drag-and-drop, which doesn't fire from
-// touch at all on most mobile browsers -- this is a phone-first app.
+// Host-only drag: pointer-based (touch + mouse in one, matches the room chat box's own drag
+// pattern elsewhere in this file) rather than HTML5 drag-and-drop, which doesn't fire from touch
+// at all on most mobile browsers -- this is a phone-first app. Dropping on the trash removes;
+// dropping on another row (occupied or empty) swaps the two slots -- that's also how a plain
+// "move to an empty slot" happens, since the empty slot's other half of the swap is just null.
 function roomTierListBindDrag(){
   var list=document.getElementById('room-tierlist-list'); if(!list) return;
   var trash=document.getElementById('room-tier-trash'), ghost=document.getElementById('room-tier-ghost');
@@ -7837,9 +7864,17 @@ function roomTierListBindDrag(){
   list.querySelectorAll('.room-tier-row.draggable').forEach(function(row){
     if(row.dataset.dragBound) return; row.dataset.dragBound='1';
     row.addEventListener('pointerdown',function(e){
-      var slot=row.dataset.slot;
+      var fromSlot=row.dataset.slot;
       var startX=e.clientX, startY=e.clientY, moved=false;
-      var thumbHtml=row.querySelector('.room-tier-thumb').innerHTML;
+      var thumbEl=row.querySelector('.room-tier-thumb');
+      var thumbHtml=thumbEl?thumbEl.innerHTML:'';
+      var overRow=null;
+      function clearOverRow(){ if(overRow){ overRow.classList.remove('drag-over'); overRow=null; } }
+      function rowUnderPoint(e2){
+        var el=document.elementFromPoint(e2.clientX,e2.clientY);
+        var target=el&&el.closest?el.closest('.room-tier-row'):null;
+        return (target&&target!==row)?target:null;
+      }
       function onMove(e2){
         var dx=e2.clientX-startX, dy=e2.clientY-startY;
         if(!moved&&(Math.abs(dx)>8||Math.abs(dy)>8)){
@@ -7847,7 +7882,11 @@ function roomTierListBindDrag(){
           trash.classList.add('show');
           ghost.innerHTML=thumbHtml; ghost.classList.add('show');
         }
-        if(moved){ ghost.style.transform='translate('+(e2.clientX-26)+'px,'+(e2.clientY-26)+'px)'; }
+        if(moved){
+          ghost.style.transform='translate('+(e2.clientX-26)+'px,'+(e2.clientY-26)+'px)';
+          var target=rowUnderPoint(e2);
+          if(target!==overRow){ clearOverRow(); if(target){ target.classList.add('drag-over'); overRow=target; } }
+        }
       }
       function onUp(e2){
         row.removeEventListener('pointermove',onMove);
@@ -7856,11 +7895,15 @@ function roomTierListBindDrag(){
         // Read the trash's rect BEFORE hiding it -- display:none (which .show's removal triggers)
         // zeroes out getBoundingClientRect(), so measuring after would make every drop miss.
         var tr=moved?trash.getBoundingClientRect():null;
+        var dropTarget=moved?rowUnderPoint(e2):null;
         row.classList.remove('dragging'); trash.classList.remove('show'); ghost.classList.remove('show');
+        clearOverRow();
         if(moved){
           row._tierJustDragged=true;
           if(e2.clientX>=tr.left&&e2.clientX<=tr.right&&e2.clientY>=tr.top&&e2.clientY<=tr.bottom){
-            roomTierListRemove(slot);
+            roomTierListRemove(fromSlot);
+          } else if(dropTarget){
+            roomTierListSwap(fromSlot,dropTarget.dataset.slot);
           }
         }
       }
