@@ -1,6 +1,10 @@
 package com.sidequest.app;
 
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -9,6 +13,18 @@ import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    // Set by OfflineAwareWebViewClient when the initial page load fails, cleared once we
+    // successfully kick off a reload back to the real app URL. Guards reconnectNetworkCallback
+    // so it only reloads when we're actually stuck on the local offline fallback page.
+    private volatile boolean showingOfflineFallback = false;
+    private ConnectivityManager connectivityManager;
+    private ConnectivityManager.NetworkCallback reconnectNetworkCallback;
+
+    // Called by OfflineAwareWebViewClient on the main-frame load failure that put us on the
+    // local offline_fallback/offline.html page.
+    void onMainFrameLoadFailed() {
+        showingOfflineFallback = true;
+    }
     // Exposed to the web layer as window.AndroidExit -- used only by the first-run consent
     // screen's Decline path (confirmDeclineConsent() in index.html) to actually leave the app,
     // since there's no Capacitor plugin installed that provides this and a WebView can't close
@@ -35,6 +51,13 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativeAdPlugin.class);
         super.onCreate(savedInstanceState);
         getBridge().getWebView().addJavascriptInterface(new ExitBridge(), "AndroidExit");
+        // Swaps in the offline-fallback client (see OfflineAwareWebViewClient) before control
+        // returns to the message loop, so it's already installed by the time the initial
+        // loadUrl() Bridge just kicked off can fail. Safe to swap post-super.onCreate() for the
+        // same reason the addJavascriptInterface call above is: WebView's actual network fetch
+        // for that loadUrl() only runs asynchronously on the message loop, never on this frame.
+        getBridge().setWebViewClient(new OfflineAwareWebViewClient(getBridge(), this));
+        registerReconnectNetworkCallback();
         try {
             String versionName = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             WebSettings settings = getBridge().getWebView().getSettings();
@@ -91,5 +114,45 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         });
+    }
+
+    // Watches for a network that Android itself has confirmed actually has working internet
+    // (NET_CAPABILITY_VALIDATED, not just an interface being up) and reloads the real app URL
+    // once one appears -- but only if we're actually stuck on the offline fallback page, so a
+    // callback firing for an unrelated network change (e.g. WiFi/cell handover while the app is
+    // loaded normally) is a no-op.
+    private void registerReconnectNetworkCallback() {
+        connectivityManager = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (connectivityManager == null) return;
+        NetworkRequest request = new NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            .build();
+        reconnectNetworkCallback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(Network network) {
+                if (!showingOfflineFallback) return;
+                showingOfflineFallback = false;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        getBridge().getWebView().loadUrl(getBridge().getAppUrl());
+                    }
+                });
+            }
+        };
+        connectivityManager.registerNetworkCallback(request, reconnectNetworkCallback);
+    }
+
+    @Override
+    public void onDestroy() {
+        if (connectivityManager != null && reconnectNetworkCallback != null) {
+            try {
+                connectivityManager.unregisterNetworkCallback(reconnectNetworkCallback);
+            } catch (Exception e) {
+                // Already unregistered or torn down unusually -- non-fatal either way.
+            }
+        }
+        super.onDestroy();
     }
 }
