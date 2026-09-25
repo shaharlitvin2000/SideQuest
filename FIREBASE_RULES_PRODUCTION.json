@@ -14,13 +14,14 @@
         "seasonPts": {".read": true, ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() === data.val()"},
         "missions": {".read": true, ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"},
         "country": {".read": true, ".validate": "newData.isString() && newData.val().length <= 50"},
-        "streak": {".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 365"},
-        "lastDailyClaim": {".write": false},
-        "dailyClaimStreak": {".write": false},
-        "longestDailyStreak": {".write": false},
-        "verified": {".validate": "newData.isBoolean()"},
-        "premium": {".read": true, ".write": false, ".validate": "newData.isBoolean()"},
-        "blocked": {".validate": "newData.isBoolean()"},
+        "streak": {".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 365 && (newData.val() === data.val() || (!data.exists() && newData.val() === 0))"},
+        "lastDailyClaim": {".write": false, ".validate": "newData.val() === data.val()"},
+        "dailyClaimStreak": {".write": false, ".validate": "newData.val() === data.val()"},
+        "longestDailyStreak": {".write": false, ".validate": "newData.val() === data.val()"},
+        "verified": {".validate": "newData.isBoolean() && newData.val() === data.val()"},
+        "premium": {".read": true, ".write": false, ".validate": "newData.isBoolean() && newData.val() === data.val()"},
+        "blocked": {".validate": "newData.isBoolean() && newData.val() === data.val()"},
+        "badUploads": {".validate": "newData.val() === data.val()"},
         "pushEnabled": {".validate": "newData.isBoolean()"},
         "agreedToTerms": {".validate": "newData.isBoolean()"},
         "consentAt": {".validate": "newData.isNumber()"},
@@ -325,11 +326,11 @@
 
     "chats": {
       "$chatId": {
-        ".read": "auth !== null && $chatId.contains(auth.uid)",
+        ".read": "auth !== null && ($chatId.beginsWith(auth.uid + '_') || $chatId.endsWith('_' + auth.uid))",
 
         "members": {
           "$memberUid": {
-            ".write": "auth !== null && $chatId.contains(auth.uid) && $chatId.contains($memberUid)",
+            ".write": "auth !== null && ($chatId.beginsWith(auth.uid + '_') || $chatId.endsWith('_' + auth.uid)) && ($chatId.beginsWith($memberUid + '_') || $chatId.endsWith('_' + $memberUid))",
             ".validate": "newData.val() === true"
           }
         },
@@ -382,7 +383,7 @@
         ".indexOn": ["lastAt"],
 
         "$chatId": {
-          ".write": "auth !== null && $chatId.contains(auth.uid) && $chatId.contains($uid)",
+          ".write": "auth !== null && ($chatId.beginsWith(auth.uid + '_') || $chatId.endsWith('_' + auth.uid)) && ($chatId.beginsWith($uid + '_') || $chatId.endsWith('_' + $uid))",
           "peerUid": {".validate": "newData.isString()"},
           "peerName": {".validate": "newData.isString() && newData.val().length <= 30"},
           "lastText": {".validate": "newData.isString() && newData.val().length <= 500"},
@@ -393,6 +394,10 @@
       }
     },
 
+    "roomMemberCounts": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+      ".indexOn": ".value"
+    },
     "rooms": {
       ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
       "$code": {
@@ -404,6 +409,8 @@
           "hostName": {".validate": "newData.isString() && newData.val().length <= 40"},
           "createdAt": {".validate": "newData.isNumber()"},
           "mission": {".validate": "newData.isString() && newData.val().length <= 140"},
+          "name": {".validate": "newData.isString() && newData.val().length <= 40"},
+          "missionSeq": {".validate": "newData.isNumber()"},
           "$other": {".validate": false}
         },
         "members": {
@@ -472,6 +479,133 @@
           "$slot": {
             ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
             ".validate": "newData.val() === null || (newData.isString() && root.child('rooms').child($code).child('posts').child(newData.val()).exists())"
+          }
+        },
+        "games": {
+          "current": {
+            "type": {
+              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+              ".validate": "newData.val() === 'draw' || newData.val() === 'potato' || newData.val() === 'trivia'"
+            },
+            "topic": {
+              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+            },
+            "durationSec": {
+              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+              ".validate": "newData.isNumber() && newData.val() >= 10 && newData.val() <= 300"
+            },
+            "status": {
+              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+              ".validate": "newData.val() === 'inviting' || newData.val() === 'active' || newData.val() === 'scoring' || newData.val() === 'finished' || newData.val() === 'cancelled'"
+            },
+            "hostUid": {
+              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+              ".validate": "newData.val() === auth.uid"
+            },
+            "startedAt": {
+              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+              ".validate": "newData.isNumber()"
+            },
+            "drawStartedAt": {
+              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+              ".validate": "newData.isNumber()"
+            },
+            "joined": {
+              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+              "$uid": {
+                ".write": "$uid === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
+                ".validate": "newData.hasChildren(['name','at'])",
+                "name": { ".validate": "newData.isString() && newData.val().length <= 40" },
+                "at": { ".validate": "newData.isNumber()" },
+                "$other": { ".validate": false }
+              }
+            },
+            "removed": {
+              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+              "$uid": {
+                ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+                ".validate": "newData.val() === true"
+              }
+            },
+            "drawings": {
+              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+              "$uid": {
+                ".write": "$uid === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('rooms').child($code).child('games').child('current').child('removed').child($uid).val() !== true",
+                ".validate": "newData.hasChildren(['url','at'])",
+                "url": { ".validate": "newData.isString() && newData.val().length <= 600" },
+                "at": { ".validate": "newData.isNumber()" },
+                "$other": { ".validate": false }
+              }
+            },
+            "scores": {
+              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+              "$uid": {
+                ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
+              }
+            },
+            "winnerUid": { ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
+            "winnerName": { ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
+            "winnerUrl": { ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
+            "winnerScore": { ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
+            "finishedAt": { ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
+            "pointsAwarded": { ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
+            "scoringNow": {
+              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 40)"
+            },
+            "maxPlayers": {
+              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+              ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 50"
+            },
+            "potato": {
+              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+              "holder": {
+                ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid || (auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('rooms').child($code).child('games').child('current').child('potato').child('holder').val() === auth.uid)",
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "eliminated": {
+                "$uid": {
+                  ".validate": "newData.val() === true"
+                }
+              },
+              "round": { ".validate": "newData.isNumber()" },
+              "fuseEnd": { ".validate": "newData.isNumber()" },
+              "boom": { ".validate": "newData.val() === true || !newData.exists()" },
+              "$other": { ".validate": false }
+            },
+            "trivia": {
+              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+              "question": { ".validate": "newData.isString() && newData.val().length <= 120" },
+              "answers": {
+                "$idx": { ".validate": "newData.isString() && newData.val().length <= 80" }
+              },
+              "correctIdx": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7" },
+              "revealed": { ".validate": "newData.val() === true || newData.val() === false" },
+              "responses": {
+                "$uid": {
+                  ".write": "$uid === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7 && !data.exists()"
+                }
+              },
+              "$other": { ".validate": false }
+            },
+            "$other": { ".validate": false }
+          },
+          "lastWinnerUrl": { ".write": false }
+        },
+        "restricted": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+          "$uid": {
+            ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+            ".validate": "newData.val() === true"
+          }
+        },
+        "kicked": {
+          "$uid": {
+            ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid || ($uid === auth.uid && !newData.exists())",
+            ".validate": "newData.isNumber()"
           }
         }
       }

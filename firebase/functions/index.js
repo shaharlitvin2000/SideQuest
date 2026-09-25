@@ -62,6 +62,53 @@ function isValidRoomCode(code) {
   return typeof code === 'string' && /^[A-Za-z0-9]{1,20}$/.test(code);
 }
 
+// Same gap as isValidRoomCode above, for postId/commentId/messageId -- these are RTDB push keys
+// (alphabet -0-9A-Za-z_) but were trusted as free-form client input and interpolated straight into
+// Admin-SDK paths like `feed/${postId}` or `comments/${postId}/${commentId}`, which bypass
+// security rules entirely. A '/' (or '.', '#', '$', '[', ']') in that string redirects the write
+// to an unintended path -- e.g. postId = "<real-id>/mediaURL" makes `feed/${postId}` resolve to
+// `feed/<real-id>/mediaURL`, letting a like/save/rate transaction overwrite that real post's field
+// directly, for a post the caller doesn't own. Real push keys are always this shape.
+function isValidDbKey(key) {
+  return typeof key === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(key);
+}
+
+// Text placed on a video in the video-text editor (index.html's openVideoTextEditor). Stored as
+// plain data and rendered live wherever the video plays -- never baked into the video itself -- so
+// this is the only server-side validation the content ever gets. Caps: 5 overlays, 60 chars each,
+// x/y/size clamped to the same ranges the editor itself already enforces client-side.
+const VTE_FONTS = ['assistant', 'heebo', 'suez', 'secular'];
+const VTE_BGS = ['none', 'solid', 'outline'];
+const VTE_ALIGNS = ['left', 'center', 'right'];
+function sanitizeTextOverlays(arr) {
+  if (!Array.isArray(arr)) return null;
+  const out = arr.slice(0, 5).map(o => {
+    if (!o || typeof o !== 'object') return null;
+    // Strip control chars except newline, then cap at 6 lines (the editor wraps long single
+    // lines on its own -- this only guards against someone pasting a huge stack of blank lines).
+    const rawContent = String(o.content || '').replace(/[\x00-\x09\x0B\x0C\x0E-\x1F]/g, '');
+    const content = rawContent.split('\n').slice(0, 6).join('\n').trim().slice(0, 140);
+    if (!content) return null;
+    const x = Number(o.x), y = Number(o.y), size = Number(o.size), rot = Number(o.rot || 0);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(size) || !Number.isFinite(rot)) return null;
+    const color = /^#[0-9a-fA-F]{6}$/.test(o.color) ? o.color : '#ffffff';
+    let normRot = ((rot % 360) + 360) % 360; // wrap to [0, 360)
+    if (normRot > 180) normRot -= 360; // then to (-180, 180] to match the client's own range
+    return {
+      content,
+      x: Math.max(0, Math.min(100, x)),
+      y: Math.max(0, Math.min(100, y)),
+      size: Math.max(4, Math.min(40, size)),
+      rot: normRot,
+      color,
+      font: VTE_FONTS.includes(o.font) ? o.font : 'assistant',
+      bg: VTE_BGS.includes(o.bg) ? o.bg : 'none',
+      align: VTE_ALIGNS.includes(o.align) ? o.align : 'center'
+    };
+  }).filter(Boolean);
+  return out.length ? out : null;
+}
+
 // Guest browsing signs guests in via Anonymous Auth so `context.auth`/`auth != null` DB rules
 // keep working unmodified -- but that also means a guest's context.auth.uid is real and passes
 // every plain "!uid" check below. Interactive actions (like, follow, rate, comment, post, room
@@ -128,6 +175,22 @@ async function addAbuseScore(uid, points, reason) {
     return { score: cur.score + points, timestamp: cur.timestamp, reasons };
   });
   return result.committed ? result.snapshot.val().score : points;
+}
+
+// recordView gets its own dedicated limiter instead of sharing the abuseScores budget above:
+// that budget is spent by likes/comments/follows too, and a user rapidly skimming/skipping videos
+// (a normal, common scrolling pattern) would burn through it and get incorrectly throttled out of
+// unrelated actions like liking or commenting. 120 views/minute is far above any real swipe rate
+// (2/sec sustained for a full minute) but still catches a script hammering the endpoint directly.
+async function checkViewRateLimit(uid) {
+  const ref = db.ref(`rateLimits/viewCounts/${uid}`);
+  const result = await ref.transaction(cur => {
+    if (!cur || Date.now() - cur.windowStart > 60000) {
+      return { count: 1, windowStart: Date.now() };
+    }
+    return { count: cur.count + 1, windowStart: cur.windowStart };
+  });
+  return result.committed && result.snapshot.val().count > 120;
 }
 
 // Returns { blocked, score, reasons } instead of a bare boolean so the two call sites that log
@@ -979,6 +1042,14 @@ exports.unfollowUser = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
 
+  if ((await checkAbuseScore(uid)).blocked) {
+    throw new functions.https.HttpsError(
+      'permission-denied',
+      'Too many requests. Please wait a moment.'
+    );
+  }
+  await addAbuseScore(uid, 1, 'unfollow');
+
   await db.ref().update({
     [`follows/${uid}/${targetUid}`]: null,
     [`followers/${targetUid}/${uid}`]: null
@@ -1074,6 +1145,14 @@ exports.blockUser = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError('invalid-argument', 'Cannot block yourself');
   }
 
+  if ((await checkAbuseScore(uid)).blocked) {
+    throw new functions.https.HttpsError(
+      'permission-denied',
+      'Too many requests. Please wait a moment.'
+    );
+  }
+  await addAbuseScore(uid, 1, 'block');
+
   // Add to blocked list (name kept alongside timestamp so the client's blocked-list UI can show
   // who this is without a separate lookup)
   await db.ref(`userBlocked/${uid}/${blockedUid}`).set({
@@ -1120,6 +1199,14 @@ exports.muteUser = functions.https.onCall(async (data, context) => {
   if (uid === mutedUid) {
     throw new functions.https.HttpsError('invalid-argument', 'Cannot mute yourself');
   }
+
+  if ((await checkAbuseScore(uid)).blocked) {
+    throw new functions.https.HttpsError(
+      'permission-denied',
+      'Too many requests. Please wait a moment.'
+    );
+  }
+  await addAbuseScore(uid, 1, 'mute');
 
   await db.ref(`userMuted/${uid}/${mutedUid}`).set({
     timestamp: admin.database.ServerValue.TIMESTAMP
@@ -1178,6 +1265,14 @@ exports.redeemPoints = functions.https.onCall(async (data, context) => {
   if (!option) {
     throw new functions.https.HttpsError('invalid-argument', 'Invalid redemption option');
   }
+
+  if ((await checkAbuseScore(uid)).blocked) {
+    throw new functions.https.HttpsError(
+      'permission-denied',
+      'Too many requests. Please wait a moment.'
+    );
+  }
+  await addAbuseScore(uid, 3, 'redeem');
 
   // Generate unique code
   const code = 'FLASH-' + Math.random().toString(36).substr(2, 9).toUpperCase();
@@ -1416,6 +1511,9 @@ exports.savePost = functions.https.onCall(async (data, context) => {
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
+  if (!isValidDbKey(postId)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid postId');
+  }
 
   const userSaveRef = db.ref(`userSaves/${uid}/${postId}`);
   const saveSnap = await userSaveRef.once('value');
@@ -1444,6 +1542,9 @@ exports.unsavePost = functions.https.onCall(async (data, context) => {
 
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+  if (!isValidDbKey(postId)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid postId');
   }
 
   const userSaveRef = db.ref(`userSaves/${uid}/${postId}`);
@@ -1516,6 +1617,9 @@ exports.likePost = functions.https.onCall(async (data, context) => {
   if (!uid || isAnonymousCaller(context)) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
+  if (!isValidDbKey(postId)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid postId');
+  }
 
   // Check abuse
   if ((await checkAbuseScore(uid)).blocked) {
@@ -1582,6 +1686,9 @@ exports.unlikePost = functions.https.onCall(async (data, context) => {
   if (!uid || isAnonymousCaller(context)) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
+  if (!isValidDbKey(postId)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid postId');
+  }
 
   const userLikeRef = db.ref(`userLikes/${uid}/${postId}`);
   const likeSnap = await userLikeRef.once('value');
@@ -1625,7 +1732,7 @@ const RATING_FLAG_MIN_COUNT = 5;
 const RATING_FLAG_MAX_AVG = 1.5;
 
 async function rateVideoImpl(uid, postId, stars) {
-  if (!postId || !Number.isInteger(stars) || stars < 1 || stars > 5) {
+  if (!isValidDbKey(postId) || !Number.isInteger(stars) || stars < 1 || stars > 5) {
     throw new functions.https.HttpsError('invalid-argument', 'Invalid rating');
   }
 
@@ -1785,8 +1892,11 @@ exports.recomputeCommentBaseScore = recomputeCommentBaseScore; // exposed for th
 async function submitCommentImpl(uid, postId, rawText, parentId) {
   const text = (rawText || '').trim();
 
-  if (!postId) {
+  if (!isValidDbKey(postId)) {
     throw new functions.https.HttpsError('invalid-argument', 'Post ID required');
+  }
+  if (parentId && !isValidDbKey(parentId)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid parent comment');
   }
 
   if (!text || text.length === 0) {
@@ -1913,8 +2023,13 @@ exports.submitCommentImpl = submitCommentImpl; // exposed only for the test scri
 // ══════════════════════════════════════════════════════════════════
 
 async function likeCommentImpl(uid, postId, commentId) {
-  if (!postId || !commentId) {
+  if (!isValidDbKey(postId) || !isValidDbKey(commentId)) {
     throw new functions.https.HttpsError('invalid-argument', 'Missing required fields');
+  }
+  // Same budget as likePost -- every other engagement action here is rate-limited, this one
+  // wasn't, and comment-likes feed straight into recomputeCommentBaseScore's ranking.
+  if ((await checkAbuseScore(uid)).blocked) {
+    throw new functions.https.HttpsError('permission-denied', 'Too many likes. Please wait a moment.');
   }
 
   // Atomically add like (will only add if doesn't exist). Real bug found and fixed while testing
@@ -1937,6 +2052,7 @@ async function likeCommentImpl(uid, postId, commentId) {
   if (!txn.committed) {
     throw new functions.https.HttpsError('already-exists', 'Already liked this comment');
   }
+  await addAbuseScore(uid, 1, 'comment_like');
 
   // Increment like count
   await db.ref(`comments/${postId}/${commentId}/likeCount`)
@@ -1968,7 +2084,7 @@ exports.likeCommentImpl = likeCommentImpl; // exposed only for the test script, 
 // ══════════════════════════════════════════════════════════════════
 
 async function unlikeCommentImpl(uid, postId, commentId) {
-  if (!postId || !commentId) {
+  if (!isValidDbKey(postId) || !isValidDbKey(commentId)) {
     throw new functions.https.HttpsError('invalid-argument', 'Missing required fields');
   }
 
@@ -2013,7 +2129,7 @@ exports.updatePostMedia = functions
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
-  if (!postId || !mediaUrl || !mediaType) {
+  if (!isValidDbKey(postId) || !mediaUrl || !mediaType) {
     throw new functions.https.HttpsError('invalid-argument', 'Media is required');
   }
 
@@ -2517,9 +2633,13 @@ exports.recordView = functions.https.onCall(async (data, context) => {
   const postId = String(data.postId || '');
   let watchMs = parseInt(data.watchMs || 0);
   let completionRate = parseInt(data.completionRate || 0);
-  if (!postId) throw new functions.https.HttpsError('invalid-argument', 'Missing postId');
+  if (!isValidDbKey(postId)) throw new functions.https.HttpsError('invalid-argument', 'Missing postId');
   if (!(watchMs >= 0) || watchMs > 600000) watchMs = 0; // cap at 10 min to reject bad values
   if (!(completionRate >= 0) || completionRate > 100) completionRate = 0;
+
+  if (await checkViewRateLimit(uid)) {
+    throw new functions.https.HttpsError('resource-exhausted', 'Too many view events.');
+  }
 
   // Per-viewer record decides unique vs repeat
   let wasFirst = false;
@@ -3026,12 +3146,45 @@ exports.notifyNewFollower = functions.database
     await sendPushTo(uid, '👥 New follower!', `${name} started following you`, { type: 'follower', byUid: followerUid, byUsername: name });
   });
 
+// Localized reminder copy. The app ships 7 languages (users/{uid}/lang); anything else falls back to
+// English. What keeps a streak alive is claiming the free DAILY REWARD (claimDailyReward ->
+// dailyClaimStreak), NOT completing a mission -- so the wording points at the daily reward/prize.
+// (The old "Today's 3 missions are waiting. Complete them before midnight!" was doubly wrong: it
+// implied you must do all three, and it pointed at missions rather than the reward that holds the
+// streak.)
+const PUSH_LANGS = ['en', 'he', 'es', 'ru', 'ar', 'fr', 'pt'];
+const DAILY_PUSH = {
+  en: { title: '⚡ Your daily reward is ready!', body: 'Claim your free daily reward to keep your streak alive 🔥' },
+  he: { title: '⚡ הפרס היומי שלך מחכה!', body: 'קח את הפרס היומי החינמי כדי לשמור על הרצף שלך 🔥' },
+  es: { title: '⚡ ¡Tu recompensa diaria está lista!', body: 'Reclama tu recompensa diaria gratis para mantener tu racha 🔥' },
+  ru: { title: '⚡ Ваша ежедневная награда готова!', body: 'Заберите бесплатную ежедневную награду, чтобы сохранить серию 🔥' },
+  ar: { title: '⚡ مكافأتك اليومية جاهزة!', body: 'احصل على مكافأتك اليومية المجانية للحفاظ على سلسلتك 🔥' },
+  fr: { title: '⚡ Ta récompense quotidienne est prête !', body: 'Récupère ta récompense quotidienne gratuite pour garder ta série 🔥' },
+  pt: { title: '⚡ A tua recompensa diária está pronta!', body: 'Resgata a tua recompensa diária gratuita para manter a tua sequência 🔥' }
+};
+const STREAK_PUSH = {
+  en: { title: '🔥 Your streak is in danger!', body: "Claim today's free daily reward to keep your {n}-day streak alive" },
+  he: { title: '🔥 הרצף שלך בסכנה!', body: 'קח את הפרס היומי החינמי היום כדי לשמור על רצף {n} הימים שלך' },
+  es: { title: '🔥 ¡Tu racha está en peligro!', body: 'Reclama la recompensa diaria gratis de hoy para mantener tu racha de {n} días' },
+  ru: { title: '🔥 Ваша серия под угрозой!', body: 'Заберите сегодняшнюю бесплатную ежедневную награду, чтобы сохранить серию из {n} дней' },
+  ar: { title: '🔥 سلسلتك في خطر!', body: 'احصل على مكافأتك اليومية المجانية اليوم للحفاظ على سلسلتك المكوّنة من {n} يوم' },
+  fr: { title: '🔥 Ta série est en danger !', body: "Récupère la récompense quotidienne gratuite d'aujourd'hui pour garder ta série de {n} jours" },
+  pt: { title: '🔥 A tua sequência está em perigo!', body: 'Resgata a recompensa diária gratuita de hoje para manter a tua sequência de {n} dias' }
+};
+function pushLang(userLang) {
+  const l = String(userLang || '').toLowerCase();
+  return PUSH_LANGS.includes(l) ? l : 'en';
+}
+
 // Daily missions reset → morning reminder to everyone with a token
 exports.dailyMissionsPush = functions.pubsub
   .schedule('0 8 * * *')
   .timeZone('Asia/Jerusalem')
   .onRun(async () => {
-    const snap = await db.ref('fcmTokens').once('value');
+    const [snap, usersSnap] = await Promise.all([
+      db.ref('fcmTokens').once('value'),
+      db.ref('users').once('value')
+    ]);
     // The same physical device's token can end up stored under more than one uid — e.g. a
     // guest session's uid plus the real account it later signed into, or any uid whose
     // fcmTokens/{uid} entry never got cleaned up. Dedup by token so that device gets one push,
@@ -3042,19 +3195,26 @@ exports.dailyMissionsPush = functions.pubsub
       const token = child.val() && child.val().token;
       if (!token || seenTokens.has(token)) return;
       seenTokens.add(token);
-      sends.push(sendPushTo(child.key, '⚡ New missions are live!',
-        "Today's 3 missions are waiting. Complete them before midnight!", { type: 'daily' }));
+      const lang = pushLang((usersSnap.child(child.key).val() || {}).lang);
+      const copy = DAILY_PUSH[lang];
+      sends.push(sendPushTo(child.key, copy.title, copy.body, { type: 'daily' }));
     });
     await Promise.all(sends);
     console.log(`[Push] Daily reminder sent to ${sends.length} users`);
   });
 
-// Evening streak reminder — only for users who haven't completed a mission today
+// Evening reminder — only for users whose DAILY-REWARD streak is alive (claimed yesterday) but who
+// haven't claimed today's reward yet. Keyed on the daily-reward claim (lastDailyClaim/
+// dailyClaimStreak), NOT on mission completion, because claiming the reward is what holds the streak.
 exports.streakReminderPush = functions.pubsub
   .schedule('0 18 * * *')
   .timeZone('Asia/Jerusalem')
   .onRun(async () => {
     const today = getIsraelDate();
+    // Yesterday's Israel date, day-accurate — same derivation claimDailyReward uses.
+    const yParts = today.split('-').map(Number);
+    const yDate = new Date(Date.UTC(yParts[0], yParts[1] - 1, yParts[2]) - 86400000);
+    const yStr = yDate.toISOString().slice(0, 10);
     const [tokensSnap, usersSnap] = await Promise.all([
       db.ref('fcmTokens').once('value'),
       db.ref('users').once('value')
@@ -3070,12 +3230,13 @@ exports.streakReminderPush = functions.pubsub
       const token = child.val() && child.val().token;
       if (!token || seenTokens.has(token)) return;
       const user = usersSnap.child(uid).val() || {};
-      const doneToday = user.missionsDate === today &&
-        user.completedMissionsToday && Object.keys(user.completedMissionsToday).length > 0;
-      if (!doneToday && (user.streak || 0) > 0) {
+      // Streak is alive (they claimed yesterday) and today's reward is still unclaimed -> at risk.
+      // If they'd already claimed today, lastDailyClaim would be `today`, not `yStr`.
+      const streakAtRisk = user.lastDailyClaim === yStr && (user.dailyClaimStreak || 0) > 0;
+      if (streakAtRisk) {
         seenTokens.add(token);
-        sends.push(sendPushTo(uid, '🔥 Your streak is in danger!',
-          `Complete a mission today to keep your ${user.streak}-day streak alive`, { type: 'streak' }));
+        const copy = STREAK_PUSH[pushLang(user.lang)];
+        sends.push(sendPushTo(uid, copy.title, copy.body.replace('{n}', user.dailyClaimStreak), { type: 'streak' }));
       }
     });
     await Promise.all(sends);
@@ -3206,11 +3367,12 @@ exports.createFeedPost = functions
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
 
-  const caption = String(data.caption || '').trim();
+  const caption = String(data.caption || '').trim().slice(0, 200);
   let mediaURL = data.mediaURL ? String(data.mediaURL).slice(0, 600) : null;
   const mediaType = (data.mediaType === 'image' || data.mediaType === 'video') ? data.mediaType : null;
   const bunnyGuid = data.bunnyGuid ? String(data.bunnyGuid).slice(0, 100) : null;
   const music = data.music ? String(data.music).slice(0, 20) : null;
+  const textOverlays = mediaType === 'video' ? sanitizeTextOverlays(data.textOverlays) : null;
   const roomCodeRaw = data.roomCode ? String(data.roomCode).trim() : null;
   const roomCode = (roomCodeRaw && isValidRoomCode(roomCodeRaw)) ? roomCodeRaw : null;
   // שחר: uploading from inside a room used to ALWAYS also post to the main feed, no way to opt
@@ -3289,13 +3451,17 @@ exports.createFeedPost = functions
       status: 'pending',
       isUserVideo: true,
       approved: false,
-      music: music
+      music: music,
+      textOverlays: textOverlays
     });
   }
 
   if (roomCode) {
     const postToRoom = async () => {
-      const bannedSnap = await db.ref(`rooms/${roomCode}/banned/${uid}`).once('value');
+      const [bannedSnap, seqSnap] = await Promise.all([
+        db.ref(`rooms/${roomCode}/banned/${uid}`).once('value'),
+        db.ref(`rooms/${roomCode}/meta/missionSeq`).once('value')
+      ]);
       if (bannedSnap.val() !== true) {
         const roomPost = {
           uid: uid,
@@ -3305,12 +3471,15 @@ exports.createFeedPost = functions
           mediaType: mediaType,
           at: admin.database.ServerValue.TIMESTAMP
         };
+        // Tag with the room's current mission session, so switching missions can filter it in/out.
+        if (typeof seqSnap.val() === 'number') roomPost.missionSeq = seqSnap.val();
         // Only known for videos, and only when the safety check actually got as far as
         // downloading/transcoding it (not on the checkFailed fail-open path) -- duration filters
         // in the room just won't match a post that's missing this, same as any optional field.
         if (mediaType === 'video' && typeof mediaCheck.duration === 'number') {
           roomPost.duration = mediaCheck.duration;
         }
+        if (textOverlays) roomPost.textOverlays = textOverlays;
         // Reverse link (feedPostId) plus the forward one written onto the feed post right below --
         // without BOTH directions, adminDeletePost has no way to find this copy at all when someone
         // deletes the feed post: confirmed live that a "removed" video stayed fully visible in its
@@ -3400,7 +3569,7 @@ exports.roomDeleteChatMessage = functions.https.onCall(async (data, context) => 
 
   const roomCode = String(data.roomCode || '').trim();
   const messageId = String(data.messageId || '').trim();
-  if (!roomCode || !isValidRoomCode(roomCode) || !messageId) {
+  if (!isValidRoomCode(roomCode) || !isValidDbKey(messageId)) {
     throw new functions.https.HttpsError('invalid-argument', 'Room code and message id required');
   }
 
@@ -3444,6 +3613,15 @@ exports.setRoomMission = functions.https.onCall(async (data, context) => {
   const changed = mission !== meta.mission;
   await db.ref(`rooms/${roomCode}/meta/mission`).set(mission);
 
+  // "Open a NEW mission" bumps the mission sequence: room posts are tagged with the seq that was
+  // active when they were uploaded (see createFeedPost), and the video grid only shows posts of the
+  // current seq -- so a new mission hides the previous mission's videos WITHOUT deleting anything.
+  // "Edit the current mission" (newMission not set) just corrects the text and leaves the seq alone,
+  // so its videos stay.
+  if (data.newMission === true) {
+    await db.ref(`rooms/${roomCode}/meta/missionSeq`).transaction(v => (typeof v === 'number' ? v : 0) + 1);
+  }
+
   if (changed) {
     const announceText = String(data.announceText || '').trim().slice(0, 300);
     if (announceText && !hasHarmfulContent(announceText)) {
@@ -3474,7 +3652,8 @@ exports.getTopRooms = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
 
-  const countsSnap = await db.ref('roomMemberCounts').orderByValue().limitToLast(3).once('value');
+  // Up to 20 highest-population rooms; the client shows the first 5 and expands to the rest.
+  const countsSnap = await db.ref('roomMemberCounts').orderByValue().limitToLast(20).once('value');
   const codes = [];
   countsSnap.forEach(child => { if ((child.val() || 0) > 0) codes.push(child.key); });
   codes.reverse();   // orderByValue()/limitToLast ascends -- highest count first
@@ -3484,11 +3663,12 @@ exports.getTopRooms = functions.https.onCall(async (data, context) => {
     const meta = metas[i].val() || {};
     return {
       code: code,
+      name: String(meta.name || '').slice(0, 40),
       mission: String(meta.mission || '').slice(0, 140),
       hostName: String(meta.hostName || '').slice(0, 40),
       memberCount: countsSnap.child(code).val() || 0
     };
-  }).filter(r => r.mission || r.hostName);   // meta gone (room deleted) but counter hadn't caught up yet
+  }).filter(r => r.name || r.mission || r.hostName);   // meta gone (room deleted) but counter hadn't caught up yet
 
   return { rooms: list };
 });
@@ -3587,6 +3767,11 @@ exports.cleanupEmptyRooms = functions.pubsub.schedule('every 5 minutes').onRun(a
   const now = Date.now();
   let deleted = 0, handedOff = 0;
   const updates = {};
+  // Mini-game drawings are Storage files, so nulling the room's RTDB node doesn't remove them --
+  // collect them here and delete the actual files alongside it. finishRoomGame already clears the
+  // losers and the previous winner as each game ends; this catches whatever a room still holds
+  // when it dies (the current winner, or a game abandoned mid-round).
+  const orphanedDrawings = [];
 
   roomsSnap.forEach(roomChild => {
     const room = roomChild.val() || {};
@@ -3597,6 +3782,12 @@ exports.cleanupEmptyRooms = functions.pubsub.schedule('every 5 minutes').onRun(a
     if (meta.emptySince && (now - meta.emptySince) >= ROOM_EMPTY_GRACE_MS && !hasMembers) {
       updates[`rooms/${roomChild.key}`] = null;
       updates[`roomMemberCounts/${roomChild.key}`] = null;
+      // Free the unique-name reservation so a deleted room's name becomes available again.
+      if (meta.name) updates[`roomNames/${String(meta.name).toLowerCase()}`] = null;
+      const games = room.games || {};
+      const drawings = (games.current && games.current.drawings) || {};
+      Object.keys(drawings).forEach(k => { if (drawings[k] && drawings[k].url) orphanedDrawings.push(drawings[k].url); });
+      if (games.lastWinnerUrl) orphanedDrawings.push(games.lastWinnerUrl);
       deleted++;
       return;   // room is gone -- no point also considering it for handoff below
     }
@@ -3624,8 +3815,152 @@ exports.cleanupEmptyRooms = functions.pubsub.schedule('every 5 minutes').onRun(a
   });
 
   if (Object.keys(updates).length > 0) await db.ref().update(updates);
-  console.log(`[cleanupEmptyRooms] Deleted ${deleted} room(s), handed off ${handedOff} host(s) after ${ROOM_EMPTY_GRACE_MS / 60000}m`);
+  if (orphanedDrawings.length) {
+    await Promise.allSettled(orphanedDrawings.map(u => deleteFirebaseStorageUrl(u)));
+  }
+  console.log(`[cleanupEmptyRooms] Deleted ${deleted} room(s), handed off ${handedOff} host(s), removed ${orphanedDrawings.length} drawing file(s) after ${ROOM_EMPTY_GRACE_MS / 60000}m`);
   return { deleted, handedOff };
+});
+
+// ══════════════════════════════════════════════════════════════════
+// ROOM MINI-GAME — finish + award (drawing game)
+// ══════════════════════════════════════════════════════════════════
+// The one place a room game is allowed to end. The host's client asks for it, but every decision
+// that matters is made here from the stored data: who won, what they scored, and whether points
+// were already handed out. Deliberately NOT "client tells us the winner, we pay them" -- the host
+// is an ordinary user, and scores/ is the only thing they're trusted to write (1..10, and never
+// for themselves-as-scorer -- see the games rules in FIREBASE_RULES_PRODUCTION.json). Recomputing
+// the winner here means a tampered host client can't nominate an arbitrary uid, and pointsAwarded
+// (which has no client write grant at all) means it can't pay the same winner twice by retrying.
+const ROOM_GAME_WIN_POINTS = 100;
+
+// Highest score wins. A tie goes to whoever submitted their drawing first -- deterministic, and it
+// rewards the faster of two equally-rated drawings rather than picking by uid order.
+function pickRoomGameWinner(game) {
+  const joined = game.joined || {};
+  const removed = game.removed || {};
+  const drawings = game.drawings || {};
+  const scores = game.scores || {};
+  let best = null;
+  Object.keys(joined).forEach(uid => {
+    if (removed[uid]) return;                       // pulled from the game by the host
+    const drawing = drawings[uid];
+    if (!drawing || !drawing.url) return;           // never submitted -- can't win
+    const score = Number(scores[uid]);
+    if (!Number.isFinite(score) || score < 1) return; // host never scored this one
+    const at = Number(drawing.at) || 0;
+    if (!best || score > best.score || (score === best.score && at < best.at)) {
+      best = { uid, score, at, url: drawing.url, name: (joined[uid] && joined[uid].name) || '' };
+    }
+  });
+  return best;
+}
+exports.pickRoomGameWinner = pickRoomGameWinner; // exposed only for the test script, not a callable
+
+exports.finishRoomGame = functions.https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+  if (!uid || isAnonymousCaller(context)) {
+    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+  const roomCode = String(data.roomCode || '').trim();
+  if (!isValidRoomCode(roomCode)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid room code');
+  }
+
+  const base = `rooms/${roomCode}/games/current`;
+  const [hostSnap, gameSnap] = await Promise.all([
+    db.ref(`rooms/${roomCode}/meta/host`).once('value'),
+    db.ref(base).once('value')
+  ]);
+  if (hostSnap.val() !== uid) {
+    throw new functions.https.HttpsError('permission-denied', 'Only the room host can end the game');
+  }
+  const game = gameSnap.val();
+  if (!game) {
+    throw new functions.https.HttpsError('not-found', 'No game running');
+  }
+  if (game.pointsAwarded) {
+    return { success: true, alreadyFinished: true, winnerUid: game.winnerUid || null };
+  }
+
+  const isPotato = game.type === 'potato';
+  if (!isPotato && game.status !== 'scoring') {
+    throw new functions.https.HttpsError('failed-precondition', 'Game is not in scoring');
+  }
+  if (isPotato && game.status !== 'finished') {
+    throw new functions.https.HttpsError('failed-precondition', 'Potato game is not finished');
+  }
+
+  const winner = isPotato
+    ? (game.winnerUid ? { uid: game.winnerUid, name: game.winnerName || '', url: null, score: null } : null)
+    : pickRoomGameWinner(game);
+
+  const updates = {};
+  updates[`${base}/status`] = 'finished';
+  updates[`${base}/finishedAt`] = admin.database.ServerValue.TIMESTAMP;
+  // Set even with no winner, so the "already paid out" guard above still closes the door on a
+  // scoreless game -- otherwise a retry would keep re-entering this branch.
+  updates[`${base}/pointsAwarded`] = true;
+  if (winner) {
+    updates[`${base}/winnerUid`] = winner.uid;
+    updates[`${base}/winnerName`] = String(winner.name || '').slice(0, 40);
+    updates[`${base}/winnerUrl`] = winner.url;
+    updates[`${base}/winnerScore`] = winner.score;
+  }
+  // Consume the inputs the payout was computed from. This is what actually makes a second payout
+  // impossible, and it's why the winner fields above can safely be host-clearable when the next
+  // game starts: the host CAN write status and startedAt, so a tampered client could otherwise
+  // flip a finished game back to 'scoring' and call this again to be paid twice for the same
+  // drawings. With joined/drawings/scores gone, that replay computes no winner and pays nothing --
+  // earning again takes real players actually joining and submitting. Everything still on screen
+  // afterwards (name, score, image) is copied into the winner* fields above.
+  updates[`${base}/joined`] = null;
+  updates[`${base}/drawings`] = null;
+  updates[`${base}/scores`] = null;
+  updates[`${base}/removed`] = null;
+  if (isPotato) updates[`${base}/potato`] = null;
+  await db.ref().update(updates);
+
+  let newPoints = null;
+  if (winner) {
+    // Same shape as claimDailyReward/watchAd: transaction on the user, then mirror to leaderboard.
+    const result = await db.ref(`users/${winner.uid}`).transaction(u => {
+      if (u === null) return u;                 // let Firebase retry with real data
+      if (u.blocked === true) return;           // abort -- blocked accounts don't accrue points
+      u.pts = (u.pts || 0) + ROOM_GAME_WIN_POINTS;
+      u.seasonPts = (u.seasonPts || 0) + ROOM_GAME_WIN_POINTS;
+      return u;
+    });
+    if (result.committed && result.snapshot.exists()) {
+      const u = result.snapshot.val();
+      newPoints = u.pts || 0;
+      await db.ref(`leaderboard/${winner.uid}`)
+        .update({ pts: u.pts || 0, seasonPts: u.seasonPts || 0 })
+        .catch(() => {});
+    }
+  }
+
+  // Storage cleanup. The losing drawings are never shown again, so they go now; the winner's stays
+  // up for the reveal and is cleared by the NEXT game's finish (games/lastWinnerUrl), which is also
+  // what stops a long-lived room from accumulating one orphaned PNG per game it has ever played.
+  const drawings = game.drawings || {};
+  const doomed = Object.keys(drawings)
+    .filter(k => !winner || k !== winner.uid)
+    .map(k => drawings[k] && drawings[k].url)
+    .filter(Boolean);
+  const prevWinnerSnap = await db.ref(`rooms/${roomCode}/games/lastWinnerUrl`).once('value');
+  if (prevWinnerSnap.val()) doomed.push(prevWinnerSnap.val());
+  await Promise.allSettled(doomed.map(u => deleteFirebaseStorageUrl(u)));
+  await db.ref(`rooms/${roomCode}/games/lastWinnerUrl`)
+    .set(winner ? winner.url : null).catch(() => {});
+
+  return {
+    success: true,
+    winnerUid: winner ? winner.uid : null,
+    winnerScore: winner ? winner.score : null,
+    pointsAwarded: winner ? ROOM_GAME_WIN_POINTS : 0,
+    newPoints
+  };
 });
 
 exports.editFeedCaption = functions.https.onCall(async (data, context) => {
@@ -3637,7 +3972,7 @@ exports.editFeedCaption = functions.https.onCall(async (data, context) => {
   const postId = String(data.postId || '').trim();
   const caption = String(data.caption || '').trim().slice(0, 200);
 
-  if (!postId || !caption) {
+  if (!isValidDbKey(postId) || !caption) {
     throw new functions.https.HttpsError('invalid-argument', 'Post ID and caption required');
   }
   if (hasHarmfulContent(caption)) {
@@ -3660,7 +3995,7 @@ exports.editFeedCaption = functions.https.onCall(async (data, context) => {
 async function editCommentImpl(uid, postId, rawText, commentId) {
   const text = String(rawText || '').trim().slice(0, 500);
 
-  if (!postId || !commentId || !text) {
+  if (!isValidDbKey(postId) || !isValidDbKey(commentId) || !text) {
     throw new functions.https.HttpsError('invalid-argument', 'Post ID, comment ID and text required');
   }
   if (hasHarmfulContent(text)) {
@@ -3701,7 +4036,7 @@ exports.editCommentImpl = editCommentImpl; // exposed only for the test script, 
 // ══════════════════════════════════════════════════════════════════
 
 async function pinCommentImpl(uid, postId, commentId, pinned) {
-  if (!postId || !commentId) {
+  if (!isValidDbKey(postId) || !isValidDbKey(commentId)) {
     throw new functions.https.HttpsError('invalid-argument', 'Post ID and comment ID required');
   }
 
@@ -3900,6 +4235,53 @@ exports.changeUsername = functions.https.onCall(async (data, context) => {
   return { success: true, username: username };
 });
 
+// Optional, unique, host-editable room name. Uniqueness is enforced the same way usernames are:
+// a forward registry roomNames/{normalizedName} -> roomCode, claimed in a transaction so two hosts
+// can't grab the same name in a race. The name doubles as the room's display label everywhere
+// (popular-rooms list, room header). Passing an empty name clears it and frees the reservation.
+// The name's normalized form is the registry KEY, so it must avoid RTDB's forbidden key chars.
+exports.setRoomName = functions.https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+  if (!uid || isAnonymousCaller(context)) {
+    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+  const roomCode = String(data.roomCode || '').trim();
+  if (!isValidRoomCode(roomCode)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid room code');
+  }
+  const name = String(data.name || '').trim().slice(0, 40);
+  if (name && /[.#$/\[\]]/.test(name)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Room name cannot contain . # $ / [ ]');
+  }
+  if (name && hasHarmfulContent(name)) {
+    throw new functions.https.HttpsError('permission-denied', 'Room name contains prohibited content');
+  }
+
+  const [hostSnap, oldNameSnap] = await Promise.all([
+    db.ref(`rooms/${roomCode}/meta/host`).once('value'),
+    db.ref(`rooms/${roomCode}/meta/name`).once('value')
+  ]);
+  if (hostSnap.val() !== uid) {
+    throw new functions.https.HttpsError('permission-denied', 'Only the room host can name the room');
+  }
+  const oldName = oldNameSnap.val();
+  const oldKey = oldName ? String(oldName).toLowerCase() : null;
+  const newKey = name ? name.toLowerCase() : null;
+
+  if (newKey && newKey !== oldKey) {
+    const claim = await db.ref(`roomNames/${newKey}`).transaction(cur => (cur === null || cur === roomCode) ? roomCode : undefined);
+    if (!claim.committed) {
+      throw new functions.https.HttpsError('already-exists', 'Room name already taken');
+    }
+  }
+  await db.ref(`rooms/${roomCode}/meta/name`).set(name || null);
+  // Free the previous reservation once the new one is safely claimed (or when clearing the name).
+  if (oldKey && oldKey !== newKey) {
+    await db.ref(`roomNames/${oldKey}`).remove().catch(() => {});
+  }
+  return { success: true, name: name };
+});
+
 // ══════════════════════════════════════════════════════════════════
 // ADMIN PANEL
 // ══════════════════════════════════════════════════════════════════
@@ -3909,7 +4291,12 @@ const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || 'shahar070510@gmail.com').spli
 
 function requireAdmin(context) {
   const email = (context.auth?.token?.email || '').toLowerCase();
-  if (!context.auth || !ADMIN_EMAILS.includes(email)) {
+  // email_verified as defense-in-depth: this whole check ultimately trusts the auth token's email
+  // claim to mean "this really is שחר's account" -- Firebase Auth enforces email uniqueness so
+  // that holds today, but it's a fragile trust boundary to lean on alone (relies on that
+  // invariant across every sign-in method forever, including the custom-token Twitch flow). Real
+  // admin account is confirmed verified, so this costs nothing for legitimate use.
+  if (!context.auth || !context.auth.token?.email_verified || !ADMIN_EMAILS.includes(email)) {
     throw new functions.https.HttpsError('permission-denied', 'Admin access only');
   }
 }
@@ -4646,7 +5033,7 @@ exports.adminDeletePost = functions
   .https.onCall(async (data, context) => {
     requireAdmin(context);
     const postId = typeof data?.postId === 'string' ? data.postId : '';
-    if (!postId) throw new functions.https.HttpsError('invalid-argument', 'postId required');
+    if (!isValidDbKey(postId)) throw new functions.https.HttpsError('invalid-argument', 'postId required');
     // Present when this delete came from an existing report (adminRemovePost) -- that report
     // already gets its own action:'removed' update via a separate adminUpdateReport call, so
     // skip the synthetic entry below to avoid a duplicate in the Blocked list.
@@ -4694,7 +5081,7 @@ exports.adminDeletePost = functions
 exports.adminApprovePost = functions.https.onCall(async (data, context) => {
   requireAdmin(context);
   const postId = typeof data?.postId === 'string' ? data.postId : '';
-  if (!postId) throw new functions.https.HttpsError('invalid-argument', 'postId required');
+  if (!isValidDbKey(postId)) throw new functions.https.HttpsError('invalid-argument', 'postId required');
   await db.ref(`feed/${postId}/approved`).set(true);
   return { success: true };
 });
@@ -4770,22 +5157,10 @@ exports.cancelPremium = functions.https.onCall(async (data, context) => {
   return { success: true, uid: targetUid, premium: false };
 });
 
-exports.deleteAccount = functions
-  .runWith({ secrets: [bunnyApiKey] })
-  .https.onCall(async (data, context) => {
-  const uid = context.auth?.uid;
-
-  if (!uid || isAnonymousCaller(context)) {
-    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
-  }
-  // No email_verified gate here (there used to be one): email verification isn't otherwise
-  // enforced anywhere in the app, so requiring it just for deletion would silently block most
-  // real users from ever being able to delete their own account -- the opposite of what this
-  // endpoint is for.
-
-  console.log(`[Delete] User ${uid} requesting account deletion`);
-
-  try {
+// Shared by deleteAccount (self-service) and any admin-invoked cleanup: wipes every piece of
+// data a uid owns across the DB, plus its hosted media. Does NOT touch the Firebase Auth record
+// itself -- callers delete that separately once this resolves.
+async function _wipeAccountData(uid) {
     const updates = {};
     updates[`users/${uid}`] = null;
     updates[`follows/${uid}`] = null;
@@ -4859,14 +5234,37 @@ exports.deleteAccount = functions
     if (storageUrls.length) {
       await Promise.allSettled(storageUrls.map(u => deleteFirebaseStorageUrl(u)));
     }
+}
 
-    // Delete the Firebase Auth record itself -- without this, the account "deletion" only ever
-    // wiped the database, and the same credentials could sign straight back in afterward.
-    try {
-      await admin.auth().deleteUser(uid);
-    } catch (authError) {
-      if (authError.code !== 'auth/user-not-found') throw authError;
-    }
+// Deletes the Firebase Auth record for a uid too (not part of _wipeAccountData, which only
+// touches the DB/media) -- without this, "deletion" only ever wiped the database, and the same
+// credentials could sign straight back in afterward.
+async function _deleteAuthUser(uid) {
+  try {
+    await admin.auth().deleteUser(uid);
+  } catch (authError) {
+    if (authError.code !== 'auth/user-not-found') throw authError;
+  }
+}
+
+exports.deleteAccount = functions
+  .runWith({ secrets: [bunnyApiKey] })
+  .https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+
+  if (!uid || isAnonymousCaller(context)) {
+    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+  // No email_verified gate here (there used to be one): email verification isn't otherwise
+  // enforced anywhere in the app, so requiring it just for deletion would silently block most
+  // real users from ever being able to delete their own account -- the opposite of what this
+  // endpoint is for.
+
+  console.log(`[Delete] User ${uid} requesting account deletion`);
+
+  try {
+    await _wipeAccountData(uid);
+    await _deleteAuthUser(uid);
 
     console.log(`[Delete] Account deleted for user ${uid}`);
 

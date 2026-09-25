@@ -35,6 +35,19 @@ service firebase.storage {
                    && request.resource.contentType.matches('image/.*');
     }
 
+    // Room mini-game drawings. Named "<uid>_<roomCode>_<ts>.png" so the same
+    // uid-prefix check as every other path above applies: you can only ever
+    // upload under your own uid. Read is open to any signed-in user because
+    // the whole room sees the winning drawing in the reveal.
+    match /roomdrawings/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+                   && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                   && fileName.matches(request.auth.uid + '_.*')
+                   && request.resource.size < 3 * 1024 * 1024
+                   && request.resource.contentType.matches('image/png');
+    }
+
     match /chatimages/{fileName} {
       allow read: if request.auth != null;
       allow write: if request.auth != null
