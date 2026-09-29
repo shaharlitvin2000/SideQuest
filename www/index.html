@@ -1817,6 +1817,10 @@ input,textarea{text-align:start}
 .follow-name{font-size:14px;font-weight:600;font-family:var(--font)}
 .follow-sub{font-size:12px;color:var(--muted);margin-top:2px}
 .follow-empty{padding:36px 24px;text-align:center;color:var(--muted);font-size:13px;line-height:1.55}
+#landscape-block{display:none;position:fixed;inset:0;z-index:999999;background:#0D0D10;color:#fff;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:system-ui,sans-serif;text-align:center}
+#landscape-block span{font-size:56px}
+#landscape-block p{font-size:16px;opacity:.8;margin:0}
+@media (orientation:landscape) and (max-height:500px){#landscape-block{display:flex}}
 </style>
 </head>
 <body style="background:#0D0D10">
@@ -2951,6 +2955,9 @@ function hasProfanity(text) {
 }
 
 // ══════════ VIEWPORT GUARD ══════════
+// Lock to portrait on platforms that support it (PWA / fullscreen browser).
+try{ screen.orientation.lock('portrait').catch(function(){}); }catch(e){}
+
 // On phones, opening the keyboard can leave the page scrolled so the topbar is
 // half-hidden after it closes. Snap the window back whenever no input is focused.
 (function(){
@@ -15680,6 +15687,8 @@ function _handleAndroidBack(){
     <div class="follow-sheet-list" id="follow-sheet-list"></div>
   </div>
 </div>
+
+<div id="landscape-block"><span>📱</span><p>Please rotate your phone to portrait mode</p></div>
 
 </body>
 </html>
