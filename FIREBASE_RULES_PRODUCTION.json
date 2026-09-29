@@ -221,7 +221,7 @@
         ".indexOn": ["createdAt", "read", "byUid"],
         "$nid": {
           ".write": "auth !== null && !data.exists()",
-          ".validate": "newData.hasChildren(['type','createdAt']) && (newData.child('byUid').val() === auth.uid || $uid === auth.uid)"
+          ".validate": "newData.hasChildren(['type','createdAt']) && newData.child('byUid').val() === auth.uid && (newData.child('type').val() === 'follow' || newData.child('type').val() === 'like' || newData.child('type').val() === 'comment' || newData.child('type').val() === 'roomInvite')"
         }
       }
     },
@@ -257,7 +257,7 @@
     "stats": {
       ".read": "auth !== null && auth.token.email === 'shahar070510@gmail.com'",
       "missionDone": {
-        "$mid": { ".write": "auth !== null", ".validate": "newData.isNumber()" }
+        "$mid": { ".write": "auth !== null", ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))" }
       },
       "dau": {
         "$date": {
@@ -485,7 +485,7 @@
           "current": {
             "type": {
               ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
-              ".validate": "newData.val() === 'draw' || newData.val() === 'potato' || newData.val() === 'trivia'"
+              ".validate": "newData.val() === 'draw' || newData.val() === 'potato' || newData.val() === 'trivia' || newData.val() === 'memory'"
             },
             "topic": {
               ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
@@ -542,15 +542,15 @@
               ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
               "$uid": {
                 ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
-                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10 && $uid !== auth.uid"
               }
             },
-            "winnerUid": { ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
-            "winnerName": { ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
-            "winnerUrl": { ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
-            "winnerScore": { ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
+            "winnerUid": { ".write": false },
+            "winnerName": { ".write": false },
+            "winnerUrl": { ".write": false },
+            "winnerScore": { ".write": false },
             "finishedAt": { ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
-            "pointsAwarded": { ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
+            "pointsAwarded": { ".write": false },
             "scoringNow": {
               ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 40)"
@@ -572,16 +572,22 @@
               },
               "round": { ".validate": "newData.isNumber()" },
               "fuseEnd": { ".validate": "newData.isNumber()" },
-              "boom": { ".validate": "newData.val() === true || !newData.exists()" },
+              "boom": { ".validate": "(newData.isString() && newData.val().length <= 40) || newData.val() === true || !newData.exists()" },
               "$other": { ".validate": false }
             },
             "trivia": {
               ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
-              "question": { ".validate": "newData.isString() && newData.val().length <= 120" },
-              "answers": {
-                "$idx": { ".validate": "newData.isString() && newData.val().length <= 80" }
+              "questions": {
+                "$qIdx": {
+                  "q": { ".validate": "newData.isString() && newData.val().length <= 120" },
+                  "answers": {
+                    "$idx": { ".validate": "newData.isString() && newData.val().length <= 80" }
+                  },
+                  "correctIdx": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7" },
+                  "$other": { ".validate": false }
+                }
               },
-              "correctIdx": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7" },
+              "currentQ": { ".validate": "newData.isNumber() && newData.val() >= 0" },
               "revealed": { ".validate": "newData.val() === true || newData.val() === false" },
               "responses": {
                 "$uid": {
@@ -589,6 +595,31 @@
                   ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7 && !data.exists()"
                 }
               },
+              "scores": {
+                "$uid": { ".validate": "newData.isNumber() && newData.val() >= 0" }
+              },
+              "$other": { ".validate": false }
+            },
+            "memory": {
+              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+              "pick": {
+                ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+                ".validate": "newData.hasChildren(['uid','idx','at'])",
+                "uid": { ".validate": "newData.val() === auth.uid" },
+                "idx": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 19" },
+                "at": { ".validate": "newData.isNumber()" },
+                "$other": { ".validate": false }
+              },
+              "board": { ".validate": true },
+              "cols": { ".validate": "newData.isNumber()" },
+              "matched": { ".validate": true },
+              "scores": { ".validate": true },
+              "turnOrder": { ".validate": true },
+              "turnIdx": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+              "flip1": { ".validate": "!newData.exists() || newData.isNumber()" },
+              "flip2": { ".validate": "!newData.exists() || newData.isNumber()" },
+              "phase": { ".validate": "newData.isString() && newData.val().length <= 20" },
+              "lastEvent": { ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 10)" },
               "$other": { ".validate": false }
             },
             "$other": { ".validate": false }

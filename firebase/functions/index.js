@@ -1,4 +1,4 @@
-const functions = require('firebase-functions');
+﻿const functions = require('firebase-functions');
 const admin = require('firebase-admin');
 const rateLimit = require('express-rate-limit');
 const express = require('express');
@@ -981,6 +981,9 @@ exports.followUser = functions.https.onCall(async (data, context) => {
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
+  if (!isValidDbKey(targetUid)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid target user');
+  }
 
   if (uid === targetUid) {
     throw new functions.https.HttpsError('invalid-argument', 'Cannot follow yourself');
@@ -1040,6 +1043,9 @@ exports.unfollowUser = functions.https.onCall(async (data, context) => {
 
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+  if (!isValidDbKey(targetUid)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid target user');
   }
 
   if ((await checkAbuseScore(uid)).blocked) {
@@ -1140,6 +1146,9 @@ exports.blockUser = functions.https.onCall(async (data, context) => {
   if (!uid || isAnonymousCaller(context)) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
+  if (!isValidDbKey(blockedUid)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid user');
+  }
 
   if (uid === blockedUid) {
     throw new functions.https.HttpsError('invalid-argument', 'Cannot block yourself');
@@ -1179,6 +1188,9 @@ exports.unblockUser = functions.https.onCall(async (data, context) => {
   if (!uid || isAnonymousCaller(context)) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
+  if (!isValidDbKey(blockedUid)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid user');
+  }
 
   await db.ref(`userBlocked/${uid}/${blockedUid}`).remove();
   return { success: true };
@@ -1194,6 +1206,9 @@ exports.muteUser = functions.https.onCall(async (data, context) => {
 
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+  if (!isValidDbKey(mutedUid)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid user');
   }
 
   if (uid === mutedUid) {
@@ -1225,6 +1240,9 @@ exports.unmuteUser = functions.https.onCall(async (data, context) => {
 
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+  if (!isValidDbKey(mutedUid)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid user');
   }
 
   await db.ref(`userMuted/${uid}/${mutedUid}`).remove();
@@ -2796,25 +2814,27 @@ exports.searchUsers = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError('invalid-argument', 'Query too short');
   }
 
-  // Search by username prefix
-  const usersSnap = await db.ref('users').once('value');
+  // Scan users (capped to prevent unbounded downloads at scale)
+  const usersSnap = await db.ref('users')
+    .limitToFirst(500)
+    .once('value');
+
   const results = [];
+  if (usersSnap.exists()) {
+    usersSnap.forEach(child => {
+      const user = child.val();
+      const username = (user.username || '').toLowerCase();
+      if (username.includes(query)) {
+        results.push({
+          uid: child.key,
+          username: user.username,
+          pts: user.pts || 0,
+          followers: user.followerCount || 0
+        });
+      }
+    });
+  }
 
-  usersSnap.forEach(child => {
-    const user = child.val();
-    const username = (user.username || '').toLowerCase();
-
-    if (username.includes(query)) {
-      results.push({
-        uid: child.key,
-        username: user.username,
-        pts: user.pts || 0,
-        followers: user.followerCount || 0
-      });
-    }
-  });
-
-  // Sort by follower count (most popular first)
   results.sort((a, b) => b.followers - a.followers);
 
   return {
@@ -2839,8 +2859,8 @@ exports.searchVideos = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError('invalid-argument', 'Query too short');
   }
 
-  // Search by mission title or hashtags
-  const feedSnap = await db.ref('feed').once('value');
+  // Search recent feed (capped to avoid full-table scan)
+  const feedSnap = await db.ref('feed').limitToLast(500).once('value');
   const results = [];
 
   feedSnap.forEach(child => {
@@ -3262,7 +3282,7 @@ exports.sendMessage = functions.https.onCall(async (data, context) => {
   const img = String(data.img || '').trim();
   const isImg = !text && !!img;   // image message (no text) — routed here so direct writes can be locked
 
-  if (!toUid || toUid === uid) {
+  if (!toUid || toUid === uid || !isValidDbKey(toUid)) {
     throw new functions.https.HttpsError('invalid-argument', 'Invalid recipient');
   }
   // This was the one messaging write endpoint with no abuse-score gate at all -- comments, room
@@ -3884,16 +3904,37 @@ exports.finishRoomGame = functions.https.onCall(async (data, context) => {
   }
 
   const isPotato = game.type === 'potato';
-  if (!isPotato && game.status !== 'scoring') {
+  const isMemory = game.type === 'memory';
+  const isTrivia = game.type === 'trivia';
+  const serverFinished = isPotato || isMemory || isTrivia;
+  if (!serverFinished && game.status !== 'scoring') {
     throw new functions.https.HttpsError('failed-precondition', 'Game is not in scoring');
   }
-  if (isPotato && game.status !== 'finished') {
-    throw new functions.https.HttpsError('failed-precondition', 'Potato game is not finished');
+  if (serverFinished && game.status !== 'finished') {
+    throw new functions.https.HttpsError('failed-precondition', `${game.type} game is not finished`);
   }
 
-  const winner = isPotato
-    ? (game.winnerUid ? { uid: game.winnerUid, name: game.winnerName || '', url: null, score: null } : null)
-    : pickRoomGameWinner(game);
+  let winner = null;
+  if (isPotato) {
+    const joined = game.joined || {};
+    const elim = (game.potato && game.potato.eliminated) || {};
+    const alive = Object.keys(joined).filter(u => !elim[u]);
+    if (alive.length === 1) winner = { uid: alive[0], name: (joined[alive[0]] && joined[alive[0]].name) || '', url: null, score: null };
+  } else if (isMemory) {
+    const scores = (game.memory && game.memory.scores) || {};
+    const joined = game.joined || {};
+    let bestUid = null, bestScore = -1;
+    Object.keys(scores).forEach(u => { if (scores[u] > bestScore) { bestScore = scores[u]; bestUid = u; } });
+    if (bestUid) winner = { uid: bestUid, name: (joined[bestUid] && joined[bestUid].name) || '', url: null, score: bestScore };
+  } else if (isTrivia) {
+    const scores = (game.trivia && game.trivia.scores) || {};
+    const joined = game.joined || {};
+    let bestUid = null, bestScore = -1;
+    Object.keys(scores).forEach(u => { if (scores[u] > bestScore) { bestScore = scores[u]; bestUid = u; } });
+    if (bestUid) winner = { uid: bestUid, name: (joined[bestUid] && joined[bestUid].name) || '', url: null, score: bestScore };
+  } else {
+    winner = pickRoomGameWinner(game);
+  }
 
   const updates = {};
   updates[`${base}/status`] = 'finished';
@@ -3919,6 +3960,8 @@ exports.finishRoomGame = functions.https.onCall(async (data, context) => {
   updates[`${base}/scores`] = null;
   updates[`${base}/removed`] = null;
   if (isPotato) updates[`${base}/potato`] = null;
+  if (isMemory) updates[`${base}/memory`] = null;
+  if (isTrivia) updates[`${base}/trivia`] = null;
   await db.ref().update(updates);
 
   let newPoints = null;
@@ -4769,7 +4812,7 @@ exports.claimReferral = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
   const refUid = String(data.refUid || '');
-  if (!refUid || refUid === uid) {
+  if (!refUid || refUid === uid || !isValidDbKey(refUid)) {
     throw new functions.https.HttpsError('invalid-argument', 'Invalid referral');
   }
 
