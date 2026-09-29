@@ -3391,7 +3391,8 @@ exports.createFeedPost = functions
   let mediaURL = data.mediaURL ? String(data.mediaURL).slice(0, 600) : null;
   const mediaType = (data.mediaType === 'image' || data.mediaType === 'video') ? data.mediaType : null;
   const bunnyGuid = data.bunnyGuid ? String(data.bunnyGuid).slice(0, 100) : null;
-  const music = data.music ? String(data.music).slice(0, 20) : null;
+  const VALID_MUSIC = ['chill', 'happy', 'dreamy', 'hype'];
+  const music = data.music && VALID_MUSIC.includes(String(data.music)) ? String(data.music) : null;
   const textOverlays = mediaType === 'video' ? sanitizeTextOverlays(data.textOverlays) : null;
   const roomCodeRaw = data.roomCode ? String(data.roomCode).trim() : null;
   const roomCode = (roomCodeRaw && isValidRoomCode(roomCodeRaw)) ? roomCodeRaw : null;
@@ -3834,12 +3835,30 @@ exports.cleanupEmptyRooms = functions.pubsub.schedule('every 5 minutes').onRun(a
     }
   });
 
+  // Auto-finish stuck games: if a game has been 'active' or 'inviting' for over 5 minutes,
+  // force it to 'finished' so the room doesn't stay stuck when the host disconnects mid-game.
+  let stuckGames = 0;
+  const GAME_TIMEOUT_MS = 5 * 60 * 1000;
+  roomsSnap.forEach(roomChild => {
+    if (updates[`rooms/${roomChild.key}`] === null) return;
+    const room = roomChild.val() || {};
+    const game = room.games && room.games.current;
+    if (!game) return;
+    if (game.status !== 'active' && game.status !== 'inviting') return;
+    const startedAt = game.drawStartedAt || game.startedAt || 0;
+    if (startedAt && (now - startedAt) >= GAME_TIMEOUT_MS) {
+      updates[`rooms/${roomChild.key}/games/current/status`] = 'finished';
+      updates[`rooms/${roomChild.key}/games/current/finishedAt`] = admin.database.ServerValue.TIMESTAMP;
+      stuckGames++;
+    }
+  });
+
   if (Object.keys(updates).length > 0) await db.ref().update(updates);
   if (orphanedDrawings.length) {
     await Promise.allSettled(orphanedDrawings.map(u => deleteFirebaseStorageUrl(u)));
   }
-  console.log(`[cleanupEmptyRooms] Deleted ${deleted} room(s), handed off ${handedOff} host(s), removed ${orphanedDrawings.length} drawing file(s) after ${ROOM_EMPTY_GRACE_MS / 60000}m`);
-  return { deleted, handedOff };
+  console.log(`[cleanupEmptyRooms] Deleted ${deleted} room(s), handed off ${handedOff} host(s), removed ${orphanedDrawings.length} drawing file(s), timed out ${stuckGames} game(s)`);
+  return { deleted, handedOff, stuckGames };
 });
 
 // ══════════════════════════════════════════════════════════════════
@@ -3876,6 +3895,133 @@ function pickRoomGameWinner(game) {
   return best;
 }
 exports.pickRoomGameWinner = pickRoomGameWinner; // exposed only for the test script, not a callable
+
+exports.processMemoryPick = functions.https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+  if (!uid || isAnonymousCaller(context)) {
+    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+  const roomCode = String(data.roomCode || '').trim();
+  if (!isValidRoomCode(roomCode)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid room code');
+  }
+  const idx = Number(data.idx);
+  if (!Number.isInteger(idx) || idx < 0 || idx > 99) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid card index');
+  }
+
+  const memRef = db.ref(`rooms/${roomCode}/games/current/memory`);
+  const result = await memRef.transaction(mem => {
+    if (mem === null) return mem;
+    if (!mem.board || !mem.turnOrder) return;
+    const turnOrder = mem.turnOrder;
+    const turnIdx = mem.turnIdx || 0;
+    const currentTurn = turnOrder[turnIdx % turnOrder.length];
+    if (uid !== currentTurn) return;
+    if (idx >= mem.board.length) return;
+    const matched = mem.matched || {};
+    if (matched[idx]) return;
+
+    if (mem.phase === 'pick1') {
+      if (mem.flip1 === idx) return;
+      mem.flip1 = idx;
+      mem.flip2 = null;
+      mem.phase = 'pick2';
+      mem.pick = null;
+      mem.lastEvent = null;
+      return mem;
+    } else if (mem.phase === 'pick2') {
+      if (idx === mem.flip1) return;
+      const card1 = mem.board[mem.flip1];
+      const card2 = mem.board[idx];
+      const isMatch = card1 === card2;
+      mem.flip2 = idx;
+      mem.pick = null;
+      if (isMatch) {
+        if (!mem.matched) mem.matched = {};
+        mem.matched[mem.flip1] = true;
+        mem.matched[idx] = true;
+        if (!mem.scores) mem.scores = {};
+        mem.scores[currentTurn] = (mem.scores[currentTurn] || 0) + 1;
+        const totalMatched = Object.keys(mem.matched).length;
+        if (totalMatched >= mem.board.length) {
+          mem.phase = 'done';
+          mem.lastEvent = 'match';
+        } else {
+          mem.phase = 'reveal-match';
+          mem.lastEvent = 'match';
+        }
+      } else {
+        mem.phase = 'reveal-miss';
+        mem.lastEvent = 'miss';
+        const removed = mem.removed || {};
+        let nextIdx = (turnIdx + 1) % turnOrder.length;
+        for (let sk = 0; sk < turnOrder.length; sk++) {
+          if (!removed[turnOrder[nextIdx]]) break;
+          nextIdx = (nextIdx + 1) % turnOrder.length;
+        }
+        mem.nextTurnIdx = nextIdx;
+      }
+      return mem;
+    }
+  });
+
+  if (!result.committed) {
+    return { success: false, reason: 'invalid' };
+  }
+  const mem = result.snapshot.val();
+  if (!mem) return { success: false, reason: 'no-game' };
+
+  // Post-transaction cleanup: advance the phase after reveal delays.
+  // These awaits keep the function alive until the write completes.
+  if (mem.phase === 'done') {
+    const base = `rooms/${roomCode}/games/current`;
+    const gameSnap = await db.ref(base).once('value');
+    const game = gameSnap.val() || {};
+    if (!game.pointsAwarded) {
+      const scores = (mem.scores) || {};
+      const joined = game.joined || {};
+      let bestUid = null, bestScore = -1;
+      Object.keys(scores).forEach(u => { if (scores[u] > bestScore) { bestScore = scores[u]; bestUid = u; } });
+      const winner = bestUid ? { uid: bestUid, name: (joined[bestUid] && joined[bestUid].name) || '', score: bestScore } : null;
+      const updates = {};
+      updates[`${base}/status`] = 'finished';
+      updates[`${base}/finishedAt`] = admin.database.ServerValue.TIMESTAMP;
+      updates[`${base}/pointsAwarded`] = true;
+      if (winner) {
+        updates[`${base}/winnerUid`] = winner.uid;
+        updates[`${base}/winnerName`] = String(winner.name).slice(0, 40);
+        updates[`${base}/winnerScore`] = winner.score;
+      }
+      updates[`${base}/joined`] = null;
+      updates[`${base}/scores`] = null;
+      updates[`${base}/removed`] = null;
+      updates[`${base}/memory`] = null;
+      await db.ref().update(updates);
+      if (winner) {
+        const txn = await db.ref(`users/${winner.uid}`).transaction(u => {
+          if (u === null) return u;
+          if (u.blocked === true) return;
+          u.pts = (u.pts || 0) + ROOM_GAME_WIN_POINTS;
+          u.seasonPts = (u.seasonPts || 0) + ROOM_GAME_WIN_POINTS;
+          return u;
+        });
+        if (txn.committed && txn.snapshot.exists()) {
+          const u = txn.snapshot.val();
+          await db.ref(`leaderboard/${winner.uid}`).update({ pts: u.pts || 0, seasonPts: u.seasonPts || 0 }).catch(() => {});
+        }
+      }
+    }
+  } else if (mem.phase === 'reveal-match') {
+    await new Promise(r => setTimeout(r, 800));
+    await memRef.update({ flip1: null, flip2: null, phase: 'pick1' });
+  } else if (mem.phase === 'reveal-miss') {
+    await new Promise(r => setTimeout(r, 1000));
+    await memRef.update({ flip1: null, flip2: null, phase: 'pick1', turnIdx: mem.nextTurnIdx, lastEvent: null, nextTurnIdx: null });
+  }
+
+  return { success: true, phase: mem.phase };
+});
 
 exports.finishRoomGame = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;

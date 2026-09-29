@@ -3308,6 +3308,19 @@ function tryInitFirebase(attempts){
     try{storage=firebase.storage();}catch(e){console.warn('[Storage] not available',e);}
     firebaseReady=true;
     console.log('[Firebase] initialized ✓');
+    var _fbConnected=true;
+    db.ref('.info/connected').on('value',function(snap){
+      var wasConnected=_fbConnected;
+      _fbConnected=!!snap.val();
+      if(_fbConnected&&!wasConnected){
+        console.log('[Firebase] reconnected');
+        if(_roomCode&&userUID&&db){
+          db.ref('rooms/'+_roomCode+'/members/'+userUID).onDisconnect().remove();
+          db.ref('rooms/'+_roomCode+'/members/'+userUID).update({alive:true}).catch(function(){});
+        }
+      }
+      if(!_fbConnected&&wasConnected) console.log('[Firebase] disconnected');
+    });
     // Catch Google sign-in redirect result (mobile web uses signInWithRedirect)
     auth.getRedirectResult().then(function(cred){
       if(!cred||!cred.user) return;
@@ -7252,11 +7265,14 @@ function feedInitEvents(wrap){
     onEnd(t.clientY);
   },{passive:false});
 
-  var md=false;
-  wrap.addEventListener('mousedown',function(e){md=true;onStart(e.clientY,e.clientX);e.preventDefault();});
-  document.addEventListener('mousemove',function(e){if(md)onMove(e.clientY,e.clientX);});
-  document.addEventListener('mouseup',function(e){if(!md)return;md=false;onEnd(e.clientY);});
-  wrap.addEventListener('mouseleave',function(){if(md){md=false;feedSnapBack();}});
+  window._feedMd=false;
+  wrap.addEventListener('mousedown',function(e){window._feedMd=true;onStart(e.clientY,e.clientX);e.preventDefault();});
+  if(!window._feedDocListenersAdded){
+    window._feedDocListenersAdded=true;
+    document.addEventListener('mousemove',function(e){if(window._feedMd)onMove(e.clientY,e.clientX);});
+    document.addEventListener('mouseup',function(e){if(!window._feedMd)return;window._feedMd=false;onEnd(e.clientY);});
+  }
+  wrap.addEventListener('mouseleave',function(){if(window._feedMd){window._feedMd=false;feedSnapBack();}});
 
   if(!document._feedKey){
     document._feedKey=true;
@@ -8091,6 +8107,7 @@ function roomOpen(code, isHost){
     _roomHostName=m.hostName||''; _roomHostUid=m.host||''; roomInfoRender();
     // live host tracking — if the host left, leadership may have moved to me
     var wasHost=_roomIsHost; _roomIsHost=(m.host===userUID);
+    if(wasHost&&!_roomIsHost){clearTimeout(_potatoTimer);clearInterval(_potatoTickTimer);}
     var vm2=document.getElementById('room-vid-mission'); if(vm2) vm2.classList.toggle('host',_roomIsHost);
     _roomUpdateBannedBtn();
     var prevSeq=_roomMissionSeq;
@@ -9751,14 +9768,6 @@ function memoryOnUpdate(g){
     return;
   }
   if(g.status!=='active'||!mem) return;
-  if(!_memoryPickRef){
-    _memoryPickRef=db.ref('rooms/'+_roomCode+'/games/current/memory/pick');
-    _memoryPickRef.on('value',function(s){
-      var pick=s.val();
-      if(!pick) return;
-      memoryHostProcessPick(pick);
-    });
-  }
 }
 function memoryHostProcessPick(pick){
   if(!_roomIsHost||!_roomCode||!db||!_roomGame) return;
@@ -9844,7 +9853,7 @@ function memoryHostFinish(){
   }).catch(function(){});
 }
 function memoryPlayerPick(idx){
-  if(!_roomCode||!db||!userUID||!_roomGame) return;
+  if(!_roomCode||!userUID||!_roomGame) return;
   var mem=_roomGame.memory;
   if(!mem||_roomGame.status!=='active') return;
   if(mem.phase!=='pick1'&&mem.phase!=='pick2') return;
@@ -9854,7 +9863,7 @@ function memoryPlayerPick(idx){
   var matched=mem.matched||{};
   if(matched[idx]) return;
   if(mem.flip1===idx) return;
-  db.ref('rooms/'+_roomCode+'/games/current/memory/pick').set({uid:userUID,idx:idx,at:firebase.database.ServerValue.TIMESTAMP}).catch(function(){});
+  firebase.functions().httpsCallable('processMemoryPick')({roomCode:_roomCode,idx:idx}).catch(function(){});
 }
 function memoryDetachPick(){
   if(_memoryPickRef){_memoryPickRef.off();_memoryPickRef=null;}
