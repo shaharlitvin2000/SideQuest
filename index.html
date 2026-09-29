@@ -13775,7 +13775,7 @@ function followUser(targetUID, targetUsername) {
     .then(() => {
       _myFollowingSet.add(targetUID);
       toast('👥 '+t('nowFollowing')+' @' + targetUsername + '!');
-      try{ pushNotification(targetUID,'follow'); }catch(e){}
+      // In-app notification now created server-side by notifyNewFollower
       if (feedMode === 'following') refreshFollowingFeed();
       refreshFeedSlotFollowState();
     })

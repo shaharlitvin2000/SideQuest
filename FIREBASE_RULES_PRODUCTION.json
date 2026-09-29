@@ -220,8 +220,8 @@
         ".write": "$uid === auth.uid",
         ".indexOn": ["createdAt", "read", "byUid"],
         "$nid": {
-          ".write": "auth !== null && !data.exists()",
-          ".validate": "newData.hasChildren(['type','createdAt']) && newData.child('byUid').val() === auth.uid && (newData.child('type').val() === 'follow' || newData.child('type').val() === 'like' || newData.child('type').val() === 'comment' || newData.child('type').val() === 'roomInvite')"
+          ".write": false,
+          ".validate": "newData.hasChildren(['type','createdAt'])"
         }
       }
     },

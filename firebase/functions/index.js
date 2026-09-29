@@ -2902,7 +2902,7 @@ exports.searchHashtags = functions.https.onCall(async (data, context) => {
   }
 
   // Search hashtags by name
-  const hashtagsSnap = await db.ref('hashtagStats').once('value');
+  const hashtagsSnap = await db.ref('hashtagStats').orderByChild('postCount').limitToLast(500).once('value');
   const results = [];
 
   hashtagsSnap.forEach(child => {
@@ -3163,7 +3163,10 @@ exports.notifyNewFollower = functions.database
     const nameSnap = await db.ref(`users/${followerUid}/username`).once('value');
     const name = nameSnap.val() || 'Someone';
 
-    await sendPushTo(uid, '👥 New follower!', `${name} started following you`, { type: 'follower', byUid: followerUid, byUsername: name });
+    await Promise.all([
+      writeNotification(uid, 'follow', followerUid, name),
+      sendPushTo(uid, '👥 New follower!', `${name} started following you`, { type: 'follower', byUid: followerUid, byUsername: name })
+    ]);
   });
 
 // Localized reminder copy. The app ships 7 languages (users/{uid}/lang); anything else falls back to
@@ -5356,9 +5359,15 @@ async function _wipeAccountData(uid) {
     updates[`followers/${uid}`] = null;
     updates[`userLikes/${uid}`] = null;
     updates[`userSaves/${uid}`] = null;
+    updates[`userRatings/${uid}`] = null;
     updates[`leaderboard/${uid}`] = null;
     updates[`usernames/${uid}`] = null;
     updates[`notifications/${uid}`] = null;
+    updates[`userBlocked/${uid}`] = null;
+    updates[`userMuted/${uid}`] = null;
+    updates[`userStorage/${uid}`] = null;
+    updates[`userInteractions/${uid}`] = null;
+    updates[`debugLogs/${uid}`] = null;
     // Separate root-level node from users/{uid}/fcmTokens — sendPushTo() and the scheduled
     // broadcast pushes read this one directly. Without clearing it, a deleted account's device
     // token stays registered forever and keeps receiving broadcast pushes under a uid that no
@@ -5372,6 +5381,15 @@ async function _wipeAccountData(uid) {
     const userSnap = await db.ref(`users/${uid}`).once('value');
     const username = userSnap.val() && userSnap.val().username;
     if (username) updates[`usernames/${String(username).toLowerCase()}`] = null;
+
+    // Remove this user from other people's followers lists (follows/{uid} above only deletes
+    // WHO this user follows; each person they followed still has a followers/{them}/{uid} entry
+    // that inflates their follower count with a ghost). Same for follows/{other}/{uid} entries
+    // that other people's following lists hold for this user.
+    const myFollowsSnap = await db.ref(`follows/${uid}`).once('value');
+    myFollowsSnap.forEach(c => { updates[`followers/${c.key}/${uid}`] = null; });
+    const myFollowersSnap = await db.ref(`followers/${uid}`).once('value');
+    myFollowersSnap.forEach(c => { updates[`follows/${c.key}/${uid}`] = null; });
 
     const feedSnap = await db.ref('feed')
       .orderByChild('uid')
