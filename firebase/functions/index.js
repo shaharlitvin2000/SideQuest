@@ -4475,6 +4475,46 @@ exports.setRoomName = functions.https.onCall(async (data, context) => {
 });
 
 // ══════════════════════════════════════════════════════════════════
+// ROOM GAME — INVITE SPECIFIC USERS
+// ══════════════════════════════════════════════════════════════════
+
+exports.sendRoomInvite = functions.https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+  if (!uid || isAnonymousCaller(context)) {
+    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+  const roomCode = String(data.roomCode || '').trim();
+  if (!isValidRoomCode(roomCode)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid room code');
+  }
+  const targetUids = data.targetUids;
+  if (!Array.isArray(targetUids) || targetUids.length === 0 || targetUids.length > 20) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid target list');
+  }
+  for (const t of targetUids) {
+    if (!isValidDbKey(t)) {
+      throw new functions.https.HttpsError('invalid-argument', 'Invalid target uid');
+    }
+  }
+  if ((await checkAbuseScore(uid)).blocked) {
+    throw new functions.https.HttpsError('permission-denied', 'Too many invites. Please wait.');
+  }
+  await addAbuseScore(uid, targetUids.length, 'room_invite');
+  const roomSnap = await db.ref(`rooms/${roomCode}/meta`).once('value');
+  if (!roomSnap.exists()) {
+    throw new functions.https.HttpsError('not-found', 'Room not found');
+  }
+  const roomMeta = roomSnap.val();
+  const userSnap = await db.ref(`users/${uid}`).once('value');
+  const userName = userSnap.val()?.username || 'Player';
+  const roomName = roomMeta.name || roomCode;
+  await Promise.all(targetUids.map(targetUid =>
+    writeNotification(targetUid, 'room_invite', uid, userName, { roomCode, roomName })
+  ));
+  return { success: true, sent: targetUids.length };
+});
+
+// ══════════════════════════════════════════════════════════════════
 // ADMIN PANEL
 // ══════════════════════════════════════════════════════════════════
 
