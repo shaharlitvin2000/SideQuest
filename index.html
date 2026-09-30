@@ -1835,7 +1835,7 @@ input,textarea{text-align:start}
 .ad-slot-native{min-height:80px;padding:12px;margin:8px 0}
 .ad-slot-banner{min-height:50px;padding:8px;margin:6px 0}
 .ad-slot-label{font-size:10px;text-transform:uppercase;letter-spacing:1px;opacity:.4}
-.ad-countdown-overlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center}
+.ad-countdown-overlay{position:fixed;inset:0;z-index:10700;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center}
 .ad-countdown-box{text-align:center;padding:32px 40px;border-radius:16px;background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.15)}
 .ad-countdown-num{font-size:48px;font-weight:700;color:var(--accent);margin-top:8px;font-variant-numeric:tabular-nums}
 .voice-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(255,255,255,.05);border-radius:10px;margin:6px 0}
@@ -3014,15 +3014,17 @@ function adShowRoomJoin(cb){
   _preloadInterstitial();
   var ov=document.createElement('div');
   ov.className='ad-countdown-overlay';
-  var sec=30;
-  ov.innerHTML='<div class="ad-countdown-box"><div class="ad-slot-label">Ad</div><div style="font-size:11px;opacity:.3;margin:12px 0">'+t('adPlaceholder')+'</div><div class="ad-countdown-num" id="ad-countdown-num">'+sec+'</div></div>';
+  ov.innerHTML='<div class="ad-countdown-box"><div class="ad-slot-label">Ad</div><div style="font-size:11px;opacity:.3;margin:12px 0">'+t('adPlaceholder')+'</div><div class="ad-countdown-num" id="ad-countdown-num">30</div></div>';
   document.body.appendChild(ov);
-  var iv=setInterval(function(){
-    sec--;
+  var endAt=Date.now()+30000;
+  function _adTick(){
+    var left=Math.max(0,Math.ceil((endAt-Date.now())/1000));
     var el=document.getElementById('ad-countdown-num');
-    if(el) el.textContent=sec;
-    if(sec<=0){ clearInterval(iv); if(ov.parentNode) ov.parentNode.removeChild(ov); if(cb) cb(); }
-  },1000);
+    if(el) el.textContent=left;
+    if(left<=0){ if(ov.parentNode) ov.parentNode.removeChild(ov); if(cb){ cb(); cb=null; } }
+    else requestAnimationFrame(_adTick);
+  }
+  requestAnimationFrame(_adTick);
 }
 
 // ══════════ VOICE CHAT (WebRTC P2P mesh) ══════════
