@@ -3037,7 +3037,18 @@ function adShowRoomJoin(cb){
 }
 
 // ══════════ VOICE CHAT (WebRTC P2P mesh) ══════════
-var VOICE_MAX_SEC=360;
+function _voiceMaxSec(){
+  var g=_roomGame;
+  if(!g) return 300;
+  var dur=g.durationSec||60;
+  switch(g.type){
+    case 'draw':   return dur+180;
+    case 'potato':  return 180;
+    case 'trivia':  return 300;
+    case 'memory':  return 420;
+    default:        return 300;
+  }
+}
 var VOICE_ICE=[
   {urls:'stun:stun.l.google.com:19302'},
   {urls:'stun:stun1.l.google.com:19302'},
@@ -3092,7 +3103,7 @@ function _voiceStartMic(){
     _voiceActive=true;
     _voiceMuted=false;
     _voiceMyIceIdx={};
-    _voiceTimerEnd=Date.now()+VOICE_MAX_SEC*1000;
+    _voiceTimerEnd=Date.now()+_voiceMaxSec()*1000;
     db.ref('rooms/'+_roomCode+'/voice/'+userUID+'/in').set(true).catch(function(){});
     _voiceRef=db.ref('rooms/'+_roomCode+'/voice');
     _voiceRef.on('value',voiceOnSignal);
