@@ -638,6 +638,25 @@
             ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid || ($uid === auth.uid && !newData.exists())",
             ".validate": "newData.isNumber()"
           }
+        },
+        "voice": {
+          ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+          "$uid": {
+            ".write": "$uid === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous' && (root.child('rooms').child($code).child('games').child('current').child('joined').child(auth.uid).exists() || !newData.exists())",
+            ".validate": "newData.hasChild('in') || !newData.exists()",
+            "in": { ".validate": "newData.val() === true" },
+            "peers": {
+              "$peerUid": {
+                "offer": { ".validate": "newData.isString() && newData.val().length <= 5000" },
+                "answer": { ".validate": "newData.isString() && newData.val().length <= 5000" },
+                "myIce": {
+                  "$idx": { ".validate": "newData.isString() && newData.val().length <= 500" }
+                },
+                "$other": { ".validate": false }
+              }
+            },
+            "$other": { ".validate": false }
+          }
         }
       }
     }

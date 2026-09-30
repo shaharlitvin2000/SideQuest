@@ -4111,6 +4111,7 @@ exports.finishRoomGame = functions.https.onCall(async (data, context) => {
   if (isPotato) updates[`${base}/potato`] = null;
   if (isMemory) updates[`${base}/memory`] = null;
   if (isTrivia) updates[`${base}/trivia`] = null;
+  updates[`rooms/${roomCode}/voice`] = null;
   await db.ref().update(updates);
 
   let newPoints = null;
