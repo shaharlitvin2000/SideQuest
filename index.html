@@ -45,7 +45,8 @@ input:focus-visible,textarea:focus-visible{outline:none;border-color:var(--accen
      app's existing "achievement/rank" color and isn't used anywhere to mean "you". */
   --accent-border-soft:rgba(225,122,92,.45);
   --gold:#E0982B;--gold-ic:#F0B052;--gold-soft:#2E2412;
-  --green:#4CAF7D;--green-soft:#163326;
+  --green:#4CAF7D;--green-ic:#2ecc71;--green-soft:#163326;
+  --red:#E74C3C;--red-ic:#e74c3c;--red-soft:#2A1616;
   /* streak/fire — same family as accent by design (this app has one signature color), kept as
      its own semantic name because "streak color" and "brand accent" are different concepts
      even when they render identically today */
@@ -73,6 +74,7 @@ input:focus-visible,textarea:focus-visible{outline:none;border-color:var(--accen
   --ease:cubic-bezier(.25,.8,.25,1);
   --dur-fast:120ms;--dur-base:200ms;--dur-slow:350ms;
 }
+.ic{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;flex-shrink:0}.ic svg{width:100%;height:100%}
 html,body{height:100%;overflow:hidden}
 body{font-family:var(--font);background:var(--bg);color:var(--text);width:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;height:100vh;height:100dvh;position:relative;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;font-synthesis:none;letter-spacing:-.1px}
 /* Plex Hebrew sits tighter than Heebo — give bold headings air, keep body relaxed */
@@ -520,7 +522,7 @@ img,video{max-width:100%}
 .room-game-gallery-cell.empty-slot{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px}
 /* ── hot potato game ── */
 .potato-arena{display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px 12px}
-.game-result-trophy{font-size:52px;line-height:1;filter:drop-shadow(0 0 16px rgba(255,215,0,.35));animation:trophyPop .4s cubic-bezier(.34,1.56,.64,1) both}
+.game-result-trophy{line-height:1;color:var(--gold);filter:drop-shadow(0 0 16px rgba(255,215,0,.35));animation:trophyPop .4s cubic-bezier(.34,1.56,.64,1) both;display:flex;justify-content:center}
 @keyframes trophyPop{0%{transform:scale(0);opacity:0}100%{transform:scale(1);opacity:1}}
 .potato-ring{position:relative;width:240px;height:240px;margin:0 auto}
 .potato-player{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;border-radius:12px;border:2px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);transition:all .3s;width:64px;position:absolute;cursor:default;transform:translate(-50%,-50%)}
@@ -549,7 +551,7 @@ img,video{max-width:100%}
 .trivia-opt{padding:12px 16px;border-radius:14px;border:2px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);cursor:pointer;transition:all .25s;display:flex;align-items:center;gap:10px;position:relative;overflow:hidden}
 .trivia-opt:active{transform:scale(.98)}
 .trivia-opt.picked{border-color:var(--accent);background:rgba(255,107,53,.12);box-shadow:0 0 10px rgba(232,118,59,.15)}
-.trivia-opt.correct-reveal{border-color:#2ecc71;background:rgba(46,204,113,.15);box-shadow:0 0 10px rgba(46,204,113,.15)}
+.trivia-opt.correct-reveal{border-color:var(--green-ic);background:rgba(46,204,113,.15);box-shadow:0 0 10px rgba(46,204,113,.15)}
 .trivia-opt.wrong-reveal{opacity:.5}
 .trivia-opt-letter{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0}
 .trivia-opt-text{flex:1;font-size:14px;font-weight:500}
@@ -559,7 +561,7 @@ img,video{max-width:100%}
 .trivia-cfg-row{display:flex;gap:6px;align-items:center;margin-bottom:6px}
 .trivia-cfg-row input{flex:1}
 .trivia-cfg-correct{width:32px;height:32px;border-radius:8px;border:2px solid rgba(255,255,255,.15);background:transparent;color:rgba(255,255,255,.4);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
-.trivia-cfg-correct.on{border-color:#2ecc71;background:rgba(46,204,113,.2);color:#2ecc71}
+.trivia-cfg-correct.on{border-color:var(--green-ic);background:rgba(46,204,113,.2);color:var(--green-ic)}
 .trivia-cfg-qcard{background:rgba(255,255,255,.06);border-radius:12px;padding:10px 12px;margin-bottom:8px}
 .trivia-cfg-qcard-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .trivia-cfg-qcard-num{font-weight:700;font-size:13px;opacity:.7}
@@ -573,16 +575,16 @@ img,video{max-width:100%}
 .memory-grid.cols-5{grid-template-columns:repeat(5,1fr)}
 .memory-card{aspect-ratio:1;border-radius:12px;border:2px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer;transition:all .25s;user-select:none;-webkit-user-select:none;box-shadow:0 2px 8px -3px rgba(0,0,0,.3)}
 .memory-card.face-up{border-color:var(--accent);background:rgba(255,107,53,.12);box-shadow:0 0 10px rgba(232,118,59,.2)}
-.memory-card.matched{border-color:#2ecc71;background:rgba(46,204,113,.12);opacity:.55;pointer-events:none;box-shadow:none}
-.memory-card.miss-flash{border-color:#e74c3c;background:rgba(231,76,60,.12)}
+.memory-card.matched{border-color:var(--green-ic);background:rgba(46,204,113,.12);opacity:.55;pointer-events:none;box-shadow:none}
+.memory-card.miss-flash{border-color:var(--red);background:rgba(231,76,60,.12)}
 .memory-card:not(.face-up):not(.matched):active{transform:scale(.92)}
 .memory-turn{font-size:14px;font-weight:700;text-align:center;padding:6px 16px;border-radius:20px;background:rgba(255,107,53,.15);color:#ff6b35}
 .memory-turn.my-turn{animation:potatoPulse .6s ease infinite}
 .memory-scores{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .memory-score-pill{font-size:11px;padding:3px 10px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
 .memory-score-pill.active{border-color:var(--accent);background:rgba(255,107,53,.1)}
-.memory-match-toast{font-size:13px;font-weight:600;text-align:center;color:#2ecc71;min-height:20px}
-.memory-miss-toast{font-size:13px;font-weight:600;text-align:center;color:#e74c3c;min-height:20px}
+.memory-match-toast{font-size:13px;font-weight:600;text-align:center;color:var(--green-ic);min-height:20px}
+.memory-miss-toast{font-size:13px;font-weight:600;text-align:center;color:var(--red);min-height:20px}
 /* ── chat toast (floating new-message notification) ── */
 .room-chat-toast{position:fixed;bottom:calc(96px + env(safe-area-inset-bottom,0px));right:14px;max-width:240px;background:var(--bg2);border:1px solid var(--border);border-radius:14px 14px 4px 14px;padding:7px 12px;font-size:12px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:8;opacity:0;transform:translateY(18px);transition:opacity .25s ease,transform .25s ease;pointer-events:none;word-break:break-word}
 .room-chat-toast.show{opacity:1;transform:translateY(0);pointer-events:auto}
@@ -598,7 +600,7 @@ img,video{max-width:100%}
 .rcm-del:hover{opacity:.8}
 .rcm-time{font-size:9px;color:var(--muted);margin-inline-start:6px;white-space:nowrap;flex-shrink:0}
 /* ── roster moderation actions ── */
-.room-game-reveal-crown{font-size:48px;text-align:center;line-height:1;filter:drop-shadow(0 0 12px rgba(255,215,0,.4))}
+.room-game-reveal-crown{text-align:center;line-height:1;filter:drop-shadow(0 0 12px rgba(255,215,0,.4));display:flex;justify-content:center}
 .room-game-reveal-score{text-align:center;font-size:14px;color:var(--accent,#E8763B);font-weight:700;margin-bottom:10px;letter-spacing:.3px}
 .room-game-reveal-img{width:100%;border-radius:14px;background:#fff;max-height:42vh;object-fit:contain;box-shadow:0 4px 20px -6px rgba(0,0,0,.5)}
 .room-game-reveal-topic{text-align:center;font-size:12.5px;color:var(--muted);margin-top:8px}
@@ -1849,11 +1851,11 @@ input,textarea{text-align:start}
 .voice-mic-btn.off{background:rgba(255,255,255,.07);color:var(--muted);border-color:rgba(255,255,255,.08)}
 .voice-mic-btn.off:active{background:rgba(255,255,255,.12)}
 .voice-mic-btn.on{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 0 12px rgba(225,122,92,.3)}
-.voice-mic-btn.muted{background:rgba(231,76,60,.15);color:#e74c3c;border-color:rgba(231,76,60,.3)}
+.voice-mic-btn.muted{background:rgba(231,76,60,.15);color:var(--red);border-color:rgba(231,76,60,.3)}
 .voice-join-label{font-size:13px;color:var(--muted);font-weight:500}
 .voice-timer{font-size:12px;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums;letter-spacing:.5px}
-.voice-timer.warn{color:#e74c3c;font-weight:600}
-.voice-leave-btn{width:32px;height:32px;border-radius:50%;border:none;background:rgba(231,76,60,.12);color:#e74c3c;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .15s}
+.voice-timer.warn{color:var(--red);font-weight:600}
+.voice-leave-btn{width:32px;height:32px;border-radius:50%;border:none;background:rgba(231,76,60,.12);color:var(--red);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .15s}
 .voice-leave-btn:active{background:rgba(231,76,60,.25)}
 .voice-leave-btn svg{width:16px;height:16px}
 .voice-peers{display:flex;gap:6px;flex:1;flex-wrap:wrap;min-height:0}
@@ -2044,7 +2046,7 @@ input,textarea{text-align:start}
 
       <!-- POPULAR ROOMS quick-join (top 3 by member count) -->
       <div class="top-rooms" id="top-rooms" style="display:none">
-        <div class="top-rooms-head">🔥 <span data-i="topRoomsTitle">Popular rooms right now</span></div>
+        <div class="top-rooms-head"><span class="ic" style="width:16px;height:16px;color:var(--accent)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14 0-5.5 3.5-7.5C14 3 14.5 5 15 6.5c.5 1.5 2 2.5 2 4.5a4 4 0 0 1-4 4 2.5 2.5 0 0 1-2.5-2.5"/><path d="M12 22c4-2 7-6 7-10a7 7 0 1 0-14 0c0 4 3 8 7 10z"/></svg></span> <span data-i="topRoomsTitle">Popular rooms right now</span></div>
         <div class="top-rooms-list" id="top-rooms-list"></div>
       </div>
 
@@ -2411,7 +2413,7 @@ input,textarea{text-align:start}
 
       <div class="room-sheet" id="room-trivia-start-sheet" onclick="if(event.target===this)roomSheetClose()">
         <div class="room-sheet-card" style="max-height:80vh;overflow-y:auto">
-          <div class="room-sheet-title">❓ <span data-i="roomGameTriviaName">Trivia</span></div>
+          <div class="room-sheet-title"><span class="ic" style="width:18px;height:18px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span> <span data-i="roomGameTriviaName">Trivia</span></div>
           <div id="room-trivia-questions-cfg"></div>
           <div style="font-size:11px;opacity:.45;margin:2px 0 8px;text-align:center" data-i="roomTriviaMarkHint">Tap ✓ to mark the correct answer</div>
           <button class="room-sheet-save" style="background:rgba(255,255,255,.1);margin-bottom:6px" onclick="triviaCfgAddQ()">+ <span data-i="roomTriviaAddQ">Add Question</span></button>
@@ -2422,7 +2424,7 @@ input,textarea{text-align:start}
 
       <div class="room-sheet" id="room-potato-start-sheet" onclick="if(event.target===this)roomSheetClose()">
         <div class="room-sheet-card">
-          <div class="room-sheet-title" data-i="roomPotatoStartTitle">🥔 Hot Potato</div>
+          <div class="room-sheet-title" data-i="roomPotatoStartTitle"><span class="ic" style="width:18px;height:18px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14 0-5.5 3.5-7.5C14 3 14.5 5 15 6.5c.5 1.5 2 2.5 2 4.5a4 4 0 0 1-4 4 2.5 2.5 0 0 1-2.5-2.5"/><path d="M12 22c4-2 7-6 7-10a7 7 0 1 0-14 0c0 4 3 8 7 10z"/></svg></span> Hot Potato</div>
           <div class="room-sheet-title" style="font-size:12.5px;opacity:.65;margin-top:4px" data-i="roomPotatoMaxLbl">Max players</div>
           <div class="cam-mode-slider" id="room-potato-max-picker" style="padding:0"></div>
           <button class="room-sheet-save" onclick="roomPotatoStartConfirm()" data-i="roomGameSendInviteBtn">Send invite</button>
@@ -2432,7 +2434,7 @@ input,textarea{text-align:start}
 
       <div class="room-sheet" id="room-memory-start-sheet" onclick="if(event.target===this)roomSheetClose()">
         <div class="room-sheet-card">
-          <div class="room-sheet-title" data-i="roomMemoryStartTitle">🧠 Memory</div>
+          <div class="room-sheet-title" data-i="roomMemoryStartTitle"><span class="ic" style="width:18px;height:18px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/></svg></span> Memory</div>
           <button class="room-sheet-save" onclick="roomMemoryStartConfirm()" data-i="roomGameSendInviteBtn">Send invite</button>
           <button class="room-sheet-cancel" onclick="roomSheetClose()" data-i="cancel">Cancel</button>
         </div>
@@ -2441,7 +2443,7 @@ input,textarea{text-align:start}
       <!-- invite picker: host selects specific users to send a room_invite notification to -->
       <div class="room-sheet" id="room-invite-picker-sheet" onclick="if(event.target===this)roomInviteClose()">
         <div class="room-sheet-card" style="max-height:80vh;overflow-y:auto">
-          <div class="room-sheet-title">📨 <span data-i="roomInviteTitle">Invite Friends</span></div>
+          <div class="room-sheet-title"><span class="ic" style="width:18px;height:18px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span> <span data-i="roomInviteTitle">Invite Friends</span></div>
           <input class="room-sheet-input" id="room-invite-search" maxlength="40" dir="auto" data-i="roomInviteSearchPh" placeholder="Search..." oninput="roomInviteFilter()">
           <div class="room-invite-count" id="room-invite-count"></div>
           <div class="room-invite-picker" id="room-invite-list"></div>
@@ -2470,12 +2472,12 @@ input,textarea{text-align:start}
            invite above; auto-closes itself after ROOM_GAME_REVEAL_MS. -->
       <div class="room-sheet" id="room-game-reveal" style="z-index:10060" onclick="if(event.target===this)roomGameHideReveal()">
         <div class="room-sheet-card">
-          <div class="room-game-reveal-crown">🏆</div>
+          <div class="room-game-reveal-crown"><span class="ic" style="width:48px;height:48px;color:var(--gold)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span></div>
           <div class="room-sheet-title" id="room-game-reveal-name"></div>
           <div class="room-game-reveal-score" id="room-game-reveal-score"></div>
           <img class="room-game-reveal-img" id="room-game-reveal-img" alt="">
           <div class="room-game-reveal-topic" id="room-game-reveal-topic"></div>
-          <button class="room-sheet-save" onclick="roomGameShareToFeed()" data-i="roomGameShareBtn">📤 Share to Feed</button>
+          <button class="room-sheet-save" onclick="roomGameShareToFeed()" data-i="roomGameShareBtn"><span class="ic" style="width:16px;height:16px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></span> Share to Feed</button>
           <button class="room-sheet-cancel" onclick="roomGameHideReveal()" data-i="close">Close</button>
         </div>
       </div>
@@ -3072,6 +3074,28 @@ var _voiceMutedPeers={};
 var _micSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
 var _micOffSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
 var _xSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+var _icShare='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';
+var _icChart='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>';
+var _icGamepad='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="13" x2="15.01" y2="13"/><line x1="18" y1="11" x2="18.01" y2="11"/><rect x="2" y="6" width="20" height="12" rx="2"/></svg>';
+var _icMail='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>';
+var _icTrophy='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
+var _icCheck='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+var _icWarn='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+var _icShield='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
+var _icCrown='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7z"/><path d="M3 20h18"/></svg>';
+var _icStar='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+var _icClock='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+var _icBrush='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg>';
+var _icBrain='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/></svg>';
+var _icHelp='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+var _icUsers='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+var _icPlay='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
+var _icCopy='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+var _icLink='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
+var _icEye='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+var _icFlag='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>';
+var _icFire='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14 0-5.5 3.5-7.5C14 3 14.5 5 15 6.5c.5 1.5 2 2.5 2 4.5a4 4 0 0 1-4 4 2.5 2.5 0 0 1-2.5-2.5"/><path d="M12 22c4-2 7-6 7-10a7 7 0 1 0-14 0c0 4 3 8 7 10z"/></svg>';
+function _ic(svg,sz){return '<span class="ic" style="width:'+(sz||16)+'px;height:'+(sz||16)+'px;display:inline-flex;vertical-align:middle">' + svg + '</span>';}
 
 function voiceBarHtml(){
   if(!_roomGame||(_roomGame.status!=='active'&&_roomGame.status!=='scoring')) return '';
@@ -6289,7 +6313,7 @@ function _feedPostRejected(btn){
   var vid=post.querySelector('video'); if(vid) vid.pause();
   var overlay=post.querySelector('.feed-overlay');
   var row=overlay?overlay.querySelector('.feed-admin-review-row'):null;
-  if(row) row.outerHTML='<div class="feed-admin-review-row"><span class="feed-admin-review-label">🗑️ '+t('videoDeletedToast')+'</span></div>';
+  if(row) row.outerHTML='<div class="feed-admin-review-row"><span class="feed-admin-review-label">'+_ic(_xSvg,12)+' '+t('videoDeletedToast')+'</span></div>';
 }
 function feedRenderPost(post,slot){
   if(post&&post._isAd){
@@ -6387,7 +6411,7 @@ function feedRenderPost(post,slot){
       +'<div class="feed-pts-tag">'+_starIc+' +'+(post.pts||0)+' '+t('points')+' · <span style="color:var(--accent)">'+(post.status==='verified'?t('statusVerified'):t('statusPending'))+'</span> · '+(post.views||0)+' '+t('viewsShort')+'</div>'
       +(isAdmin()&&post.isUserVideo&&post.approved!==true?
         '<div class="feed-admin-review-row">'
-        +'<span class="feed-admin-review-label">🔍 '+t('pendingReview')+'</span>'
+        +'<span class="feed-admin-review-label">'+_ic(_icEye,12)+' '+t('pendingReview')+'</span>'
         +'<button class="feed-admin-review-btn approve" onclick="event.stopPropagation();var _b=this;adminApprovePost(\''+postId+'\',function(){_feedRemoveReviewRow(_b);})">'+t('approve')+'</button>'
         +'<button class="feed-admin-review-btn reject" onclick="event.stopPropagation();var _b=this;adminRejectPending(\''+postId+'\',function(){_feedPostRejected(_b);})">'+t('reject')+'</button>'
         +'</div>'
@@ -8756,7 +8780,7 @@ function _topRoomsRerender(){
     var host=escHtml(r.hostName||t('playerFallback'));
     return '<div class="top-room-item" data-code="'+escHtml(r.code)+'">'
       +'<div class="top-room-info"><span class="top-room-mission">'+title+'</span><span class="top-room-host">'+host+'</span></div>'
-      +'<span class="top-room-count">👥 '+r.memberCount+'</span>'
+      +'<span class="top-room-count">'+_ic(_icUsers,12)+' '+r.memberCount+'</span>'
       +'</div>';
   }).join('');
   list.querySelectorAll('.top-room-item').forEach(function(el){
@@ -9044,10 +9068,10 @@ var ROOM_GAME_DURATIONS=[30,60,90,120,180,240,300];
 // here (id + icon + name key + a start() that opens its own setup) -- the selection grid below
 // renders straight from this list, so nothing else needs touching.
 var ROOM_GAMES=[
-  {id:'draw', icon:'🎨', nameKey:'roomGameDrawName', start:function(){ roomGameOpenStart(); }},
-  {id:'potato', icon:'🥔', nameKey:'roomGamePotatoName', start:function(){ roomPotatoStart(); }},
-  {id:'trivia', icon:'❓', nameKey:'roomGameTriviaName', start:function(){ roomTriviaStart(); }},
-  {id:'memory', icon:'🧠', nameKey:'roomGameMemoryName', start:function(){ roomMemoryStart(); }}
+  {id:'draw', icon:_ic(_icBrush,20), nameKey:'roomGameDrawName', start:function(){ roomGameOpenStart(); }},
+  {id:'potato', icon:_ic(_icFire,20), nameKey:'roomGamePotatoName', start:function(){ roomPotatoStart(); }},
+  {id:'trivia', icon:_ic(_icHelp,20), nameKey:'roomGameTriviaName', start:function(){ roomTriviaStart(); }},
+  {id:'memory', icon:_ic(_icBrain,20), nameKey:'roomGameMemoryName', start:function(){ roomMemoryStart(); }}
 ];
 function roomGamePick(id){
   if(!_roomIsHost) return;
@@ -9142,7 +9166,7 @@ function roomInviteOpen(){
       });
       roomInviteRender();
     });
-  }).catch(function(){ if(list) list.innerHTML='<div class="empty-sheet">❌</div>'; });
+  }).catch(function(){ if(list) list.innerHTML='<div class="empty-sheet">'+_ic(_xSvg,18)+'</div>'; });
 }
 function roomInviteClose(){ var s=document.getElementById('room-invite-picker-sheet'); if(s) s.classList.remove('show'); }
 function roomInviteFilter(){
@@ -9164,7 +9188,7 @@ function roomInviteRender(){
     var letter=(u.username||'?')[0].toUpperCase();
     return '<div class="room-invite-row'+(sel?' selected':'')+'" onclick="roomInviteToggle(\''+escHtml(u.uid)+'\')">'
       +'<div class="room-invite-ava">'+letter+'</div>'
-      +'<div class="room-invite-name">@'+escHtml(u.username)+(u.inRoom?' 🏠':'')+(u.joined?' ✅':'')+'</div>'
+      +'<div class="room-invite-name">@'+escHtml(u.username)+(u.inRoom?' <span style="opacity:.4;font-size:11px">• in room</span>':'')+(u.joined?' '+_ic(_icCheck,12):'')+'</div>'
       +'<div class="room-invite-check">'+(sel?'✓':'')+'</div>'
       +'</div>';
   }).join('');
@@ -9282,7 +9306,7 @@ function roomGameHostTransition(){
 }
 function roomGameShowInvite(g){
   _roomGameInviteSeen=g.startedAt;
-  var gameIcon=g.type==='potato'?'🥔':g.type==='trivia'?'❓':g.type==='memory'?'🧠':'🎨';
+  var gameIcon=g.type==='potato'?_ic(_icFire,16):g.type==='trivia'?_ic(_icHelp,16):g.type==='memory'?_ic(_icBrain,16):_ic(_icBrush,16);
   var gameName=g.type==='potato'?t('roomGamePotatoName'):g.type==='trivia'?t('roomGameTriviaName'):g.type==='memory'?t('roomGameMemoryName'):t('roomGameDrawName');
   var hostEl=document.getElementById('room-game-invite-host');
   if(hostEl) hostEl.textContent=gameIcon+' '+(_roomHostName||t('playerFallback'))+' — '+gameName;
@@ -9532,7 +9556,7 @@ function roomGameMaybeReveal(g){
     if(Date.now()-g.finishedAt>60000) return;
     var imgT=document.getElementById('room-game-reveal-img'); if(imgT) imgT.style.display='none';
     var nmT=document.getElementById('room-game-reveal-name');
-    if(nmT) nmT.textContent=g.winnerUid?('🏆 '+(g.winnerName||t('playerFallback'))):'❓';
+    if(nmT) nmT.innerHTML=g.winnerUid?(_ic(_icTrophy,16)+' '+escHtml(g.winnerName||t('playerFallback'))):_ic(_icHelp,16);
     var scT=document.getElementById('room-game-reveal-score');
     if(scT) scT.textContent=g.winnerUid?(g.winnerScore||t('roomTriviaCorrectLbl')):'';
     var tpT=document.getElementById('room-game-reveal-topic'); if(tpT) tpT.textContent=g.topic||'';
@@ -9546,7 +9570,7 @@ function roomGameMaybeReveal(g){
     _roomGameRevealSeen=g.finishedAt;
     if(Date.now()-g.finishedAt>60000) return;
     var img2=document.getElementById('room-game-reveal-img'); if(img2) img2.style.display='none';
-    var nm2=document.getElementById('room-game-reveal-name'); if(nm2) nm2.textContent='🏆 '+(g.winnerName||t('playerFallback'));
+    var nm2=document.getElementById('room-game-reveal-name'); if(nm2) nm2.innerHTML=_ic(_icTrophy,16)+' '+escHtml(g.winnerName||t('playerFallback'));
     var sc2=document.getElementById('room-game-reveal-score'); if(sc2) sc2.textContent=t('roomPotatoWins');
     var tp2=document.getElementById('room-game-reveal-topic'); if(tp2) tp2.textContent='🥔 '+t('roomGamePotatoName');
     var el2=document.getElementById('room-game-reveal'); if(el2) el2.classList.add('show');
@@ -9558,7 +9582,7 @@ function roomGameMaybeReveal(g){
     _roomGameRevealSeen=g.finishedAt;
     if(Date.now()-g.finishedAt>60000) return;
     var img3=document.getElementById('room-game-reveal-img'); if(img3) img3.style.display='none';
-    var nm3=document.getElementById('room-game-reveal-name'); if(nm3) nm3.textContent='🏆 '+(g.winnerName||t('playerFallback'));
+    var nm3=document.getElementById('room-game-reveal-name'); if(nm3) nm3.innerHTML=_ic(_icTrophy,16)+' '+escHtml(g.winnerName||t('playerFallback'));
     var sc3=document.getElementById('room-game-reveal-score'); if(sc3) sc3.textContent=g.winnerScore||'';
     var tp3=document.getElementById('room-game-reveal-topic'); if(tp3) tp3.textContent='🧠 '+t('roomGameMemoryName');
     var el3=document.getElementById('room-game-reveal'); if(el3) el3.classList.add('show');
@@ -9603,8 +9627,8 @@ function _updateLastGameChip(){
   if(!s||!userUID){b.style.display='none';return;}
   var age=Date.now()-s.ts;
   if(age>86400000){try{localStorage.removeItem('fa_lastGameSnap');}catch(e){}b.style.display='none';return;}
-  var icon=s.type==='potato'?'🥔':s.type==='trivia'?'❓':s.type==='memory'?'🧠':'🎨';
-  b.style.display='';b.textContent=icon+' '+t('lastGameChip');
+  var icon=s.type==='potato'?_ic(_icFire,14):s.type==='trivia'?_ic(_icHelp,14):s.type==='memory'?_ic(_icBrain,14):_ic(_icBrush,14);
+  b.style.display='';b.innerHTML=icon+' '+escHtml(t('lastGameChip'));
 }
 function showLastGameResult(){
   var s=_getLastGameSnap();if(!s){toast('❌');return;}
@@ -9672,7 +9696,7 @@ function roomGameGenerateCard(g, iWon, cb){
   var c=document.createElement('canvas'); c.width=600; c.height=400;
   var ctx=c.getContext('2d');
   ctx.fillStyle='#0D0D10'; ctx.fillRect(0,0,600,400);
-  var gameIcon=g.type==='potato'?'🥔':g.type==='trivia'?'❓':g.type==='memory'?'🧠':'🎨';
+  var gameIcon=g.type==='potato'?_ic(_icFire,16):g.type==='trivia'?_ic(_icHelp,16):g.type==='memory'?_ic(_icBrain,16):_ic(_icBrush,16);
   var gameLabel=g.type==='potato'?'Hot Potato':g.type==='trivia'?'Trivia':g.type==='memory'?'Memory':'Drawing';
   ctx.font='48px sans-serif'; ctx.textAlign='center'; ctx.fillText(gameIcon,300,80);
   ctx.font='bold 28px sans-serif'; ctx.fillStyle='#E8E0D5'; ctx.fillText(gameLabel,300,130);
@@ -9722,7 +9746,7 @@ function roomGameGalleryHtml(g){
     var nm=(joined[uid]&&joined[uid].name)||'?';
     var d=drawings[uid];
     var cell=d&&d.url?'<div class="room-game-gallery-cell filled"><img src="'+escHtml(d.url)+'" alt=""><div class="gallery-name">'+escHtml(nm)+'</div></div>'
-      :'<div class="room-game-gallery-cell empty-slot">🖌️<div class="gallery-name">'+escHtml(nm)+'</div></div>';
+      :'<div class="room-game-gallery-cell empty-slot">'+_ic(_icBrush,16)+'<div class="gallery-name">'+escHtml(nm)+'</div></div>';
     if(i===3) cell+=adPlaceholderHtml('gallery','banner');
     return cell;
   }).join('');
@@ -9736,7 +9760,7 @@ function roomGameGalleryRefresh(g){
     var nm=(joined[uid]&&joined[uid].name)||'?';
     var d=drawings[uid];
     if(d&&d.url) return '<div class="room-game-gallery-cell filled"><img src="'+escHtml(d.url)+'" alt=""><div class="gallery-name">'+escHtml(nm)+'</div></div>';
-    return '<div class="room-game-gallery-cell empty-slot">🖌️<div class="gallery-name">'+escHtml(nm)+'</div></div>';
+    return '<div class="room-game-gallery-cell empty-slot">'+_ic(_icBrush,16)+'<div class="gallery-name">'+escHtml(nm)+'</div></div>';
   }).join('');
 }
 function roomGamePrevTableHtml(){
@@ -9748,14 +9772,14 @@ function roomGamePrevTableHtml(){
   var rows=uids.map(function(uid,i){
     var nm=(joined[uid]&&joined[uid].name)||'?';
     var sc=scores[uid];
-    var medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':'';
+    var medal=i===0?'<span style="color:var(--gold);font-weight:700">1st</span>':i===1?'<span style="color:var(--ink-soft);font-weight:600">2nd</span>':i===2?'<span style="color:#CD7F32;font-weight:600">3rd</span>':'';
     return '<div class="room-score-live-row'+(sc?' scored':'')+'">'
       +'<div class="room-score-live-thumb"><img src="'+escHtml(drawings[uid].url)+'" alt=""></div>'
       +'<div class="room-score-live-name">'+medal+' '+escHtml(nm)+'</div>'
       +'<div class="room-score-live-val">'+(sc?sc+'/10':'—')+'</div>'
       +'</div>';
   }).join('');
-  return '<div style="margin-top:12px"><div class="room-game-players-hd">📊 '+t('roomGamePrevResults')+'</div>'
+  return '<div style="margin-top:12px"><div class="room-game-players-hd">'+_ic(_icChart,14)+' '+t('roomGamePrevResults')+'</div>'
     +'<div class="room-score-live">'+rows+'</div>'+adPlaceholderHtml('results','native')+'</div>';
 }
 function roomGamePlayersHtml(g){
@@ -9839,7 +9863,7 @@ function potatoStartCountdownTick(){
     if(!el||!_roomGame||!_roomGame.potato||!_roomGame.potato.fuseEnd||_roomGame.potato.boom){clearInterval(_potatoTickTimer);return;}
     var secs=Math.max(0,Math.ceil((_roomGame.potato.fuseEnd-Date.now())/1000));
     el.textContent=secs+'s';
-    el.style.color=secs<=5?'#e74c3c':'#ff6b35';
+    el.style.color=secs<=5?'var(--red)':'var(--accent)';
   },250);
 }
 var _potatoMaxPlayers=10;
@@ -9952,19 +9976,19 @@ function potatoRenderArena(g){
   var timeLeft='';
   if(!isBoom&&p.fuseEnd){
     var secs=Math.max(0,Math.ceil((p.fuseEnd-Date.now())/1000));
-    timeLeft='<div class="potato-timer" style="font-size:28px;font-weight:800;text-align:center;color:'+(secs<=5?'#e74c3c':'#ff6b35')+'">'+secs+'s</div>';
+    timeLeft='<div class="potato-timer" style="font-size:28px;font-weight:800;text-align:center;color:'+(secs<=5?'var(--red)':'var(--accent)')+'">'+secs+'s</div>';
   }
   if(isBoom){
     var boomName=(joined[p.boom]&&joined[p.boom].name)||'';
-    html+='<div class="potato-status">💥 '+escHtml(boomName)+' '+t('roomPotatoEliminated')+'</div>';
+    html+='<div class="potato-status">'+_ic(_icFire,14)+' '+escHtml(boomName)+' '+t('roomPotatoEliminated')+'</div>';
   } else if(iAmHolder){
     html+=timeLeft;
-    html+='<div class="potato-status" style="margin-bottom:4px">🥔 '+t('roomPotatoYouHold')+'</div>';
+    html+='<div class="potato-status" style="margin-bottom:4px">'+_ic(_icFire,14)+' '+t('roomPotatoYouHold')+'</div>';
     html+='<div class="potato-pass-hint">'+t('roomPotatoPassHint')+'</div>';
   } else if(p.holder){
     var hName=(joined[p.holder]&&joined[p.holder].name)||'';
     html+=timeLeft;
-    html+='<div class="potato-status">🥔 '+escHtml(hName)+' '+t('roomPotatoHolds')+'</div>';
+    html+='<div class="potato-status">'+_ic(_icFire,14)+' '+escHtml(hName)+' '+t('roomPotatoHolds')+'</div>';
   }
   var alive=uids.filter(function(uid){return !elim[uid];});
   var nextAlive=null;
@@ -10220,9 +10244,9 @@ function triviaRenderQuestion(g){
   if(revealed){
     var correctCount=0;
     Object.keys(resp).forEach(function(uid){if(resp[uid]===qData.correctIdx)correctCount++;});
-    html+='<div class="trivia-stats" style="font-size:13px;font-weight:600;color:#2ecc71">✅ '+correctCount+'/'+totalResp+' '+t('roomTriviaCorrectLbl')+'</div>';
+    html+='<div class="trivia-stats" style="font-size:13px;font-weight:600;color:var(--green)">'+_ic(_icCheck,13)+' '+correctCount+'/'+totalResp+' '+t('roomTriviaCorrectLbl')+'</div>';
     if(_roomIsHost&&totalQs>1&&curQ<totalQs-1){
-      html+='<div class="room-draw-submit-row"><button class="room-sheet-save" onclick="triviaNextQ()">'+t('roomTriviaNextQ')+' ▶</button></div>';
+      html+='<div class="room-draw-submit-row"><button class="room-sheet-save" onclick="triviaNextQ()">'+t('roomTriviaNextQ')+' '+_ic(_icPlay,14)+'</button></div>';
     }
     if(totalQs>1){
       var scoreHtml='<div style="margin-top:8px;font-size:12px;opacity:.6">';
@@ -10416,13 +10440,13 @@ function memoryRenderArena(g){
     var bestUid=null,bestScore=-1;
     Object.keys(scores).forEach(function(uid){if(scores[uid]>bestScore){bestScore=scores[uid];bestUid=uid;}});
     var wn=bestUid&&joined[bestUid]?joined[bestUid].name:t('playerFallback');
-    html+='<div style="font-size:48px">🏆</div>';
-    html+='<div class="potato-status" style="background:rgba(46,204,113,.15);color:#2ecc71">'+escHtml(wn)+' '+t('roomMemoryWins')+'</div>';
+    html+='<div class="game-result-trophy">'+_ic(_icTrophy,48)+'</div>';
+    html+='<div class="potato-status" style="background:rgba(46,204,113,.15);color:var(--green-ic)">'+escHtml(wn)+' '+t('roomMemoryWins')+'</div>';
   } else {
     var turnMsg=isMyTurn?t('roomMemoryYourTurn'):t('roomMemoryWaiting').replace('{name}',escHtml(currentName));
     html+='<div class="memory-turn'+(isMyTurn?' my-turn':'')+'">'+turnMsg+'</div>';
-    if(mem.lastEvent==='match') html+='<div class="memory-match-toast">✅ '+t('roomMemoryMatch')+'</div>';
-    else if(mem.lastEvent==='miss') html+='<div class="memory-miss-toast">❌ '+t('roomMemoryMiss')+'</div>';
+    if(mem.lastEvent==='match') html+='<div class="memory-match-toast">'+_ic(_icCheck,14)+' '+t('roomMemoryMatch')+'</div>';
+    else if(mem.lastEvent==='miss') html+='<div class="memory-miss-toast">'+_ic(_xSvg,14)+' '+t('roomMemoryMiss')+'</div>';
     else html+='<div style="min-height:20px"></div>';
   }
   html+='<div class="memory-grid cols-'+cols+'">';
@@ -10512,58 +10536,58 @@ function roomGameRenderTab(){
       var viewCards=ROOM_GAMES.map(function(gm){
         return '<div class="room-game-card" style="pointer-events:none;opacity:.7"><span class="room-game-card-ic">'+gm.icon+'</span><span class="room-game-card-name">'+escHtml(t(gm.nameKey))+'</span></div>';
       }).join('');
-      panel.innerHTML='<div class="room-game-select"><div class="room-game-select-title">🎮 '+t('roomGameWaitingHost')+'</div><div class="room-game-grid">'+viewCards+'</div></div>'+roomGamePrevTableHtml();
+      panel.innerHTML='<div class="room-game-select"><div class="room-game-select-title">'+_ic(_icGamepad,16)+' '+t('roomGameWaitingHost')+'</div><div class="room-game-grid">'+viewCards+'</div></div>'+roomGamePrevTableHtml();
     }
   } else if(mode==='result'){
     var resultHtml='';
     if(g.type==='trivia'){
       if(g.winnerUid){
-        resultHtml='<div class="potato-arena"><div class="game-result-trophy">🏆</div>'
-          +'<div class="potato-status" style="background:rgba(46,204,113,.15);color:#2ecc71">'+escHtml(g.winnerName||t('playerFallback'))+(g.winnerScore?' ('+escHtml(g.winnerScore)+')':'')+'</div></div>';
+        resultHtml='<div class="potato-arena"><div class="game-result-trophy">'+_ic(_icTrophy,48)+'</div>'
+          +'<div class="potato-status" style="background:rgba(46,204,113,.15);color:var(--green-ic)">'+escHtml(g.winnerName||t('playerFallback'))+(g.winnerScore?' ('+escHtml(g.winnerScore)+')':'')+'</div></div>';
       } else {
-        resultHtml='<div class="potato-arena"><div class="game-result-trophy">❓</div>'
+        resultHtml='<div class="potato-arena"><div class="game-result-trophy">'+_ic(_icHelp,48)+'</div>'
           +'<div class="potato-status">'+t('roomGameTriviaName')+'</div></div>';
       }
     } else if(g.type==='potato'){
-      resultHtml='<div class="potato-arena"><div class="game-result-trophy">🏆</div>'
-        +'<div class="potato-status" style="background:rgba(46,204,113,.15);color:#2ecc71">'+escHtml(g.winnerName||t('playerFallback'))+' '+t('roomPotatoWins')+'</div></div>';
+      resultHtml='<div class="potato-arena"><div class="game-result-trophy">'+_ic(_icTrophy,48)+'</div>'
+        +'<div class="potato-status" style="background:rgba(46,204,113,.15);color:var(--green-ic)">'+escHtml(g.winnerName||t('playerFallback'))+' '+t('roomPotatoWins')+'</div></div>';
     } else if(g.type==='memory'){
-      resultHtml='<div class="potato-arena"><div class="game-result-trophy">🏆</div>'
-        +'<div class="potato-status" style="background:rgba(46,204,113,.15);color:#2ecc71">'+escHtml(g.winnerName||t('playerFallback'))+' '+t('roomMemoryWins')+(g.winnerScore?' ('+escHtml(g.winnerScore)+')':'')+'</div></div>';
+      resultHtml='<div class="potato-arena"><div class="game-result-trophy">'+_ic(_icTrophy,48)+'</div>'
+        +'<div class="potato-status" style="background:rgba(46,204,113,.15);color:var(--green-ic)">'+escHtml(g.winnerName||t('playerFallback'))+' '+t('roomMemoryWins')+(g.winnerScore?' ('+escHtml(g.winnerScore)+')':'')+'</div></div>';
     } else {
-      resultHtml='<div class="room-draw-topbar"><span>🏆 '+escHtml(g.winnerName||t('playerFallback'))+'</span><span>'+(g.winnerScore||0)+'/10</span></div>'
+      resultHtml='<div class="room-draw-topbar"><span>'+_ic(_icTrophy,16)+' '+escHtml(g.winnerName||t('playerFallback'))+'</span><span>'+(g.winnerScore||0)+'/10</span></div>'
         +'<img class="room-game-result-img" src="'+escHtml(g.winnerUrl||'')+'" alt="">'
         +'<div class="room-game-reveal-topic">'+escHtml(g.topic||'')+'</div>';
     }
-    resultHtml+='<div class="room-draw-submit-row" style="margin-top:12px"><button class="room-sheet-save" onclick="roomGameShareToFeed()">📤 '+t('roomGameShareBtn')+'</button></div>';
+    resultHtml+='<div class="room-draw-submit-row" style="margin-top:12px"><button class="room-sheet-save" onclick="roomGameShareToFeed()">'+_ic(_icShare,16)+' '+t('roomGameShareBtn')+'</button></div>';
     if(_roomIsHost){
       var resultCards=ROOM_GAMES.map(function(gm){
         return '<button class="room-game-card" onclick="roomGamePick(\''+gm.id+'\')"><span class="room-game-card-ic">'+gm.icon+'</span><span class="room-game-card-name">'+escHtml(t(gm.nameKey))+'</span></button>';
       }).join('');
-      resultHtml+='<div class="room-game-select" style="margin-top:16px"><div class="room-game-select-title">🎮 '+t('roomGameChoose')+'</div><div class="room-game-grid">'+resultCards+'</div></div>';
+      resultHtml+='<div class="room-game-select" style="margin-top:16px"><div class="room-game-select-title">'+_ic(_icGamepad,16)+' '+t('roomGameChoose')+'</div><div class="room-game-grid">'+resultCards+'</div></div>';
     }
     panel.innerHTML=resultHtml+roomGamePrevTableHtml();
   } else if(mode==='inviting'){
-    var gameIcon=g.type==='potato'?'🥔':g.type==='trivia'?'❓':g.type==='memory'?'🧠':'🎨';
+    var gameIcon=g.type==='potato'?_ic(_icFire,16):g.type==='trivia'?_ic(_icHelp,16):g.type==='memory'?_ic(_icBrain,16):_ic(_icBrush,16);
     var joinedCount=Object.keys(g.joined||{}).length;
     panel.innerHTML='<div class="empty-sheet">'+gameIcon+' '+escHtml(g.topic||'')+'<br><span style="font-size:13px;opacity:.7">'+joinedCount+' '+t('roomGamePlayers')+'</span></div>'
       +(!_roomIsHost?adPlaceholderHtml('waiting','native'):'')
       +roomGamePlayersHtml(g)
-      +(_roomIsHost?'<div class="room-draw-submit-row"><button class="room-sheet-save" style="background:rgba(255,255,255,.1);margin-bottom:6px" onclick="roomInviteOpen()">📨 '+t('roomInviteBtn')+'</button><button class="room-sheet-save" onclick="roomGameHostTransition()">▶ '+t('roomGameStartBtn')+'</button></div>':'');
+      +(_roomIsHost?'<div class="room-draw-submit-row"><button class="room-sheet-save" style="background:rgba(255,255,255,.1);margin-bottom:6px" onclick="roomInviteOpen()">'+_ic(_icMail,16)+' '+t('roomInviteBtn')+'</button><button class="room-sheet-save" onclick="roomGameHostTransition()">'+_ic(_icPlay,16)+' '+t('roomGameStartBtn')+'</button></div>':'');
   } else if(mode==='spectate'){
-    panel.innerHTML=voiceBarHtml()+'<div class="empty-sheet">🖌️ '+escHtml(g.topic||'')+'<br><span style="font-size:13px;opacity:.7">'+t('roomGamePlayers')+': '+namesStr+'</span></div>'
+    panel.innerHTML=voiceBarHtml()+'<div class="empty-sheet">'+_ic(_icBrush,16)+' '+escHtml(g.topic||'')+'<br><span style="font-size:13px;opacity:.7">'+t('roomGamePlayers')+': '+namesStr+'</span></div>'
       +roomGameGalleryHtml(g)
       +(_roomIsHost?'<div class="room-draw-submit-row"><button class="room-sheet-cancel" onclick="roomGameEndGame(this)">'+t('roomGameEndGame')+'</button></div>':'')
       +roomGamePlayersHtml(g);
   } else if(mode==='submitted'){
-    panel.innerHTML=voiceBarHtml()+'<div class="empty-sheet">✅ '+t('roomGameSubmitted')+'<br><span style="font-size:13px;opacity:.7">'+t('roomGameWaitingOthers')+'</span></div>'
+    panel.innerHTML=voiceBarHtml()+'<div class="empty-sheet">'+_ic(_icCheck,18)+' '+t('roomGameSubmitted')+'<br><span style="font-size:13px;opacity:.7">'+t('roomGameWaitingOthers')+'</span></div>'
       +roomGameGalleryHtml(g)
       +(_roomIsHost?'<div class="room-draw-submit-row"><button class="room-sheet-cancel" onclick="roomGameEndGame(this)">'+t('roomGameEndGame')+'</button></div>':'')
       +roomGamePlayersHtml(g);
   } else if(mode==='drawing'){
     panel.innerHTML=voiceBarHtml()
       +'<div class="room-draw-screen">'
-      +'<div class="room-draw-topbar"><span>🎨 '+escHtml(g.topic||'')+'</span><span class="room-draw-timer" id="room-draw-timer"></span></div>'
+      +'<div class="room-draw-topbar"><span>'+_ic(_icBrush,14)+' '+escHtml(g.topic||'')+'</span><span class="room-draw-timer" id="room-draw-timer"></span></div>'
       +'<div class="room-draw-canvas-wrap"><canvas id="room-draw-canvas"></canvas></div>'
       +'<div class="room-draw-toolbar">'
         +'<button type="button" class="room-draw-brush-btn" id="room-draw-brush-thin" onclick="roomDrawSetBrush(4,this)">●</button>'
@@ -10583,7 +10607,7 @@ function roomGameRenderTab(){
     var _dc=document.getElementById('room-draw-canvas');
     if(_dc && !_dc.width){ _roomGameLastRenderKey=null; }
   } else if(mode==='scoring-wait'){
-    panel.innerHTML=voiceBarHtml()+'<div class="room-draw-topbar"><span>🧑‍⚖️ '+t('roomGameScoring')+'</span><span>'+escHtml(g.topic||'')+'</span></div>'
+    panel.innerHTML=voiceBarHtml()+'<div class="room-draw-topbar"><span>'+_ic(_icStar,14)+' '+t('roomGameScoring')+'</span><span>'+escHtml(g.topic||'')+'</span></div>'
       +'<div class="room-score-live" id="room-score-live"></div>';
     roomScoreWaitRefresh(g);
   } else if(mode==='scoring-host'){
@@ -10747,7 +10771,7 @@ function renderRoomMembersList(){
     var initial=(name||'?').charAt(0).toUpperCase();
     var badge=m.uid===_roomHostUid ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="var(--gold-ic)" stroke-width="2" style="vertical-align:-2px"><path d="M4 17 3 7l5.5 4L12 4.5 15.5 11 21 7l-1 10z"/></svg>' : (_roomMods[m.uid] ? '🛡️' : '');
     var statusTag='';
-    if(_roomRestricted[m.uid]) statusTag='<span style="font-size:10px;color:var(--red-ic,#e74c3c);margin-inline-start:4px">🚫</span>';
+    if(_roomRestricted[m.uid]) statusTag='<span style="color:var(--red-ic,#e74c3c);margin-inline-start:4px">'+_ic(_icShield,10)+'</span>';
     return '<div class="room-tier-row" style="cursor:pointer" data-uid="'+escHtml(m.uid)+'" data-name="'+escHtml(name).replace(/'/g,"\\'")+'">'
       +'<div class="blocked-av" style="width:32px;height:32px;font-size:13px">'+escHtml(initial)+'</div>'
       +'<div class="room-tier-name" style="flex:1">'+escHtml(name)+' '+badge+statusTag+'</div>'
@@ -12660,16 +12684,21 @@ function launchConfetti(){
 }
 
 let _toastTimer=null;
+var _toastIcons={'✅':'green','❌':'red','⚠️':'gold','🛡️':'accent','📋':'accent','📌':'accent','📨':'accent','👥':'accent','↩️':'accent'};
 function toast(msg){
   const el=document.getElementById('toast');
-  // Used to also strip pictographic emoji here (left over from the emoji-free redesign, 0e11611),
-  // but that silently ate the emoji prefix on roughly half of this file's own toast(...) calls --
-  // anything outside the Dingbats block (e.g. 🛡️⚠️🎬🎉📹 -- confirmed live: '🛡️ '+t('contentBlocked')
-  // rendered with no shield at all). Those calls clearly intend the emoji to show, so just clean
-  // up whitespace now instead of second-guessing which of ~20+ call sites' emoji were "supposed"
-  // to survive.
   if(typeof msg==='string'){msg=msg.replace(/ {2,}/g,' ').trim();}
-  el.textContent=msg; el.classList.add('show');
+  var prefix='',rest=msg||'';
+  var m=typeof rest==='string'&&rest.match(/^([\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F000}-\u{1FAFF}\u{200D}\u{20E3}]+)\s*/u);
+  if(m){
+    prefix=m[1]; rest=rest.slice(m[0].length);
+    var color=_toastIcons[prefix]||'accent';
+    var dot='<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--'+color+');margin-right:6px;vertical-align:middle;flex-shrink:0"></span>';
+    el.innerHTML=dot+'<span>'+escHtml(rest)+'</span>';
+  } else {
+    el.textContent=rest;
+  }
+  el.classList.add('show');
   if(_toastTimer) clearTimeout(_toastTimer);
   _toastTimer=setTimeout(()=>{el.classList.remove('show');_toastTimer=null;},2500);
 }
@@ -15832,7 +15861,7 @@ function _handleAndroidBack(){
      instead, see confirmDeclineConsent()). No consent flag is ever set on this path. -->
 <div class="overlay" id="declined-block-screen" style="z-index:10800;align-items:center">
   <div style="text-align:center;padding:32px;max-width:400px">
-    <div style="font-size:40px;margin-bottom:16px">🚫</div>
+    <div style="margin-bottom:16px;color:var(--accent)"><span class="ic" style="width:40px;height:40px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span></div>
     <div class="modal-title" data-i="declinedBlockedTitle" style="margin-bottom:10px">You've Declined</div>
     <div class="modal-desc" data-i="declinedBlockedDesc">Side Quest needs your agreement to the community guidelines and terms to continue. You can close this tab.</div>
   </div>
@@ -16218,7 +16247,7 @@ function _handleAndroidBack(){
   </div>
 </div>
 
-<div id="landscape-block"><span>📱</span><p>Please rotate your phone to portrait mode</p></div>
+<div id="landscape-block"><span style="display:inline-flex;width:32px;height:32px;color:var(--ink-soft)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span><p>Please rotate your phone to portrait mode</p></div>
 
 </body>
 </html>
