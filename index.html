@@ -3059,12 +3059,11 @@ function _voiceMaxSec(){
 }
 var VOICE_ICE=[
   {urls:'stun:stun.l.google.com:19302'},
-  {urls:'stun:stun1.l.google.com:19302'},
-  {urls:'stun:stun2.l.google.com:19302'},
-  {urls:'stun:stun3.l.google.com:19302'}
-  // TURN relay: sign up at metered.ca (free tier = 500MB/mo) and add:
-  // {urls:'turn:a.relay.metered.ca:443',username:'YOUR_KEY',credential:'YOUR_SECRET'}
-  // {urls:'turn:a.relay.metered.ca:443?transport=tcp',username:'YOUR_KEY',credential:'YOUR_SECRET'}
+  {urls:'stun:stun.relay.metered.ca:80'},
+  {urls:'turn:global.relay.metered.ca:80',username:'0ee8e34ab0bc6007c41094ac',credential:'N28i+WF+8K2tkbYJ'},
+  {urls:'turn:global.relay.metered.ca:80?transport=tcp',username:'0ee8e34ab0bc6007c41094ac',credential:'N28i+WF+8K2tkbYJ'},
+  {urls:'turn:global.relay.metered.ca:443',username:'0ee8e34ab0bc6007c41094ac',credential:'N28i+WF+8K2tkbYJ'},
+  {urls:'turns:global.relay.metered.ca:443?transport=tcp',username:'0ee8e34ab0bc6007c41094ac',credential:'N28i+WF+8K2tkbYJ'}
 ];
 var _voiceActive=false,_voiceStream=null,_voiceMuted=false;
 var _voicePeers={};
