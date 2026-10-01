@@ -1044,20 +1044,20 @@ img,video{max-width:100%}
 .setting-row:first-child{border-radius:var(--r-lg) var(--r-lg) 0 0}
 .setting-row:last-child{border-radius:0 0 var(--r-lg) var(--r-lg);border-bottom:none}
 /* ── CHALLENGE ROOMS ── */
-.rooms-entry{margin:var(--sp-3) var(--sp-4) 0;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-xl);padding:var(--sp-5) var(--sp-4)}
+.rooms-entry{margin:var(--sp-3) var(--sp-4) 0;background:var(--bg2);border:1.5px solid var(--border);border-radius:var(--r-xl);padding:var(--sp-5) var(--sp-4)}
 .rooms-entry-head{display:flex;align-items:center;gap:8px;font-family:var(--font-display);font-size:16px;font-weight:700;margin-bottom:4px}
 .rooms-entry-sub{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:14px}
-.rooms-create-btn{width:100%;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:var(--r-lg);padding:12px;font-family:var(--font);font-size:14px;font-weight:600;cursor:pointer;transition:border-color .2s,color .2s,box-shadow .2s,transform .12s}
-.rooms-create-btn:hover{border-color:rgba(255,91,57,.65);color:var(--accent)}
-.rooms-create-btn:active{transform:scale(.98)}
+.rooms-create-btn{width:100%;background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:var(--r-lg);padding:12px;font-family:var(--font);font-size:14px;font-weight:600;cursor:pointer;transition:filter .2s,transform .12s;box-shadow:var(--shadow-cta)}
+.rooms-create-btn:hover{filter:brightness(1.08)}
+.rooms-create-btn:active{filter:brightness(.92);transform:scale(.98)}
 .rooms-or{display:flex;align-items:center;text-align:center;color:var(--muted);font-size:11px;font-weight:600;margin:12px 0;gap:10px}
-.rooms-or::before,.rooms-or::after{content:'';flex:1;height:1px;background:var(--border)}
+.rooms-or::before,.rooms-or::after{content:'';flex:1;height:1px;background:var(--border2)}
 .rooms-join-row{display:flex;gap:8px}
-.rooms-code-input{flex:1;min-width:0;background:var(--bg3);border:1px solid var(--line);border-radius:var(--r-lg);padding:12px 14px;color:var(--text);font-family:var(--font);font-size:15px;font-weight:700;letter-spacing:4px;text-align:center;transition:border-color .2s,box-shadow .2s}
+.rooms-code-input{flex:1;min-width:0;background:var(--bg3);border:1.5px solid var(--border);border-radius:var(--r-lg);padding:12px 14px;color:var(--text);font-family:var(--font);font-size:15px;font-weight:700;letter-spacing:4px;text-align:center;transition:border-color .2s,box-shadow .2s}
 .rooms-code-input::placeholder{color:var(--muted);letter-spacing:2px;font-weight:600;font-size:13px}
 .rooms-code-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-.rooms-join-btn{flex-shrink:0;background:var(--bg2);border:1px solid var(--line);color:var(--text);border-radius:var(--r-full);padding:12px 22px;font-family:var(--font);font-size:13px;font-weight:700;cursor:pointer;transition:transform .12s,border-color .2s,color .2s}
-.rooms-join-btn:hover{border-color:rgba(255,91,57,.65);color:var(--accent)}
+.rooms-join-btn{flex-shrink:0;background:var(--bg3);border:1.5px solid var(--border);color:var(--text);border-radius:var(--r-full);padding:12px 22px;font-family:var(--font);font-size:13px;font-weight:700;cursor:pointer;transition:transform .12s,border-color .2s,color .2s}
+.rooms-join-btn:hover{border-color:var(--accent);color:var(--accent)}
 .rooms-join-btn:active{transform:scale(.96)}
 .room-overlay{position:fixed!important;inset:0!important;z-index:9999!important;display:none;background:var(--bg)}
 .room-overlay.show{display:flex}
