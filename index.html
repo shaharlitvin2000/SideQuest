@@ -9151,10 +9151,7 @@ function roomGameStartConfirm(){
   updates[base+'status']='inviting';
   updates[base+'hostUid']=userUID;
   updates[base+'startedAt']=now;
-  // clear any leftovers from a previous game in one shot (nulling a key removes it). The winner*
-  // fields are server-written and only ever CLEARABLE from here, never settable -- see the games
-  // rules; finishRoomGame has already consumed the drawings/scores they were computed from, so
-  // dropping them here can't resurrect a payout.
+  // clear leftovers from a previous game (host can null winner*/pointsAwarded per rules)
   updates[base+'drawStartedAt']=null;
   updates[base+'joined']=null;
   updates[base+'removed']=null;

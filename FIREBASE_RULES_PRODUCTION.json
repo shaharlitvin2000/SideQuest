@@ -545,12 +545,12 @@
                 ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10 && $uid !== auth.uid"
               }
             },
-            "winnerUid": { ".write": false },
-            "winnerName": { ".write": false },
-            "winnerUrl": { ".write": false },
-            "winnerScore": { ".write": false },
+            "winnerUid": { ".write": "!newData.exists() && root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
+            "winnerName": { ".write": "!newData.exists() && root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
+            "winnerUrl": { ".write": "!newData.exists() && root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
+            "winnerScore": { ".write": "!newData.exists() && root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
             "finishedAt": { ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
-            "pointsAwarded": { ".write": false },
+            "pointsAwarded": { ".write": "!newData.exists() && root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
             "scoringNow": {
               ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 40)"
