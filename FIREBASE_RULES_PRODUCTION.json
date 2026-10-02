@@ -413,6 +413,14 @@
           "missionSeq": {".validate": "newData.isNumber()"},
           "$other": {".validate": false}
         },
+        "missions": {
+          "$seq": {
+            ".validate": "newData.hasChildren(['text','at'])",
+            "text": { ".validate": "newData.isString() && newData.val().length <= 140" },
+            "at": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
         "members": {
           "$uid": {
             ".write": "($uid === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous' && !root.child('rooms').child($code).child('banned').child(auth.uid).exists()) || (root.child('rooms').child($code).child('meta').child('host').val() === auth.uid && !newData.exists())",

@@ -3616,51 +3616,106 @@ exports.setRoomMission = functions.https.onCall(async (data, context) => {
   }
 
   const roomCode = String(data.roomCode || '').trim();
-  const mission = String(data.mission || '').trim().slice(0, 140);
-
-  if (!roomCode || !mission || !isValidRoomCode(roomCode)) {
-    throw new functions.https.HttpsError('invalid-argument', 'Room code and mission required');
-  }
-  if (hasHarmfulContent(mission) || hasProfanity(mission)) {
-    throw new functions.https.HttpsError('invalid-argument', 'Mission text contains prohibited content');
+  if (!roomCode || !isValidRoomCode(roomCode)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Room code required');
   }
 
   const metaSnap = await db.ref(`rooms/${roomCode}/meta`).once('value');
   const meta = metaSnap.val();
-  if (!meta) {
-    throw new functions.https.HttpsError('not-found', 'Room not found');
-  }
-  if (meta.host !== uid) {
-    throw new functions.https.HttpsError('permission-denied', 'Only the host can change the mission');
-  }
+  if (!meta) throw new functions.https.HttpsError('not-found', 'Room not found');
+  if (meta.host !== uid) throw new functions.https.HttpsError('permission-denied', 'Only the host can change the mission');
 
-  const changed = mission !== meta.mission;
-  await db.ref(`rooms/${roomCode}/meta/mission`).set(mission);
+  const roomRef = db.ref(`rooms/${roomCode}`);
+  const announce = async (text) => {
+    if (!text || hasHarmfulContent(text)) return;
+    const userData = (await db.ref(`users/${uid}`).once('value')).val() || {};
+    await roomRef.child('chat').push({ uid, name: userData.username || 'Player', text: String(text).slice(0, 300), at: admin.database.ServerValue.TIMESTAMP });
+  };
 
-  // "Open a NEW mission" bumps the mission sequence: room posts are tagged with the seq that was
-  // active when they were uploaded (see createFeedPost), and the video grid only shows posts of the
-  // current seq -- so a new mission hides the previous mission's videos WITHOUT deleting anything.
-  // "Edit the current mission" (newMission not set) just corrects the text and leaves the seq alone,
-  // so its videos stay.
-  if (data.newMission === true) {
-    await db.ref(`rooms/${roomCode}/meta/missionSeq`).transaction(v => (typeof v === 'number' ? v : 0) + 1);
-  }
-
-  if (changed) {
-    const announceText = String(data.announceText || '').trim().slice(0, 300);
-    if (announceText && !hasHarmfulContent(announceText)) {
-      const userSnap = await db.ref(`users/${uid}`).once('value');
-      const userData = userSnap.val() || {};
-      await db.ref(`rooms/${roomCode}/chat`).push({
-        uid: uid,
-        name: userData.username || 'Player',
-        text: announceText,
-        at: admin.database.ServerValue.TIMESTAMP
-      });
+  // ── Delete mission ──
+  if (data.deleteMission === true) {
+    const targetSeq = Number(data.targetSeq);
+    if (!Number.isInteger(targetSeq)) throw new functions.https.HttpsError('invalid-argument', 'targetSeq required');
+    const missionsSnap = await roomRef.child('missions').once('value');
+    const missions = missionsSnap.val() || {};
+    if (!missions[targetSeq]) throw new functions.https.HttpsError('not-found', 'Mission not found');
+    if (Object.keys(missions).length <= 1) throw new functions.https.HttpsError('failed-precondition', 'Cannot delete the last mission');
+    await roomRef.child(`missions/${targetSeq}`).remove();
+    if (meta.missionSeq === targetSeq) {
+      const remaining = Object.keys(missions).map(Number).filter(s => s !== targetSeq).sort((a, b) => b - a);
+      const newActive = remaining[0];
+      await roomRef.child('meta').update({ missionSeq: newActive, mission: missions[newActive].text });
     }
+    return { success: true };
   }
 
-  return { success: true, changed: changed };
+  // ── Switch active mission ──
+  if (data.switchMission === true) {
+    const targetSeq = Number(data.targetSeq);
+    if (!Number.isInteger(targetSeq)) throw new functions.https.HttpsError('invalid-argument', 'targetSeq required');
+    const mSnap = await roomRef.child(`missions/${targetSeq}`).once('value');
+    const m = mSnap.val();
+    if (!m) throw new functions.https.HttpsError('not-found', 'Mission not found');
+    await roomRef.child('meta').update({ missionSeq: targetSeq, mission: m.text });
+    await announce(data.announceText);
+    return { success: true };
+  }
+
+  // ── Add / Edit mission (requires mission text) ──
+  const mission = String(data.mission || '').trim().slice(0, 140);
+  if (!mission) throw new functions.https.HttpsError('invalid-argument', 'Mission text required');
+  if (hasHarmfulContent(mission) || hasProfanity(mission)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Mission text contains prohibited content');
+  }
+
+  // ── Edit existing mission ──
+  if (data.editMission === true) {
+    const targetSeq = Number(data.targetSeq);
+    if (!Number.isInteger(targetSeq)) throw new functions.https.HttpsError('invalid-argument', 'targetSeq required');
+    const exists = (await roomRef.child(`missions/${targetSeq}`).once('value')).exists();
+    if (!exists) throw new functions.https.HttpsError('not-found', 'Mission not found');
+    await roomRef.child(`missions/${targetSeq}/text`).set(mission);
+    if (meta.missionSeq === targetSeq) await roomRef.child('meta/mission').set(mission);
+    await announce(data.announceText);
+    return { success: true, changed: true };
+  }
+
+  // ── Add new mission ──
+  if (data.addMission === true) {
+    const missionsSnap = await roomRef.child('missions').once('value');
+    const missions = missionsSnap.val() || {};
+    const keys = Object.keys(missions).map(Number);
+    if (keys.length === 0 && meta.mission && meta.missionSeq) {
+      await roomRef.child(`missions/${meta.missionSeq}`).set({ text: meta.mission, at: admin.database.ServerValue.TIMESTAMP });
+      keys.push(meta.missionSeq);
+    }
+    if (keys.length >= 10) throw new functions.https.HttpsError('resource-exhausted', 'Maximum 10 missions per room');
+    const maxKey = keys.length > 0 ? Math.max(...keys) : (typeof meta.missionSeq === 'number' ? meta.missionSeq : 0);
+    const newSeq = maxKey + 1;
+    await roomRef.child(`missions/${newSeq}`).set({ text: mission, at: admin.database.ServerValue.TIMESTAMP });
+    await roomRef.child('meta').update({ mission: mission, missionSeq: newSeq });
+    await announce(data.announceText);
+    return { success: true, seq: newSeq };
+  }
+
+  // ── Legacy fallback: newMission true/false ──
+  const changed = mission !== meta.mission;
+  await roomRef.child('meta/mission').set(mission);
+  if (data.newMission === true) {
+    const missionsSnap = await roomRef.child('missions').once('value');
+    const missions = missionsSnap.val() || {};
+    const legacyKeys = Object.keys(missions).map(Number);
+    if (legacyKeys.length === 0 && meta.mission && meta.missionSeq) {
+      await roomRef.child(`missions/${meta.missionSeq}`).set({ text: meta.mission, at: admin.database.ServerValue.TIMESTAMP });
+      legacyKeys.push(meta.missionSeq);
+    }
+    const legacyMax = legacyKeys.length > 0 ? Math.max(...legacyKeys) : (typeof meta.missionSeq === 'number' ? meta.missionSeq : 0);
+    const newSeq = legacyMax + 1;
+    await roomRef.child('meta/missionSeq').set(newSeq);
+    await roomRef.child(`missions/${newSeq}`).set({ text: mission, at: admin.database.ServerValue.TIMESTAMP });
+  }
+  if (changed) await announce(data.announceText);
+  return { success: true, changed };
 });
 
 // Powers the "Popular rooms" quick-join list on the Missions tab. roomMemberCounts/{code} is a
