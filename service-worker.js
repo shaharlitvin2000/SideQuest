@@ -1,9 +1,9 @@
-// Firebase Cloud Messaging + Offline Cache Service Worker
+﻿// Firebase Cloud Messaging + Offline Cache Service Worker
 
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js');
 
-const CACHE_NAME = 'flash-arena-v109';
+const CACHE_NAME = 'flash-arena-v218';
 // App shell precached so the app still opens offline. HTML uses a
 // network-first strategy below, so online users always get the latest version.
 const urlsToCache = [
@@ -32,7 +32,7 @@ self.addEventListener('install', event => {
   console.log('[SW] Installing...');
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(urlsToCache).catch(() => {}))
+      .then(cache => cache.addAll(urlsToCache).catch(e => console.warn('[SW] Precache failed:', e)))
       .then(() => self.skipWaiting())
   );
 });
@@ -111,13 +111,14 @@ self.addEventListener('fetch', event => {
 // Handle background messages
 messaging.onBackgroundMessage(function(payload) {
   console.log('[FCM BG] Received background message:', payload);
+  if (!payload.notification) return;
 
   const notificationTitle = payload.notification.title;
   const notificationOptions = {
     body: payload.notification.body,
     icon: payload.notification.icon,
-    tag: payload.data.type,
-    data: payload.data
+    tag: (payload.data && payload.data.type) || 'general',
+    data: payload.data || {}
   };
 
   self.registration.showNotification(notificationTitle, notificationOptions);
@@ -135,7 +136,7 @@ self.addEventListener('notificationclick', function(event) {
       // Focus existing window if available
       for (let i = 0; i < clientList.length; i++) {
         const client = clientList[i];
-        if (client.url === '/' && 'focus' in client) {
+        if ('focus' in client) {
           return client.focus();
         }
       }
@@ -146,3 +147,4 @@ self.addEventListener('notificationclick', function(event) {
     })
   );
 });
+

@@ -46,7 +46,14 @@
       "flash-arena.html",
       "admin.html",
       "admin-dashboard.html",
-      "*-DRAFT.html"
+      "*-DRAFT.html",
+      "*-proto.html",
+      "color-review/**",
+      "archive/**",
+      "screenshot-*.jpg",
+      "screenshot-*.png",
+      "*tmpphone*",
+      "*.log"
     ],
     "rewrites": [
       {
@@ -90,6 +97,6 @@
 
   "functions": {
     "source": "firebase/functions",
-    "runtime": "nodejs20"
+    "runtime": "nodejs22"
   }
 }

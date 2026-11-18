@@ -1,0 +1,110 @@
+// Rules tests for the guest (anonymous) boundary: a guest can play (rooms, push token, mute, dau ping) but cannot create a
+// profile, fake profile fields, follow, write debug logs, or create parent-less users/{uid}/privacy | fcmTokens nodes.
+// RTDB EMULATOR ONLY. Same harness as test-room-rules.js: the Admin SDK with databaseAuthVariableOverride acts AS a uid with the
+// security rules applied; the 'root' app bypasses rules and is only used to seed and wipe state.
+//
+// Run (Git Bash). The emulator needs JDK 21 (system Java 17 will not start it):
+//   "/c/Program Files/Android/Android Studio/jbr/bin/java.exe" -jar ~/.cache/firebase/emulators/firebase-database-emulator-v4.11.2.jar --host 127.0.0.1 --port 9161
+//   node firebase/rules-tests-rooms/test-guest-rules.js
+// Env overrides: ROOM_RULES_EMU=127.0.0.1:<port> (default 127.0.0.1:9161), ROOM_RULES_FILE=<path> (default FIREBASE_RULES_PRODUCTION.json).
+// All users are synthetic and exist only in the emulator namespace demo-guest-rules, which is wiped at the end.
+'use strict';
+process.env.FIREBASE_DATABASE_EMULATOR_HOST = process.env.ROOM_RULES_EMU || '127.0.0.1:9161';
+const EMU = 'http://' + process.env.FIREBASE_DATABASE_EMULATOR_HOST;
+if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(EMU)) throw new Error('refusing: not the local emulator');
+
+const path = require('path');
+const fs = require('fs');
+const admin = require(path.join(__dirname, '..', 'functions', 'node_modules', 'firebase-admin'));
+
+const NS = 'demo-guest-rules';
+const PROJECT = 'demo-guest-rules';                      // demo- prefix: never a real project
+const DB_URL = 'https://' + NS + '.firebaseio.com';
+const RULES_FILE = process.env.ROOM_RULES_FILE ? path.resolve(process.env.ROOM_RULES_FILE) : path.resolve(__dirname, '..', '..', 'FIREBASE_RULES_PRODUCTION.json');
+const TS = admin.database.ServerValue.TIMESTAMP;
+
+const rootDb = admin.initializeApp({ databaseURL: DB_URL, projectId: PROJECT }, 'root').database();
+function asUid(uid, provider) {
+  return admin.initializeApp({ databaseURL: DB_URL, projectId: PROJECT,
+    databaseAuthVariableOverride: { uid, token: { firebase: { sign_in_provider: provider } } } }, 'u-' + uid).database();
+}
+const G = 'tGuest', G2 = 'tGuestOld', R = 'tReal', R2 = 'tReal2';
+const db = { [G]: asUid(G, 'anonymous'), [G2]: asUid(G2, 'anonymous'), [R]: asUid(R, 'google.com'), [R2]: asUid(R2, 'password') };
+
+const rows = [];
+async function attempt(fn) { try { await fn(); return true; } catch (e) { return false; } }
+async function expect(section, label, shouldPass, fn) {
+  const passed = await attempt(fn);
+  const ok = passed === shouldPass;
+  rows.push({ section, label, ok });
+  console.log((ok ? 'PASS' : 'FAIL') + ' | ' + section + ' | ' + label + ' | expect ' + (shouldPass ? 'allow' : 'deny') + ', got ' + (passed ? 'allow' : 'deny'));
+}
+
+async function main() {
+  const res = await fetch(EMU + '/.settings/rules.json?ns=' + NS, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: fs.readFileSync(RULES_FILE, 'utf8') });
+  if (!res.ok) throw new Error('emulator rejected the rules: ' + await res.text());
+  await rootDb.ref().set(null);
+  // a guest whose users/ record already exists (e.g. created while the gate was relaxed) -- seeded by root
+  await rootDb.ref('users/' + G2).set({ username: 'oldguest', pts: 0 });
+  // a target room for the guest room-flow sanity checks
+  await rootDb.ref('rooms/GSTR1').set({ meta: { host: R, hostName: 'Real', createdAt: Date.now(), mission: 'm', name: 'Guest Room' }, members: { [R]: { name: 'Real', at: Date.now() } } });
+
+  // ── profile creation / fake profile fields ──
+  const S = 'profile';
+  await expect(S, 'guest cannot create users/{uid}', false, () => db[G].ref('users/' + G).set({ username: 'fakeguest' }));
+  await expect(S, 'guest cannot update users/{uid} (pushEnabled) -- would create the node', false, () => db[G].ref('users/' + G).update({ pushEnabled: true }));
+  await expect(S, 'guest cannot write users/{uid}/lastActive', false, () => db[G].ref('users/' + G + '/lastActive').set('2026-11-17'));
+  for (const [f, v] of [['avatarURL', 'https://x.test/a.png'], ['avatarColor', '#ffffff'], ['title', 'Admin'], ['link', 'https://x.test'], ['age', 30], ['profileCountry', 'IL']]) {
+    await expect(S, 'guest cannot write users/{uid}/' + f, false, () => db[G].ref('users/' + G + '/' + f).set(v));
+    await expect(S, 'guest with an existing record still cannot write ' + f, false, () => db[G2].ref('users/' + G2 + '/' + f).set(v));
+  }
+  await expect(S, 'guest cannot create parent-less users/{uid}/privacy', false, () => db[G].ref('users/' + G + '/privacy/privateProfile').set(true));
+  await expect(S, 'guest cannot create parent-less users/{uid}/fcmTokens', false, () => db[G].ref('users/' + G + '/fcmTokens/tok123').set(true));
+  await expect(S, 'guest cannot set the whole privacy node parent-less', false, () => db[G].ref('users/' + G + '/privacy').set({ privateProfile: true }));
+  await expect(S, 'no users/{guest} node was created by any of the above', true, async () => { if ((await rootDb.ref('users/' + G).once('value')).exists()) throw new Error('created'); });
+  await expect(S, 'privacy on an EXISTING record is still writable by its owner', true, () => db[G2].ref('users/' + G2 + '/privacy/privateProfile').set(true));
+  await expect(S, 'guest cannot write another uid\'s users node', false, () => db[G].ref('users/' + R + '/privacy/privateProfile').set(true));
+  // a real (non-anonymous) account is unaffected
+  await expect(S, 'real account can create users/{uid}', true, () => db[R].ref('users/' + R).set({ username: 'realuser' }));
+  await expect(S, 'real account can write avatarURL', true, () => db[R].ref('users/' + R + '/avatarURL').set('https://x.test/r.png'));
+  await expect(S, 'real account can write title', true, () => db[R].ref('users/' + R + '/title').set('Hi'));
+  await expect(S, 'real account can write privacy', true, () => db[R].ref('users/' + R + '/privacy/privateProfile').set(true));
+  await expect(S, 'real account can write users/{uid}/fcmTokens', true, () => db[R].ref('users/' + R + '/fcmTokens/tokR').set(true));
+  await expect(S, 'real account without a record may still create it via privacy (granted by the users/{uid} rule itself)', true, () => db[R2].ref('users/' + R2 + '/privacy/privateProfile').set(true));
+
+  // ── follows / followers ──
+  const F = 'follows';
+  await expect(F, 'guest cannot write follows/{guest}/{target}', false, () => db[G].ref('follows/' + G + '/' + R).set(true));
+  await expect(F, 'guest cannot write followers/{target}/{guest}', false, () => db[G].ref('followers/' + R + '/' + G).set(true));
+  await expect(F, 'real account can follow', true, () => db[R].ref('follows/' + R + '/' + R2).set(true));
+  await expect(F, 'real account can write followers entry', true, () => db[R].ref('followers/' + R2 + '/' + R).set(true));
+
+  // ── debugLogs / userSaves / userBlocked ──
+  const L = 'private lists';
+  await expect(L, 'guest cannot write debugLogs/{guest}', false, () => db[G].ref('debugLogs/' + G).set({ updatedAt: 1, entries: 'x' }));
+  await expect(L, 'real account can write debugLogs', true, () => db[R].ref('debugLogs/' + R).set({ updatedAt: 1, entries: 'x' }));
+  await expect(L, 'guest cannot write userSaves directly', false, () => db[G].ref('userSaves/' + G + '/p1').set({ timestamp: 1 }));
+  await expect(L, 'guest cannot write userBlocked directly (blockUser callable is the capped path)', false, () => db[G].ref('userBlocked/' + G + '/' + R).set({ name: 'x', timestamp: 1 }));
+  await expect(L, 'real account can still write userBlocked directly (unchanged from HEAD)', true, () => db[R].ref('userBlocked/' + R + '/' + G).set({ name: 'x', timestamp: 1 }));
+
+  // ── what a guest must still be able to do ──
+  const P = 'guest play';
+  await expect(P, 'guest can store its push token at fcmTokens/{guest}', true, () => db[G].ref('fcmTokens/' + G).set({ token: 'tok123', updatedAt: TS }));
+  await expect(P, 'guest cannot store an oversized/odd-shaped token node', false, () => db[G].ref('fcmTokens/' + G).set({ token: 'tok', updatedAt: 1, extra: 1 }));
+  await expect(P, 'guest can remove its push token', true, () => db[G].ref('fcmTokens/' + G).remove());
+  await expect(P, 'guest cannot write another uid\'s fcmTokens', false, () => db[G].ref('fcmTokens/' + R).set({ token: 'x', updatedAt: 1 }));
+  await expect(P, 'guest can mute (userMuted)', true, () => db[G].ref('userMuted/' + G + '/' + R).set({ name: 'Real', at: TS }));
+  await expect(P, 'guest can send the dau ping', true, () => db[G].ref('stats/dau/2026-11-17/' + G).set(true));
+  await expect(P, 'guest can read a room', true, () => db[G].ref('rooms/GSTR1/meta').once('value'));
+  await expect(P, 'guest can join a room (members/{guest})', true, () => db[G].ref('rooms/GSTR1/members/' + G).set({ name: 'Guesty', at: TS }));
+  await expect(P, 'guest cannot write room chat directly (sendRoomChat is the path)', false, () => db[G].ref('rooms/GSTR1/chat/m1').set({ uid: G, name: 'g', text: 'hi', at: 1 }));
+  await expect(P, 'guest cannot write the server-only chat counter', false, () => db[G].ref('rooms/GSTR1/chatN').set(0));
+  await expect(P, 'guest cannot push reports directly (reportUser is the path)', false, () => db[G].ref('reports').push({ byUid: G, reportedUid: R, reason: 'spam', createdAt: 1, status: 'pending' }));
+  await expect(P, 'guest can leave the room', true, () => db[G].ref('rooms/GSTR1/members/' + G).remove());
+
+  await rootDb.ref().set(null);
+  const failed = rows.filter(r => !r.ok);
+  console.log('\n' + rows.length + ' cases, ' + (rows.length - failed.length) + ' passed, ' + failed.length + ' failed');
+  process.exit(failed.length ? 1 : 0);
+}
+main().catch(e => { console.error(e); process.exit(2); });

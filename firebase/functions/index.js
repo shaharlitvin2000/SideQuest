@@ -1,45 +1,11 @@
-﻿const functions = require('firebase-functions');
+const functions = require('firebase-functions');
 const admin = require('firebase-admin');
-const rateLimit = require('express-rate-limit');
-const express = require('express');
-const crypto = require('crypto');
-const { defineSecret } = require('firebase-functions/params');
 
 admin.initializeApp();
 const db = admin.database();
 
-// ══════════════════════════════════════════════════════════════════
-// BUNNY.NET STREAM — video hosting (images stay on Firebase Storage)
-// Library ID + CDN host are public; the API key is a secret (never sent to the client).
-// Set it with:  firebase functions:secrets:set BUNNY_API_KEY
-// ══════════════════════════════════════════════════════════════════
-const bunnyApiKey = defineSecret('BUNNY_API_KEY');
-const BUNNY_LIBRARY_ID = 710175;
-const BUNNY_CDN_HOST = 'vz-a21c2c74-90a.b-cdn.net';
-
-// Twitch login (see TWITCH_LOGIN_PLAN.md). Set the secret with:
-//   firebase functions:secrets:set TWITCH_CLIENT_SECRET
-const twitchClientSecret = defineSecret('TWITCH_CLIENT_SECRET');
-
-// Delete a video from the Bunny Stream library. Returns true on success (404 = already gone).
-async function bunnyDeleteVideo(guid, apiKey) {
-  if (!guid) return false;
-  try {
-    const r = await fetch(`https://video.bunnycdn.com/library/${BUNNY_LIBRARY_ID}/videos/${guid}`, {
-      method: 'DELETE',
-      headers: { AccessKey: apiKey, Accept: 'application/json' },
-    });
-    return r.ok || r.status === 404;
-  } catch (e) {
-    console.error('[Bunny] delete error', guid, e);
-    return false;
-  }
-}
-
-// Best-effort delete of a Firebase-Storage-hosted file given its public download URL (the shape
-// compressUploadedVideo writes to mediaURL/thumbnailURL for mission "proof" uploads). Silently
-// no-ops for non-Storage URLs (e.g. Bunny-hosted videos, cleaned up separately above) so it's
-// safe to call unconditionally on any post's mediaURL/thumbnailURL.
+// Best-effort delete of a Firebase-Storage-hosted file given its public download URL. Silently
+// no-ops for non-Storage URLs so it's safe to call unconditionally on any post's mediaURL/thumbnailURL.
 async function deleteFirebaseStorageUrl(url) {
   if (!url || typeof url !== 'string') return false;
   const m = url.match(/firebasestorage\.googleapis\.com\/v0\/b\/[^/]+\/o\/([^?]+)/);
@@ -51,6 +17,20 @@ async function deleteFirebaseStorageUrl(url) {
     if (e.code !== 404) console.error('[Storage] delete error', url, e.message);
     return false;
   }
+}
+
+// Room mini-game drawing URLs come from client-writable RTDB (games/current/drawings/$uid/url), so the server
+// only deletes one if it names a file of THIS room: roomdrawings/<uid>_<roomCode>_<ts>.png, the name
+// roomDrawSubmit uploads under. uid is the drawings/ key where known; null (lastWinnerUrl) allows any uid.
+function isRoomDrawingUrl(url, roomCode, uid) {
+  if (typeof url !== 'string' || !isValidRoomCode(roomCode)) return false;
+  const u = uid === null ? '[A-Za-z0-9_-]+' : uid;
+  if (typeof u !== 'string' || (uid !== null && !/^[A-Za-z0-9_-]+$/.test(uid))) return false;
+  const m = url.match(/firebasestorage\.googleapis\.com\/v0\/b\/[^/]+\/o\/([^?]+)/);
+  if (!m) return false;
+  let p;
+  try { p = decodeURIComponent(m[1]); } catch (e) { return false; }
+  return new RegExp('^roomdrawings/' + u + '_' + roomCode + '_\\d+\\.png$').test(p);
 }
 
 // Room codes (_roomGenCode() client-side) are 5 uppercase letters/digits, but roomCode is taken
@@ -209,6 +189,28 @@ async function checkAbuseScore(uid) {
   // shared hourly budget; raised from 50 so engaged users who like/comment a lot aren't falsely
   // blocked (bots doing hundreds still trip it)
   return { blocked: abuse.score > 100, score: abuse.score, reasons: abuse.reasons };
+}
+
+async function checkActionRateLimit(uid, action, maxPerMinute) {
+  const ref = db.ref(`rateLimits/actions/${uid}/${action}`);
+  const result = await ref.transaction(cur => {
+    if (!cur || Date.now() - cur.windowStart > 60000) {
+      return { count: 1, windowStart: Date.now() };
+    }
+    return { count: cur.count + 1, windowStart: cur.windowStart };
+  });
+  return result.committed && result.snapshot.val().count > maxPerMinute;
+}
+
+async function isUserBlocked(uid) {
+  const snap = await db.ref(`users/${uid}`).once('value');
+  const u = snap.val();
+  if (!u || u.blocked !== true) return false;
+  if (u.blockedUntil && u.blockedUntil > 0 && Date.now() > u.blockedUntil) {
+    await db.ref(`users/${uid}`).update({ blocked: null, blockedUntil: null });
+    return false;
+  }
+  return true;
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -394,135 +396,9 @@ function hasProfanity(text) {
 // שחר's explicit requirement -- this is not a post-hoc/report-driven check like the rest of
 // moderation; nothing gets created if this flags it.
 //
-// Fails OPEN on genuine infrastructure trouble (Vision API error, ffmpeg crash, network blip) --
-// only fails CLOSED on an actual positive detection, or (video only) on Bunny still transcoding
-// past the wait budget below, which gets a distinct "try again in a moment" error rather than
-// silently letting an unchecked video through. A feature that takes the entire upload pipeline down
-// the moment one of its three external dependencies (Vision, Bunny, ffmpeg) hiccups would be a worse
-// outcome than occasionally missing a check -- but "we simply never got to look" should not read to
-// the caller as "looked, and it's fine."
-const vision = new (require('@google-cloud/vision').ImageAnnotatorClient)();
-const UNSAFE_LIKELIHOOD = new Set(['LIKELY', 'VERY_LIKELY']);
-// racy (swimwear, artistic partial nudity, etc.) is deliberately NOT a block trigger here -- a dare
-// app has plenty of legitimate beach/pool/workout content that would land in that bucket, and
-// blocking on it would false-positive constantly. adult is the real "explicit nudity/sexual content"
-// signal שחר asked for; violence is included as a bonus safety net at a higher bar since it wasn't
-// what was actually asked this round.
-function _unsafeAnnotation(s) {
-  if (!s) return null;
-  if (UNSAFE_LIKELIHOOD.has(s.adult)) return 'adult:' + s.adult;
-  if (s.violence === 'VERY_LIKELY') return 'violence:' + s.violence;
-  return null;
-}
-async function checkImageSafety(imageUrl) {
-  try {
-    const [result] = await vision.safeSearchDetection(imageUrl);
-    const hit = _unsafeAnnotation(result.safeSearchAnnotation);
-    return hit ? { safe: false, reason: hit } : { safe: true };
-  } catch (e) {
-    console.error('[MediaSafety] image check failed, allowing through:', e.message || e);
-    return { safe: true, checkFailed: true };
-  }
-}
-// Polls Bunny's video-info endpoint until MP4 Fallback resolutions are ready (a fresh upload needs
-// a bit of transcoding time first) or the budget runs out. 3s * 20 = 60s, leaving headroom under
-// the 120s function timeout for the download+ffmpeg+Vision work that follows.
-async function _waitForBunnyMp4(guid, apiKey) {
-  for (let i = 0; i < 20; i++) {
-    const r = await fetch(`https://video.bunnycdn.com/library/${BUNNY_LIBRARY_ID}/videos/${guid}`, {
-      headers: { AccessKey: apiKey, Accept: 'application/json' }
-    });
-    if (r.ok) {
-      const info = await r.json();
-      const resolutions = (info.availableResolutions || '').split(',').filter(Boolean);
-      // Full list, not just resolutions[0] -- checkVideoSafety wants the smallest (fastest to
-      // download for a pixel check), but callers picking a playback URL want the best one that
-      // actually exists (Bunny never generates anything above the source's own resolution).
-      if (resolutions.length && info.length) return { duration: info.length, resolutions: resolutions };
-    }
-    await new Promise(res => setTimeout(res, 3000));
-  }
-  return null;
-}
-// Bunny's availableResolutions has looked ascending in practice, but sort explicitly rather than
-// assume -- this is the "does it actually exist" answer a hardcoded target resolution can't give.
-function _bestBunnyResolution(resolutions) {
-  return resolutions.slice().sort((a, b) => parseInt(b, 10) - parseInt(a, 10))[0];
-}
-// App-wide video length cap (שחר, matches MAX_VIDEO_SEC in index.html). The client already blocks
-// anything over this before an upload even starts and the in-app recorder can't produce anything
-// longer -- this is the real, non-bypassable gate (createFeedPost/updatePostMedia, right after
-// checkVideoSafety resolves a real duration). A few seconds of slack over the client's own 120s
-// specifically covers the in-app recorder's own stop-timer/encoder overshoot, not a looser public
-// limit -- anything reaching the server from outside that (a raw API call, a modified client) is
-// held to the same real limit the number implies.
-const MAX_VIDEO_DURATION_SEC = 125;
-// Pulled out as its own function (rather than inlined at both call sites) so it's directly
-// testable without a real Bunny round-trip -- see test-video-duration-limit.js.
-function _enforceVideoDurationLimit(mediaType, duration) {
-  if (mediaType === 'video' && typeof duration === 'number' && duration > MAX_VIDEO_DURATION_SEC) {
-    throw new functions.https.HttpsError('out-of-range', 'Videos must be 2 minutes or shorter');
-  }
-}
-exports._enforceVideoDurationLimit = _enforceVideoDurationLimit; // exposed only for the test script
-async function checkVideoSafety(bunnyGuid, apiKey) {
-  const path = require('path');
-  const os = require('os');
-  const fs = require('fs');
-  const ffmpeg = require('fluent-ffmpeg');
-  // fluent-ffmpeg is just a wrapper -- it needs an actual ffmpeg binary on PATH, which the Cloud
-  // Functions runtime does not provide. Point it at the one @ffmpeg-installer/ffmpeg bundles
-  // (a real prebuilt binary for the deploy target, resolved at Cloud Build install time -- not
-  // whatever platform this happens to run on locally).
-  ffmpeg.setFfmpegPath(require('@ffmpeg-installer/ffmpeg').path);
-  const localPath = path.join(os.tmpdir(), `mod_${bunnyGuid}.mp4`);
-  const frameDir = path.join(os.tmpdir(), `mod_frames_${bunnyGuid}`);
-  try {
-    const ready = await _waitForBunnyMp4(bunnyGuid, apiKey);
-    if (!ready) return { safe: false, reason: 'still_processing' };
-    // Smallest available resolution -- checking pixel content, not quality, and it's the fastest
-    // to download.
-    const mp4Url = `https://${BUNNY_CDN_HOST}/${bunnyGuid}/play_${ready.resolutions[0]}.mp4`;
-
-    const dlRes = await fetch(mp4Url);
-    if (!dlRes.ok) throw new Error('MP4 download failed: ' + dlRes.status);
-    await new Promise((resolve, reject) => {
-      const file = fs.createWriteStream(localPath);
-      require('stream').Readable.fromWeb(dlRes.body).pipe(file);
-      file.on('finish', resolve);
-      file.on('error', reject);
-    });
-
-    fs.mkdirSync(frameDir, { recursive: true });
-    // Clamp off the literal 0 and final-frame marks -- ffmpeg can't reliably seek to either.
-    const timestamps = [0, 0.25, 0.5, 0.75, 1].map(p =>
-      Math.max(0.1, Math.min(ready.duration - 0.1, ready.duration * p))
-    );
-    await new Promise((resolve, reject) => {
-      ffmpeg(localPath)
-        .screenshots({ timestamps, filename: 'frame_%i.jpg', folder: frameDir })
-        .on('end', resolve)
-        .on('error', reject);
-    });
-
-    const frameFiles = fs.readdirSync(frameDir).filter(f => f.endsWith('.jpg'));
-    for (const f of frameFiles) {
-      const [result] = await vision.safeSearchDetection(path.join(frameDir, f));
-      const hit = _unsafeAnnotation(result.safeSearchAnnotation);
-      if (hit) return { safe: false, reason: 'frame ' + f + ' ' + hit };
-    }
-    // duration (seconds, from Bunny) was only ever used internally above for the screenshot
-    // timestamps -- surface it too so callers can store it (room video-length filters need it).
-    return { safe: true, resolutions: ready.resolutions, duration: ready.duration };
-  } catch (e) {
-    console.error('[MediaSafety] video check failed, allowing through:', e.message || e);
-    return { safe: true, checkFailed: true };
-  } finally {
-    try { fs.rmSync(localPath, { force: true }); } catch (e) {}
-    try { fs.rmSync(frameDir, { recursive: true, force: true }); } catch (e) {}
-  }
-}
-
+// Fails OPEN on genuine infrastructure trouble (Vision API error, network blip) --
+// only fails CLOSED on an actual positive detection. A feature that takes the entire upload
+// pipeline down the moment Vision hiccups would be a worse outcome than occasionally missing
 // Helper: Check email verification for user actions
 function validateEmailVerified(context) {
   if (!context.auth || !context.auth.token || !context.auth.token.email_verified) {
@@ -541,246 +417,9 @@ function getIsraelDate() {
   }).format(new Date());
 }
 
-// ══════════════════════════════════════════════════════════════════
-// USERNAME VALIDATION
-// ══════════════════════════════════════════════════════════════════
 
-async function validateUsername(username) {
-  if (!username || username.length < 3 || username.length > 30) {
-    throw new functions.https.HttpsError(
-      'invalid-argument',
-      'Username must be 3-30 characters'
-    );
-  }
 
-  if (BLOCKED_USERNAMES.has(username.toLowerCase())) {
-    throw new functions.https.HttpsError(
-      'permission-denied',
-      'This username is not allowed'
-    );
-  }
 
-  if (!/^[a-zA-Z0-9_-]+$/.test(username)) {
-    throw new functions.https.HttpsError(
-      'invalid-argument',
-      'Username can only contain letters, numbers, underscores, and dashes'
-    );
-  }
-
-  // Check for visually confusable usernames (prevent impersonation)
-  const confusables = { 'l': 'I', '0': 'O', '1': 'l', 'Il': 'l1' };
-  const normalized = username.toLowerCase()
-    .replace(/l/g, 'I').replace(/0/g, 'O').replace(/1/g, 'l');
-
-  const existingSnap = await db.ref('usernames').once('value');
-  if (existingSnap.exists()) {
-    const allUsernames = existingSnap.val();
-    for (const existing in allUsernames) {
-      const existingNorm = existing.toLowerCase()
-        .replace(/l/g, 'I').replace(/0/g, 'O').replace(/1/g, 'l');
-      if (normalized === existingNorm && existing.toLowerCase() !== username.toLowerCase()) {
-        throw new functions.https.HttpsError(
-          'permission-denied',
-          'Username too similar to existing account. Try a different name.'
-        );
-      }
-    }
-  }
-
-  const duplicateSnap = await db.ref('usernames')
-    .orderByValue()
-    .equalTo(username.toLowerCase())
-    .once('value');
-
-  if (duplicateSnap.exists()) {
-    throw new functions.https.HttpsError(
-      'already-exists',
-      'Username already taken'
-    );
-  }
-}
-
-// ══════════════════════════════════════════════════════════════════
-// VALIDATE USERNAME — also unused from the client, see the note above registerUser below.
-// ══════════════════════════════════════════════════════════════════
-
-exports.validateUsername = functions.https.onCall(async (data, context) => {
-  if (!context.auth?.uid) {
-    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
-  }
-  const username = (data.username || '').trim();
-
-  if (!username) {
-    throw new functions.https.HttpsError(
-      'invalid-argument',
-      'Username is required'
-    );
-  }
-
-  await validateUsername(username);
-
-  return { available: true, username: username };
-});
-
-// ══════════════════════════════════════════════════════════════════
-// REGISTER USER WITH USERNAME VALIDATION
-// ══════════════════════════════════════════════════════════════════
-
-const registerLimiter = rateLimit({
-  windowMs: 3600000, // 1 hour
-  max: 5, // 5 registrations per hour per IP
-  keyGenerator: (req) => req.ip || req.connection.remoteAddress
-});
-
-function assessBotRisk(email, username, ip) {
-  let riskScore = 0;
-
-  // 1. Username patterns
-  const botPatterns = /bot|admin|test|user\d{6,}|xxx|spam|hack|root|system/i;
-  if (botPatterns.test(username)) {
-    riskScore += 25;
-    console.log(`[AntiBot] Username red flag: ${username}`);
-  }
-
-  // 2. Disposable email check
-  const disposableDomains = [
-    'tempmail', '10minutemail', 'mailinator', 'guerrillamail',
-    'throwaway', 'yopmail', 'fake', 'trashmail', 'sharklasers'
-  ];
-  const emailDomain = email.split('@')[1];
-  if (disposableDomains.some(d => emailDomain.includes(d))) {
-    riskScore += 30;
-    console.log(`[AntiBot] Disposable email: ${emailDomain}`);
-  }
-
-  // 3. Email patterns
-  if (!/^[^@]+@[^@]+\.[^@]{2,}$/.test(email)) {
-    riskScore += 15;
-  }
-  if (email.includes('+')) {
-    riskScore += 10;  // +tag emails often used for spam
-  }
-
-  // 4. Username entropy (too simple)
-  const uniqueChars = new Set(username.toLowerCase()).size;
-  if (uniqueChars < 3) {
-    riskScore += 20;  // "aaa" or "111" - obviously a bot
-  }
-
-  return riskScore;
-}
-
-// registerUser and validateUsername (below) are deployed but never called from the client —
-// the live signup path is doRegister() in index.html, which creates the Firebase Auth user
-// directly and claims the username via the usernames/ transaction, with none of the anti-bot
-// risk scoring or IP throttling these two implement. Left defined rather than deleted: this is
-// real, working anti-abuse logic that duplicates none of the moderation fixes made elsewhere
-// today, and could be wired up later without rewriting it. If genuinely not wanted, both are
-// safe to remove — nothing else calls exports.registerUser or exports.validateUsername.
-exports.registerUser = functions.https.onCall(async (data, context) => {
-  const uid = context.auth?.uid;
-  const email = (data.email || '').trim().toLowerCase();
-  const username = (data.username || '').trim();
-  const ip = context.rawRequest?.ip || 'unknown';
-
-  if (!uid) {
-    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
-  }
-
-  if (!email || !username) {
-    throw new functions.https.HttpsError(
-      'invalid-argument',
-      'Email and username are required'
-    );
-  }
-
-  // Validate email format
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(email)) {
-    throw new functions.https.HttpsError(
-      'invalid-argument',
-      'Please enter a valid email address'
-    );
-  }
-
-  // Anti-bot risk assessment
-  const riskScore = assessBotRisk(email, username, ip);
-  if (riskScore >= 50) {
-    console.log(`[AntiBot] High risk signup - score: ${riskScore}, user: ${username}, email: ${email}`);
-    throw new functions.https.HttpsError(
-      'permission-denied',
-      'Unable to create account. Please check your information and try again.'
-    );
-  }
-
-  // Check IP-based signup rate (prevent account farms)
-  const signupCount = await trackIPSignup(ip);
-  if (signupCount > 5) {
-    console.log(`[IPBlock] IP ${ip} exceeded signup limit: ${signupCount} attempts`);
-    throw new functions.https.HttpsError(
-      'resource-exhausted',
-      'Too many accounts from this network. Try again in 1 hour.'
-    );
-  }
-
-  // Validate username
-  await validateUsername(username);
-
-  // Create user record in database
-  const userData = {
-    email: email,
-    username: username,
-    createdAt: admin.database.ServerValue.TIMESTAMP,
-    pts: 0,
-    totalMissionsDone: 0,
-    missionsDate: getIsraelDate(),
-    completedMissionsToday: {},
-    verified: false,
-    blocked: false
-  };
-
-  // Store username mapping for deduplication
-  const updates = {};
-  updates[`users/${uid}`] = userData;
-  updates[`usernames/${uid}`] = username.toLowerCase();
-  // Public leaderboard entry (only non-sensitive fields)
-  updates[`leaderboard/${uid}`] = { username: username, pts: 0, missions: 0 };
-
-  await db.ref().update(updates);
-
-  return {
-    success: true,
-    message: 'User registered. Please verify your email.',
-    uid: uid
-  };
-});
-
-// ══════════════════════════════════════════════════════════════════
-// VERIFY EMAIL
-// ══════════════════════════════════════════════════════════════════
-
-exports.verifyEmail = functions.https.onCall(async (data, context) => {
-  const uid = context.auth?.uid;
-
-  if (!uid) {
-    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
-  }
-
-  if (!context.auth.token.email_verified) {
-    throw new functions.https.HttpsError(
-      'permission-denied',
-      'Please verify your email through the link sent to your inbox'
-    );
-  }
-
-  // Update user as verified
-  await db.ref(`users/${uid}`).update({
-    verified: true,
-    verifiedAt: admin.database.ServerValue.TIMESTAMP
-  });
-
-  return { success: true, message: 'Email verified successfully' };
-});
 
 // ══════════════════════════════════════════════════════════════════
 // MISSION COMPLETION - ATOMIC, IDEMPOTENT, SERVER-SIDE VERIFICATION
@@ -823,7 +462,7 @@ exports.completeMission = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError('not-found', 'User not found');
   }
 
-  if (userData.blocked === true) {
+  if (await isUserBlocked(uid)) {
     throw new functions.https.HttpsError('permission-denied', 'Account blocked');
   }
 
@@ -1068,15 +707,29 @@ exports.unfollowUser = functions.https.onCall(async (data, context) => {
 // REPORT USER - WITH SAFETY CHECKS
 // ══════════════════════════════════════════════════════════════════
 
+// Guests (anonymous accounts) can report -- required for UGC moderation in a guest-only app. Anonymous sign-in is free and
+// unlimited, so an anonymous report is stored for manual review only: it never counts toward the automatic post auto-hide
+// or the strike / auto-block escalation below (otherwise anyone could mint accounts and get a real user banned).
+// Per-uid caps: REPORT_DAILY_CAP reports per UTC day, one report per target per day (plus the older 5-per-hour check).
+const REPORT_DAILY_CAP = 20;
 exports.reportUser = functions.https.onCall(async (data, context) => {
+  data = data || {};
   const uid = context.auth?.uid;
   const reportedUid = data.reportedUid;
   const reason = data.reason;  // 'harassment', 'spam', 'abuse', 'inappropriate'
-  const details = (data.details || '').trim().substring(0, 500);
+  const details = (typeof data.details === 'string' ? data.details : '').trim().substring(0, 500);
   const postId = data.postId ? String(data.postId).slice(0, 60) : null;
+  const roomCode = (typeof data.roomCode === 'string' && isValidRoomCode(data.roomCode)) ? data.roomCode : null;
+  const anon = isAnonymousCaller(context);
 
-  if (!uid || isAnonymousCaller(context)) {
+  if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+  if (!isValidDbKey(reportedUid)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid user');
+  }
+  if (postId !== null && !isValidDbKey(postId)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid post');
   }
 
   if (uid === reportedUid) {
@@ -1117,6 +770,24 @@ exports.reportUser = functions.https.onCall(async (data, context) => {
     );
   }
 
+  // Daily per-uid cap + one report per target per day. Stored under rateLimits/ (server-only); the record resets each
+  // UTC day, so it never holds more than REPORT_DAILY_CAP targets.
+  const day = new Date().toISOString().slice(0, 10);
+  let dupTarget = false;
+  const quota = await db.ref(`rateLimits/reports/${uid}`).transaction(cur => {
+    const c = (cur && cur.day === day) ? cur : { day, count: 0, targets: {} };
+    const targets = c.targets || {};
+    if (targets[reportedUid]) { dupTarget = true; return; }   // abort: already reported this target today
+    dupTarget = false;
+    if ((c.count || 0) >= REPORT_DAILY_CAP) return;           // abort: daily cap reached
+    targets[reportedUid] = true;
+    return { day, count: (c.count || 0) + 1, targets };
+  });
+  if (!quota.committed) {
+    if (dupTarget) return { success: true, duplicate: true };
+    throw new functions.https.HttpsError('resource-exhausted', 'Too many reports today. Please try again tomorrow.');
+  }
+
   // Create report
   const reportRef = db.ref('reports').push();
   const reportData = {
@@ -1128,9 +799,45 @@ exports.reportUser = functions.https.onCall(async (data, context) => {
     status: 'pending'
   };
   if (postId) reportData.postId = postId;
+  if (roomCode) reportData.roomCode = roomCode;
+  if (anon) reportData.byAnon = true;
   await reportRef.set(reportData);
 
-  console.log(`[Report] ${uid} reported ${reportedUid} for ${reason}`);
+  if (anon) {
+    console.log(`[Report] guest ${uid} reported ${reportedUid} for ${reason}${roomCode ? ' (room: ' + roomCode + ')' : ''} -- manual review only`);
+    return { success: true, reportId: reportRef.key };
+  }
+
+  // Auto-hide post after 3 unique reports
+  if (postId) {
+    const postReports = await db.ref('reports').orderByChild('postId').equalTo(postId).once('value');
+    const uniqueReporters = new Set();
+    postReports.forEach(c => { if (!c.val().byAnon) uniqueReporters.add(c.val().byUid); });
+    if (uniqueReporters.size >= 3) {
+      await db.ref(`feed/${postId}/moderationFlaggedAt`).set(admin.database.ServerValue.TIMESTAMP);
+    }
+  }
+
+  // Escalation: count total reports against user in last 30 days
+  const userReports = await db.ref('reports').orderByChild('reportedUid').equalTo(reportedUid).once('value');
+  let recentCount = 0;
+  const thirtyDaysAgo = Date.now() - 30 * 86400000;
+  userReports.forEach(c => { if (!c.val().byAnon && (c.val().createdAt || 0) > thirtyDaysAgo) recentCount++; });
+
+  const userSnap = await db.ref(`users/${reportedUid}`).once('value');
+  const userData = userSnap.val() || {};
+  const strikes = userData.moderationStrikes || 0;
+
+  if (recentCount >= 10 && strikes < 1) {
+    await db.ref(`users/${reportedUid}`).update({ moderationStrikes: 1, moderationWarningAt: admin.database.ServerValue.TIMESTAMP });
+    await writeNotification(reportedUid, 'moderation_warning', null, null, {});
+  } else if (recentCount >= 20 && strikes < 2) {
+    await db.ref(`users/${reportedUid}`).update({ moderationStrikes: 2, blocked: true, blockedUntil: Date.now() + 7 * 86400000 });
+  } else if (recentCount >= 30 && strikes < 3) {
+    await db.ref(`users/${reportedUid}`).update({ moderationStrikes: 3, blocked: true, blockedUntil: 0 });
+  }
+
+  console.log(`[Report] ${uid} reported ${reportedUid} for ${reason}${postId ? ' (post: ' + postId + ')' : ''}`);
   return { success: true, reportId: reportRef.key };
 });
 
@@ -1138,12 +845,15 @@ exports.reportUser = functions.https.onCall(async (data, context) => {
 // BLOCK USER
 // ══════════════════════════════════════════════════════════════════
 
+const BLOCK_LIST_CAP = 500;
 exports.blockUser = functions.https.onCall(async (data, context) => {
+  data = data || {};
   const uid = context.auth?.uid;
   const blockedUid = data.blockedUid;
-  const blockedUsername = data.blockedUsername ? String(data.blockedUsername).slice(0, 30) : 'Player';
+  const blockedUsername = (data.blockedUsername && typeof data.blockedUsername === 'string') ? data.blockedUsername.slice(0, 30) : 'Player';
 
-  if (!uid || isAnonymousCaller(context)) {
+  // Guests may block (UGC requirement). The list is the caller's own; it is capped at BLOCK_LIST_CAP entries.
+  if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
   if (!isValidDbKey(blockedUid)) {
@@ -1160,7 +870,15 @@ exports.blockUser = functions.https.onCall(async (data, context) => {
       'Too many requests. Please wait a moment.'
     );
   }
+  if (await checkActionRateLimit(uid, 'block', 20)) {
+    throw new functions.https.HttpsError('resource-exhausted', 'Too many requests. Please wait a moment.');
+  }
   await addAbuseScore(uid, 1, 'block');
+
+  const listSnap = await db.ref(`userBlocked/${uid}`).once('value');
+  if (!listSnap.child(blockedUid).exists() && listSnap.numChildren() >= BLOCK_LIST_CAP) {
+    throw new functions.https.HttpsError('resource-exhausted', 'Block list is full. Unblock someone first.');
+  }
 
   // Add to blocked list (name kept alongside timestamp so the client's blocked-list UI can show
   // who this is without a separate lookup)
@@ -1182,10 +900,11 @@ exports.blockUser = functions.https.onCall(async (data, context) => {
 // ══════════════════════════════════════════════════════════════════
 
 exports.unblockUser = functions.https.onCall(async (data, context) => {
+  data = data || {};
   const uid = context.auth?.uid;
   const blockedUid = data.blockedUid;
 
-  if (!uid || isAnonymousCaller(context)) {
+  if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
   if (!isValidDbKey(blockedUid)) {
@@ -1930,15 +1649,16 @@ async function submitCommentImpl(uid, postId, rawText, parentId) {
     throw new functions.https.HttpsError('invalid-argument', '@mentions are not yet supported');
   }
 
-  // Check abuse
   if ((await checkAbuseScore(uid)).blocked) {
     throw new functions.https.HttpsError(
       'permission-denied',
       'Too many comments. Please wait a moment.'
     );
   }
+  if (await checkActionRateLimit(uid, 'comment', 10)) {
+    throw new functions.https.HttpsError('resource-exhausted', 'Slow down — max 10 comments per minute.');
+  }
 
-  // Verify content
   if (hasHarmfulContent(text)) {
     throw new functions.https.HttpsError('permission-denied', 'Comment contains prohibited content');
   }
@@ -2136,13 +1856,12 @@ exports.unlikeCommentImpl = unlikeCommentImpl; // exposed only for the test scri
 // ══════════════════════════════════════════════════════════════════
 
 exports.updatePostMedia = functions
-  .runWith({ secrets: [bunnyApiKey], timeoutSeconds: 120, memory: '1GB' })
+  .runWith({ timeoutSeconds: 120, memory: '1GB' })
   .https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
   const postId = typeof data.postId === 'string' ? data.postId : '';
-  let mediaUrl = data.mediaUrl ? String(data.mediaUrl).slice(0, 600) : null;
+  const mediaUrl = data.mediaUrl ? String(data.mediaUrl).slice(0, 600) : null;
   const mediaType = (data.mediaType === 'image' || data.mediaType === 'video') ? data.mediaType : null;
-  const bunnyGuid = data.bunnyGuid ? String(data.bunnyGuid).slice(0, 100) : null;
 
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
@@ -2158,36 +1877,6 @@ exports.updatePostMedia = functions
     throw new functions.https.HttpsError('permission-denied', 'Cannot update this post');
   }
 
-  // Same pixel-content check as createFeedPost -- see checkImageSafety/checkVideoSafety.
-  const mediaCheck = mediaType === 'image'
-    ? await checkImageSafety(mediaUrl)
-    : await checkVideoSafety(bunnyGuid, bunnyApiKey.value());
-  if (!mediaCheck.safe) {
-    if (mediaCheck.reason === 'still_processing') {
-      throw new functions.https.HttpsError('deadline-exceeded', 'Your video is still processing -- please try posting again in a moment');
-    }
-    // A dedicated code, not 'invalid-argument' -- that's already used above for "Media is
-    // required", and the client wants to tell "your content was blocked" apart from "you sent a
-    // malformed request" so it can show the right message for each (see submitUploadVideo's/
-    // uploadMissionFile's catch in index.html). 'permission-denied' was ruled out too -- it's
-    // already "not your post" here (and "caption blocked"/"rate limited" in createFeedPost).
-    throw new functions.https.HttpsError('failed-precondition', 'Media contains content that violates our guidelines');
-  }
-  // See the matching comment in createFeedPost.
-  _enforceVideoDurationLimit(mediaType, mediaCheck.duration);
-  // See the matching comment in createFeedPost -- the client's guessed target resolution 404s
-  // forever if the source video was recorded below it. Use what checkVideoSafety found actually
-  // exists instead.
-  if (mediaType === 'video' && bunnyGuid && mediaCheck.resolutions && mediaCheck.resolutions.length) {
-    mediaUrl = `https://${BUNNY_CDN_HOST}/${bunnyGuid}/play_${_bestBunnyResolution(mediaCheck.resolutions)}.mp4`;
-  }
-
-  // Attaching real media here (e.g. mission "proof" video/photo added after the post already
-  // exists) is exactly as unmoderated as a fresh upload -- route it through the same
-  // admin-approval gate createFeedPost posts get, rather than letting it go public unreviewed.
-  // status must move back to 'pending' here too, not just approved:false -- the post may
-  // already be 'verified' from before media was attached (e.g. a completed mission post),
-  // and the admin pending-uploads list queries on status, not approved.
   const updates = {
     mediaURL: mediaUrl,
     mediaType: mediaType,
@@ -2195,7 +1884,6 @@ exports.updatePostMedia = functions
     approved: false,
     status: 'pending'
   };
-  if (bunnyGuid) updates.bunnyGuid = bunnyGuid;
   await db.ref(`feed/${postId}`).update(updates);
 
   return { success: true };
@@ -2206,13 +1894,11 @@ exports.updatePostMedia = functions
 // ══════════════════════════════════════════════════════════════════
 
 exports.batchVerifyPosts = functions
-  .runWith({ secrets: [bunnyApiKey] })
   .pubsub.schedule('every 24 hours').onRun(async (context) => {
   const snap = await db.ref('feed').once('value');
   let verified = 0, rejected = 0;
 
   const updates = {};
-  const bunnyGuids = [];
   const storageUrls = [];
 
   snap.forEach(child => {
@@ -2222,7 +1908,6 @@ exports.batchVerifyPosts = functions
     const checkText = (post.caption || '') + (post.username || '') + (post.missionTitle || '');
     if (hasHarmfulContent(checkText)) {
       updates[`feed/${child.key}`] = null;
-      if (post.bunnyGuid) bunnyGuids.push(post.bunnyGuid);
       if (post.mediaURL) storageUrls.push(post.mediaURL);
       if (post.thumbnailURL) storageUrls.push(post.thumbnailURL);
       rejected++;
@@ -2236,9 +1921,6 @@ exports.batchVerifyPosts = functions
         return newCount;
       });
     } else {
-      // This is the actual "approve" outcome -- without it, status never leaves 'pending' and
-      // the feed UI (index.html's "Pending"/"Verified" tag) shows every post as pending forever,
-      // regardless of how long ago it actually passed the check below.
       if (post.status !== 'verified') updates[`feed/${child.key}/status`] = 'verified';
       verified++;
     }
@@ -2246,17 +1928,12 @@ exports.batchVerifyPosts = functions
 
   if (Object.keys(updates).length > 0) {
     await db.ref().update(updates);
-    // free the deleted posts' hosted media too (best-effort — never block the batch)
-    if (bunnyGuids.length) {
-      const key = bunnyApiKey.value();
-      await Promise.allSettled(bunnyGuids.map(g => bunnyDeleteVideo(g, key)));
-    }
     if (storageUrls.length) {
       await Promise.allSettled(storageUrls.map(u => deleteFirebaseStorageUrl(u)));
     }
   }
 
-  console.log(`[Batch Verify] Verified: ${verified}, Rejected: ${rejected}, Bunny cleaned: ${bunnyGuids.length}`);
+  console.log(`[Batch Verify] Verified: ${verified}, Rejected: ${rejected}`);
   return { verified, rejected };
 });
 
@@ -2265,12 +1942,10 @@ exports.batchVerifyPosts = functions
 // ══════════════════════════════════════════════════════════════════
 
 exports.cleanupOldPosts = functions
-  .runWith({ secrets: [bunnyApiKey] })
   .pubsub.schedule('0 3 * * 0').timeZone('Asia/Jerusalem').onRun(async (context) => {
   // Disabled 2026-08-01 per explicit request: posts/videos are no longer auto-deleted after
-  // 30 days, neither from feed/ nor from Bunny. Left the weekly trigger and secret binding in
-  // place (harmless no-op) rather than removing the function, in case a different retention
-  // policy replaces this later.
+  // 30 days. Left the weekly trigger in place (harmless no-op) rather than removing the
+  // function, in case a different retention policy replaces this later.
   const deleted = 0;
   console.log('[Cleanup] Disabled — no posts deleted (auto-deletion turned off).');
   return { deleted };
@@ -2927,177 +2602,6 @@ exports.searchHashtags = functions.https.onCall(async (data, context) => {
 });
 
 // ══════════════════════════════════════════════════════════════════
-// COMPRESS UPLOADED VIDEOS - Storage Trigger
-// ══════════════════════════════════════════════════════════════════
-
-exports.compressUploadedVideo = functions.storage
-  .object()
-  .onFinalize(async (object) => {
-    // Lazy-loaded here (not at module top level) so the heavy fluent-ffmpeg dependency
-    // only costs cold-start time for THIS trigger, not every other function in this file.
-    const ffmpeg = require('fluent-ffmpeg');
-    const path = require('path');
-    const os = require('os');
-    const fs = require('fs');
-    const bucket = admin.storage().bucket();
-    const filePath = object.name;
-
-    // Only process videos in missions/ folder
-    if (!filePath.startsWith('missions/')) return;
-    if (!object.contentType || !object.contentType.startsWith('video/')) return;
-
-    const fileName = path.basename(filePath);
-    const tmpDir = os.tmpdir();
-    const localPath = path.join(tmpDir, `orig_${fileName}`);
-    const compressedPath = path.join(tmpDir, `comp_${fileName}.mp4`);
-    const thumbnailPath = path.join(tmpDir, `thumb_${fileName}.jpg`);
-
-    try {
-      console.log(`[Compress] Starting: ${fileName} (${object.size} bytes)`);
-
-      // Download original file
-      await bucket.file(filePath).download({ destination: localPath });
-
-      // Compress video with FFmpeg
-      await new Promise((resolve, reject) => {
-        ffmpeg(localPath)
-          .outputOptions([
-            '-vcodec libh264',
-            '-crf 23',
-            '-b:v 2500k',
-            '-maxrate 4000k',
-            '-bufsize 8000k',
-            '-vf scale=1280:720:force_original_aspect_ratio=decrease',
-            '-c:a aac',
-            '-b:a 128k',
-            '-movflags +faststart'
-          ])
-          .output(compressedPath)
-          .on('end', () => {
-            console.log(`[Compress] Video compressed: ${fileName}`);
-            resolve();
-          })
-          .on('error', (err) => {
-            console.error(`[Compress] FFmpeg error:`, err);
-            reject(err);
-          })
-          .run();
-      });
-
-      // Generate thumbnail from video
-      await new Promise((resolve, reject) => {
-        ffmpeg(localPath)
-          .screenshot({
-            timestamps: ['1'],
-            filename: `thumb_${fileName}.jpg`,
-            folder: tmpDir,
-            size: '280x498'
-          })
-          .on('end', () => {
-            console.log(`[Compress] Thumbnail generated: ${fileName}`);
-            resolve();
-          })
-          .on('error', (err) => {
-            console.error(`[Compress] Thumbnail error:`, err);
-            reject(err);
-          });
-      });
-
-      // Upload compressed video
-      const compressedDestination = `compressed/${fileName}`;
-      await bucket.upload(compressedPath, {
-        destination: compressedDestination,
-        metadata: {
-          contentType: 'video/mp4',
-          metadata: {
-            original: filePath,
-            compressed: true
-          }
-        }
-      });
-      console.log(`[Compress] Uploaded compressed: ${compressedDestination}`);
-
-      // Upload thumbnail
-      const thumbDestination = `thumbnails/thumb_${fileName}.jpg`;
-      await bucket.upload(thumbnailPath, {
-        destination: thumbDestination,
-        metadata: {
-          contentType: 'image/jpeg',
-          metadata: {
-            videoFile: fileName
-          }
-        }
-      });
-      console.log(`[Compress] Uploaded thumbnail: ${thumbDestination}`);
-
-      // Verify ownership and update post with compressed URLs
-      const postId = object.metadata?.postId;
-      const uploaderId = object.metadata?.userId;
-      if (postId && uploaderId) {
-        // Verify post exists and belongs to uploader
-        const postSnap = await db.ref(`feed/${postId}`).once('value');
-        const post = postSnap.val();
-
-        if (!post) {
-          console.error(`[Compress] Post ${postId} not found`);
-          return;
-        }
-
-        if (post.uid !== uploaderId) {
-          console.error(`[Compress] Ownership mismatch: post uid ${post.uid} vs uploader ${uploaderId}`);
-          return;
-        }
-
-        const bucketName = bucket.name;
-        const compressedUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/compressed%2F${encodeURIComponent(fileName)}?alt=media`;
-        const thumbUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/thumbnails%2Fthumb_${encodeURIComponent(fileName)}.jpg?alt=media`;
-
-        await db.ref(`feed/${postId}`).update({
-          mediaURL: compressedUrl,
-          thumbnailURL: thumbUrl,
-          status: 'verified',
-          compressedAt: admin.database.ServerValue.TIMESTAMP
-        });
-        console.log(`[Compress] Updated post ${postId} with compressed URLs`);
-      } else {
-        console.error(`[Compress] Missing postId or userId in metadata for ${fileName}`);
-      }
-
-      // Cleanup temp files
-      if (fs.existsSync(localPath)) fs.unlinkSync(localPath);
-      if (fs.existsSync(compressedPath)) fs.unlinkSync(compressedPath);
-      if (fs.existsSync(thumbnailPath)) fs.unlinkSync(thumbnailPath);
-
-      // The original pre-compression upload is superseded by the compressed copy the post now
-      // points at -- nothing ever reads it again, so keeping it in Storage was pure waste.
-      await bucket.file(filePath).delete().catch(() => {});
-
-      console.log(`[Compress] Complete: ${fileName} - Original: ${object.size} bytes`);
-
-    } catch (error) {
-      console.error(`[Compress] Error processing ${fileName}:`, error);
-
-      // Mark post as failed
-      const postId = object.metadata?.postId;
-      if (postId) {
-        await db.ref(`feed/${postId}`).update({
-          status: 'compression_failed',
-          error: error.message
-        });
-      }
-
-      // Cleanup
-      [localPath, compressedPath, thumbnailPath].forEach(p => {
-        if (fs.existsSync(p)) {
-          try { fs.unlinkSync(p); } catch(e) {}
-        }
-      });
-
-      throw error;
-    }
-  });
-
-// ══════════════════════════════════════════════════════════════════
 // DELETE ACCOUNT - SERVER-SIDE ONLY
 // ══════════════════════════════════════════════════════════════════
 
@@ -3288,12 +2792,11 @@ exports.sendMessage = functions.https.onCall(async (data, context) => {
   if (!toUid || toUid === uid || !isValidDbKey(toUid)) {
     throw new functions.https.HttpsError('invalid-argument', 'Invalid recipient');
   }
-  // This was the one messaging write endpoint with no abuse-score gate at all -- comments, room
-  // chat, likes, follows... everything else already has one. A DM flood is a much more direct,
-  // personal "issue in the chat" than a room one: it lands one-on-one in a specific person's inbox
-  // rather than a shared room, with no other member around to see it happening.
   if ((await checkAbuseScore(uid)).blocked) {
     throw new functions.https.HttpsError('permission-denied', 'Too many messages. Please wait a moment.');
+  }
+  if (await checkActionRateLimit(uid, 'dm', 10)) {
+    throw new functions.https.HttpsError('resource-exhausted', 'Slow down — max 10 messages per minute.');
   }
   if (isImg) {
     if (img.length >= 600) {
@@ -3375,7 +2878,7 @@ exports.markChatRead = functions.https.onCall(async (data, context) => {
 // STEP 2 (cont.) — server-side moderation for the remaining direct-write
 // paths: general feed uploads, room posts, room chat, room mission text.
 // Same shape as submitComment/sendMessage above: client uploads media
-// first (Bunny/Storage, already secured), then calls one of these to
+// first (Storage, already secured), then calls one of these to
 // write the DB record so hasHarmfulContent() runs server-side and can't
 // be bypassed. RTDB rules for feed/$postId, rooms/.../chat/$mid and
 // rooms/.../posts/$pid now require data.exists() (or .write:false for
@@ -3383,7 +2886,7 @@ exports.markChatRead = functions.https.onCall(async (data, context) => {
 // ══════════════════════════════════════════════════════════════════
 
 exports.createFeedPost = functions
-  .runWith({ secrets: [bunnyApiKey], timeoutSeconds: 120, memory: '1GB' })
+  .runWith({ timeoutSeconds: 120, memory: '1GB' })
   .https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
   if (!uid || isAnonymousCaller(context)) {
@@ -3391,17 +2894,13 @@ exports.createFeedPost = functions
   }
 
   const caption = String(data.caption || '').trim().slice(0, 200);
-  let mediaURL = data.mediaURL ? String(data.mediaURL).slice(0, 600) : null;
+  const mediaURL = data.mediaURL ? String(data.mediaURL).slice(0, 600) : null;
   const mediaType = (data.mediaType === 'image' || data.mediaType === 'video') ? data.mediaType : null;
-  const bunnyGuid = data.bunnyGuid ? String(data.bunnyGuid).slice(0, 100) : null;
   const VALID_MUSIC = ['chill', 'happy', 'dreamy', 'hype'];
   const music = data.music && VALID_MUSIC.includes(String(data.music)) ? String(data.music) : null;
   const textOverlays = mediaType === 'video' ? sanitizeTextOverlays(data.textOverlays) : null;
   const roomCodeRaw = data.roomCode ? String(data.roomCode).trim() : null;
   const roomCode = (roomCodeRaw && isValidRoomCode(roomCodeRaw)) ? roomCodeRaw : null;
-  // שחר: uploading from inside a room used to ALWAYS also post to the main feed, no way to opt
-  // out. Only meaningful with a roomCode -- a normal upload has no room to keep it out of, so
-  // this can't accidentally suppress the main-feed post for anyone who isn't posting from a room.
   const postToFeed = !roomCode || data.postToFeed !== false;
 
   if (!mediaURL || !mediaType) {
@@ -3411,39 +2910,14 @@ exports.createFeedPost = functions
   if ((await checkAbuseScore(uid)).blocked) {
     throw new functions.https.HttpsError('permission-denied', 'Too many uploads. Please wait a moment.');
   }
+  if (await checkActionRateLimit(uid, 'feed_post', 5)) {
+    throw new functions.https.HttpsError('resource-exhausted', 'Slow down — max 5 uploads per minute.');
+  }
 
   if (hasHarmfulContent(caption)) {
     throw new functions.https.HttpsError('permission-denied', 'Caption contains prohibited content');
   }
 
-  // Pixel-content check -- text keyword filtering above never looks at what's actually in the
-  // image/video itself. See checkImageSafety/checkVideoSafety for the fail-open-on-infra-error /
-  // fail-closed-on-detection reasoning.
-  const mediaCheck = mediaType === 'image'
-    ? await checkImageSafety(mediaURL)
-    : await checkVideoSafety(bunnyGuid, bunnyApiKey.value());
-  if (!mediaCheck.safe) {
-    if (mediaCheck.reason === 'still_processing') {
-      throw new functions.https.HttpsError('deadline-exceeded', 'Your video is still processing -- please try posting again in a moment');
-    }
-    // Dedicated code, not 'invalid-argument' (already "Media is required" above) or
-    // 'permission-denied' (already "caption blocked" and "rate limited" above) -- the client
-    // checks specifically for this one to show its own clean "content blocked" message instead
-    // of dumping this raw message into a generic error toast (see submitUploadVideo's catch).
-    throw new functions.https.HttpsError('failed-precondition', 'Media contains content that violates our guidelines');
-  }
-  // 2-minute cap (שחר) -- the client already blocks this before upload, this is the real gate.
-  // 'out-of-range' is a dedicated code (not reused from any check above) so the client can show
-  // its own clean "video too long" message instead of the generic upload-failed one.
-  _enforceVideoDurationLimit(mediaType, mediaCheck.duration);
-  // The client can't know which renditions Bunny will actually generate -- it uploads and asks
-  // to post in the same breath, before transcoding has even started, so it has to guess a target
-  // resolution (was hardcoded to 1080p). Bunny never generates anything above the source video's
-  // own resolution, so that guess 404s forever for any video recorded below it. checkVideoSafety
-  // just waited for real transcoding to finish and knows what actually exists -- use that instead.
-  if (mediaType === 'video' && bunnyGuid && mediaCheck.resolutions && mediaCheck.resolutions.length) {
-    mediaURL = `https://${BUNNY_CDN_HOST}/${bunnyGuid}/play_${_bestBunnyResolution(mediaCheck.resolutions)}.mp4`;
-  }
 
   await addAbuseScore(uid, 3, 'feed_post');
 
@@ -3456,9 +2930,6 @@ exports.createFeedPost = functions
     throw new functions.https.HttpsError('permission-denied', 'Account blocked');
   }
 
-  // null when postToFeed is false -- a room-only post, per the new prompt (askPostToFeed in
-  // index.html). Always created for a non-room upload (postToFeed is forced true above when
-  // there's no roomCode at all).
   let postRef = null;
   if (postToFeed) {
     postRef = db.ref('feed').push();
@@ -3468,7 +2939,6 @@ exports.createFeedPost = functions
       caption: caption,
       mediaURL: mediaURL,
       mediaType: mediaType,
-      bunnyGuid: bunnyGuid,
       timestamp: admin.database.ServerValue.TIMESTAMP,
       views: 0,
       likes: 0,
@@ -3495,19 +2965,8 @@ exports.createFeedPost = functions
           mediaType: mediaType,
           at: admin.database.ServerValue.TIMESTAMP
         };
-        // Tag with the room's current mission session, so switching missions can filter it in/out.
         if (typeof seqSnap.val() === 'number') roomPost.missionSeq = seqSnap.val();
-        // Only known for videos, and only when the safety check actually got as far as
-        // downloading/transcoding it (not on the checkFailed fail-open path) -- duration filters
-        // in the room just won't match a post that's missing this, same as any optional field.
-        if (mediaType === 'video' && typeof mediaCheck.duration === 'number') {
-          roomPost.duration = mediaCheck.duration;
-        }
         if (textOverlays) roomPost.textOverlays = textOverlays;
-        // Reverse link (feedPostId) plus the forward one written onto the feed post right below --
-        // without BOTH directions, adminDeletePost has no way to find this copy at all when someone
-        // deletes the feed post: confirmed live that a "removed" video stayed fully visible in its
-        // room forever, since the two records share nothing to look the other one up by.
         if (postRef) roomPost.feedPostId = postRef.key;
         const roomPostRef = await db.ref(`rooms/${roomCode}/posts`).push(roomPost);
         if (postRef) {
@@ -3516,14 +2975,8 @@ exports.createFeedPost = functions
       }
     };
     if (postToFeed) {
-      // The main feed post above is a guaranteed fallback copy -- a room-post hiccup here (rare:
-      // a transient write failure; being banned isn't one, handled above) shouldn't fail the
-      // whole call over content that's already safely posted elsewhere.
       try { await postToRoom(); } catch (e) { console.error('[createFeedPost] room cross-post failed', e); }
     } else {
-      // postToFeed:false means this IS the only copy of the content -- unlike the case above,
-      // swallowing a failure here would silently lose it (uploaded to Bunny, passed moderation,
-      // visible nowhere). Let it throw like the feed-post write above does.
       await postToRoom();
     }
   }
@@ -3531,14 +2984,19 @@ exports.createFeedPost = functions
   return { success: true, postId: postRef ? postRef.key : null };
 });
 
+// Guests (anonymous accounts) can chat: the app is guest-only. Still requires a signed-in uid AND a live member record
+// in the room, a per-uid rate limit, the shared abuse budget, the content filter, and a room-level cap on stored messages.
+const ROOM_CHAT_KEEP = 200;        // newest messages kept per room
+const ROOM_CHAT_PRUNE_EVERY = 25;  // prune check runs every N messages (one read of the newest KEEP, then a bounded delete)
 exports.sendRoomChat = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
-  if (!uid || isAnonymousCaller(context)) {
+  if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
 
-  const roomCode = String(data.roomCode || '').trim();
-  const text = String(data.text || '').trim().slice(0, 300);
+  const roomCode = String((data && data.roomCode) || '').trim();
+  const rawText = (data && typeof data.text === 'string') ? data.text : '';
+  const text = rawText.trim().slice(0, 300);
 
   if (!roomCode || !isValidRoomCode(roomCode)) {
     throw new functions.https.HttpsError('invalid-argument', 'Room code required');
@@ -3546,37 +3004,61 @@ exports.sendRoomChat = functions.https.onCall(async (data, context) => {
   if (!text) {
     throw new functions.https.HttpsError('invalid-argument', 'Message is empty');
   }
-  // Every other write endpoint in this file (comments, likes, follows, feed posts...) is gated by
-  // the shared abuse-score budget -- this was the one write path a single user could hammer
-  // unlimited, no cooldown at all, unlike everywhere else. Matters more here than most: a busy
-  // room with 100 people means a flood from even one bad actor hits everyone's live listener at
-  // once (see roomOpen()'s .on('value') on rooms/{code}/chat client-side).
   if ((await checkAbuseScore(uid)).blocked) {
     throw new functions.https.HttpsError('permission-denied', 'Too many messages. Please wait a moment.');
+  }
+  if (await checkActionRateLimit(uid, 'room_chat', 10)) {
+    throw new functions.https.HttpsError('resource-exhausted', 'Slow down — max 10 messages per minute.');
   }
   if (hasHarmfulContent(text)) {
     throw new functions.https.HttpsError('invalid-argument', 'Message contains prohibited content');
   }
   await addAbuseScore(uid, 2, 'room_chat');
 
-  const [bannedSnap, userSnap] = await Promise.all([
+  const [bannedSnap, memberSnap, userSnap] = await Promise.all([
     db.ref(`rooms/${roomCode}/banned/${uid}`).once('value'),
+    db.ref(`rooms/${roomCode}/members/${uid}`).once('value'),
     db.ref(`users/${uid}`).once('value')
   ]);
   if (bannedSnap.val() === true) {
     throw new functions.https.HttpsError('permission-denied', 'You are banned from this room');
   }
-  const userData = userSnap.val();
-  if (!userData) {
-    throw new functions.https.HttpsError('not-found', 'User not found');
+  if (!memberSnap.exists()) {
+    throw new functions.https.HttpsError('permission-denied', 'Not a member of this room');
   }
+  const userData = userSnap.val();   // guests have no users/ record; a real account's record may carry an admin block
+  if (userData && userData.blocked === true && await isUserBlocked(uid)) {
+    throw new functions.https.HttpsError('permission-denied', 'Account blocked');
+  }
+  const memberName = (memberSnap.val() || {}).name;
+  const name = String((userData && userData.username) || memberName || 'Player').slice(0, 40);
 
   await db.ref(`rooms/${roomCode}/chat`).push({
     uid: uid,
-    name: userData.username || 'Player',
+    name: name,
     text: text,
     at: admin.database.ServerValue.TIMESTAMP
   });
+
+  // Bound the room's stored chat: rooms/{code}/chatN counts sends (server-only, no client write grant); every
+  // ROOM_CHAT_PRUNE_EVERY sends, everything older than the newest ROOM_CHAT_KEEP is removed. Best-effort.
+  try {
+    const n = await db.ref(`rooms/${roomCode}/chatN`).transaction(v => (Number(v) || 0) + 1);
+    const count = n.committed ? Number(n.snapshot.val()) : 0;
+    if (count > ROOM_CHAT_KEEP && count % ROOM_CHAT_PRUNE_EVERY === 0) {
+      const keep = await db.ref(`rooms/${roomCode}/chat`).orderByKey().limitToLast(ROOM_CHAT_KEEP).once('value');
+      let oldestKept = null;
+      keep.forEach(c => { if (oldestKept === null) oldestKept = c.key; });
+      if (oldestKept !== null && keep.numChildren() >= ROOM_CHAT_KEEP) {
+        const old = await db.ref(`rooms/${roomCode}/chat`).orderByKey().endBefore(oldestKept).limitToFirst(500).once('value');
+        const del = {};
+        old.forEach(c => { del[c.key] = null; });
+        if (Object.keys(del).length) await db.ref(`rooms/${roomCode}/chat`).update(del);
+      }
+    }
+  } catch (e) {
+    console.warn('[sendRoomChat] prune', roomCode, e.message);
+  }
 
   return { success: true };
 });
@@ -3587,7 +3069,7 @@ exports.sendRoomChat = functions.https.onCall(async (data, context) => {
 // client deletes. Host+mods only, same gate roomDeleteVideo's own rule uses for posts.
 exports.roomDeleteChatMessage = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
-  if (!uid || isAnonymousCaller(context)) {
+  if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
 
@@ -3618,6 +3100,10 @@ exports.setRoomMission = functions.https.onCall(async (data, context) => {
   const roomCode = String(data.roomCode || '').trim();
   if (!roomCode || !isValidRoomCode(roomCode)) {
     throw new functions.https.HttpsError('invalid-argument', 'Room code required');
+  }
+
+  if (await checkActionRateLimit(uid, 'room_mission', 5)) {
+    throw new functions.https.HttpsError('resource-exhausted', 'Slow down — max 5 mission changes per minute.');
   }
 
   const metaSnap = await db.ref(`rooms/${roomCode}/meta`).once('value');
@@ -3673,9 +3159,14 @@ exports.setRoomMission = functions.https.onCall(async (data, context) => {
     const targetSeq = Number(data.targetSeq);
     if (!Number.isInteger(targetSeq)) throw new functions.https.HttpsError('invalid-argument', 'targetSeq required');
     const exists = (await roomRef.child(`missions/${targetSeq}`).once('value')).exists();
-    if (!exists) throw new functions.https.HttpsError('not-found', 'Mission not found');
-    await roomRef.child(`missions/${targetSeq}/text`).set(mission);
-    if (meta.missionSeq === targetSeq) await roomRef.child('meta/mission').set(mission);
+    if (!exists && meta.missionSeq === targetSeq) {
+      await roomRef.child('meta/mission').set(mission);
+    } else if (!exists) {
+      throw new functions.https.HttpsError('not-found', 'Mission not found');
+    } else {
+      await roomRef.child(`missions/${targetSeq}/text`).set(mission);
+      if (meta.missionSeq === targetSeq) await roomRef.child('meta/mission').set(mission);
+    }
     await announce(data.announceText);
     return { success: true, changed: true };
   }
@@ -3745,12 +3236,48 @@ exports.getTopRooms = functions.https.onCall(async (data, context) => {
       name: String(meta.name || '').slice(0, 40),
       mission: String(meta.mission || '').slice(0, 140),
       hostName: String(meta.hostName || '').slice(0, 40),
-      memberCount: countsSnap.child(code).val() || 0
+      memberCount: countsSnap.child(code).val() || 0,
+      private: !!meta.private
     };
-  }).filter(r => r.name || r.mission || r.hostName);   // meta gone (room deleted) but counter hadn't caught up yet
+  }).filter(r => (r.name || r.mission || r.hostName) && !r.private);   // meta gone (room deleted) but counter hadn't caught up yet
 
   return { rooms: list };
 });
+
+// ── roomList/{code}: the public landing list (written once by the creating client, see the roomList rules) ──
+// The server owns c (member count) and g (current game type) on it. Every write here is a transaction that
+// only touches an entry that already exists: a missing entry (private room, deleted room) stays missing.
+// Returning null when cur is null is deliberate: the first run of a transaction can see an uncached null, and
+// returning undefined there would abort without ever asking the server; null re-runs with the real value.
+async function roomListPatch(roomCode, patch) {
+  if (!isValidRoomCode(roomCode)) return;
+  await db.ref(`roomList/${roomCode}`).transaction(cur => {
+    if (cur === null || typeof cur !== 'object') return cur;
+    const next = Object.assign({}, cur);
+    Object.keys(patch).forEach(k => { if (patch[k] === null || patch[k] === undefined) delete next[k]; else next[k] = patch[k]; });
+    return next;
+  });
+}
+async function roomListSyncCount(roomCode, count) {
+  if (count === undefined) count = (await db.ref(`rooms/${roomCode}/members`).once('value')).numChildren();
+  await roomListPatch(roomCode, { c: count });
+}
+
+// Room names. Same character rule as rooms/$code/meta/name in FIREBASE_RULES_PRODUCTION.json (1-24 UTF-16 units,
+// none of . # $ / [ ], no leading/trailing/double space), plus what the rules regex cannot express: no control or
+// invisible format characters (bidi overrides, zero-width), and whitespace already collapsed. The client must send
+// roomNameNormalize(name) so a legitimate name never differs from its normalized form.
+const ROOM_NAME_MAX = 24;
+function roomNameNormalize(s) {
+  return String(s == null ? '' : s).replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim();
+}
+function roomNameProblem(name) {
+  if (typeof name !== 'string' || !name) return 'empty';
+  if (name.length > ROOM_NAME_MAX) return 'too-long';
+  if (/[.#$/\[\]]/.test(name)) return 'bad-chars';
+  if (roomNameNormalize(name) !== name) return 'bad-spacing';
+  return null;
+}
 
 // roomMemberCounts/{code} is the maintained index getTopRooms reads instead of scanning rooms/ --
 // see its own comment. Kept in sync by these two triggers rather than derived from
@@ -3773,6 +3300,9 @@ exports.onRoomMemberJoined = functions.database
     if (hostSnap.val() === joinedUid) {
       await db.ref(`rooms/${roomCode}/meta/hostAwaySince`).remove().catch(() => {});
     }
+    // The landing list's member count: set to the real count (not +1), since the creator's member record is
+    // written in the same update as the list entry.
+    await roomListSyncCount(roomCode).catch(e => console.error('[onRoomMemberJoined] roomList count', roomCode, e.message));
   });
 
 // A member leaving without a clean roomClose() call -- the app killed, crashed, network dropped,
@@ -3796,6 +3326,7 @@ exports.onRoomMemberLeft = functions.database
     const remaining = countTxn.committed ? (countTxn.snapshot.val() || 0) : null;
 
     const membersSnap = await db.ref(`rooms/${roomCode}/members`).once('value');
+    await roomListSyncCount(roomCode, membersSnap.numChildren()).catch(e => console.error('[onRoomMemberLeft] roomList count', roomCode, e.message));
     if (!membersSnap.exists() || membersSnap.numChildren() === 0) {
       // Used to delete the room right here -- but this fires from the SAME onDisconnect() that
       // fires from a briefly backgrounded app (confirmed live: Android can drop a backgrounded
@@ -3829,6 +3360,48 @@ exports.onRoomMemberLeft = functions.database
     await db.ref(`rooms/${roomCode}/meta/hostAwaySince`).set(admin.database.ServerValue.TIMESTAMP).catch(() => {});
   });
 
+// The landing list's "now playing" label: g = games/current/type while a game is inviting/active/scoring, absent
+// otherwise. Reads status and type fresh (not change.after) so out-of-order invocations still settle on the latest
+// state. Covers every room game (the start flow writes type and status in one update) without touching game code.
+const ROOM_LIST_LIVE_STATUSES = ['inviting', 'active', 'scoring'];
+exports.onRoomGameStatus = functions.database
+  .ref('rooms/{roomCode}/games/current/status')
+  .onWrite(async (change, context) => {
+    const roomCode = context.params.roomCode;
+    const status = (await db.ref(`rooms/${roomCode}/games/current/status`).once('value')).val();
+    let g = null;
+    if (ROOM_LIST_LIVE_STATUSES.includes(status)) {
+      const type = (await db.ref(`rooms/${roomCode}/games/current/type`).once('value')).val();
+      if (typeof type === 'string' && /^[a-z]{1,12}$/.test(type)) g = type;
+    }
+    await roomListPatch(roomCode, { g });
+  });
+
+// Backstop for what the rules cannot check on a room name: harmful content, control / invisible characters,
+// unnormalized spacing. The room is renamed to "Room <code>" (claimed if that name is free), its list entry
+// follows, and the old name's claim is freed. A legitimate client never trips this; the room may show the
+// original name for the second or two before it runs.
+exports.onRoomMetaCreated = functions.database
+  .ref('rooms/{roomCode}/meta')
+  .onCreate(async (snap, context) => {
+    const roomCode = context.params.roomCode;
+    const name = (snap.val() || {}).name;
+    if (typeof name !== 'string' || !isValidRoomCode(roomCode)) return null;   // e.g. a meta/emptySince write on a deleted room
+    if (!roomNameProblem(name) && !hasHarmfulContent(name)) return null;
+    const newName = 'Room ' + roomCode;
+    const newKey = newName.toLowerCase();
+    await db.ref(`roomNames/${newKey}`).transaction(cur => (cur === null || cur === roomCode) ? roomCode : undefined).catch(() => null);
+    const oldKey = name.toLowerCase();
+    let oldClaim = null;
+    try { oldClaim = (await db.ref('roomNames').child(oldKey).once('value')).val(); } catch (e) { /* not a valid key: nothing was claimed */ }
+    const updates = { [`rooms/${roomCode}/meta/name`]: newName };
+    if (oldClaim === roomCode && oldKey !== newKey) updates[`roomNames/${oldKey}`] = null;
+    await db.ref().update(updates);
+    await roomListPatch(roomCode, { n: newName });
+    console.log(`[onRoomMetaCreated] renamed room ${roomCode}`);
+    return null;
+  });
+
 // ══════════════════════════════════════════════════════════════════
 // ROOM CLEANUP -- SCHEDULED. Does the two things onRoomMemberLeft only marks for: deletes a room
 // that's stayed empty past the grace period, and hands off a room whose host has stayed away past
@@ -3841,7 +3414,12 @@ exports.onRoomMemberLeft = functions.database
 // the relevant person rejoins, which is what actually protects a room/host someone is still using
 // -- this sweep only ever acts on ones that stayed marked the whole time.
 const ROOM_EMPTY_GRACE_MS = 5 * 60 * 1000;
+const ROOM_ABSOLUTE_TTL_MS = 24 * 60 * 60 * 1000;
 exports.cleanupEmptyRooms = functions.pubsub.schedule('every 5 minutes').onRun(async (context) => {
+  // roomNames / roomList are read BEFORE rooms: a client creates claim + list entry + meta in one atomic update,
+  // so every claim or entry in these snapshots has its meta in the later rooms snapshot unless it is really orphaned.
+  const [namesSnap, listSnap] = await Promise.all([db.ref('roomNames').once('value'), db.ref('roomList').once('value')]);
+  const roomNamesVal = namesSnap.val() || {};
   const roomsSnap = await db.ref('rooms').once('value');
   const now = Date.now();
   let deleted = 0, handedOff = 0;
@@ -3856,17 +3434,41 @@ exports.cleanupEmptyRooms = functions.pubsub.schedule('every 5 minutes').onRun(a
     const room = roomChild.val() || {};
     const meta = room.meta || {};
     const members = room.members || {};
-    const hasMembers = Object.keys(members).length > 0;
+    const memberCount = Object.keys(members).length;
+    const hasMembers = memberCount > 0;
 
-    if (meta.emptySince && (now - meta.emptySince) >= ROOM_EMPTY_GRACE_MS && !hasMembers) {
+    const age = meta.createdAt ? (now - meta.createdAt) : 0;
+    if (age >= ROOM_ABSOLUTE_TTL_MS) {
       updates[`rooms/${roomChild.key}`] = null;
       updates[`roomMemberCounts/${roomChild.key}`] = null;
-      // Free the unique-name reservation so a deleted room's name becomes available again.
-      if (meta.name) updates[`roomNames/${String(meta.name).toLowerCase()}`] = null;
+      updates[`roomList/${roomChild.key}`] = null;
+      if (meta.name && roomNamesVal[String(meta.name).toLowerCase()] === roomChild.key) updates[`roomNames/${String(meta.name).toLowerCase()}`] = null;
       const games = room.games || {};
       const drawings = (games.current && games.current.drawings) || {};
-      Object.keys(drawings).forEach(k => { if (drawings[k] && drawings[k].url) orphanedDrawings.push(drawings[k].url); });
-      if (games.lastWinnerUrl) orphanedDrawings.push(games.lastWinnerUrl);
+      Object.keys(drawings).forEach(k => { if (drawings[k] && isRoomDrawingUrl(drawings[k].url, roomChild.key, k)) orphanedDrawings.push(drawings[k].url); });
+      if (isRoomDrawingUrl(games.lastWinnerUrl, roomChild.key, null)) orphanedDrawings.push(games.lastWinnerUrl);
+      deleted++;
+      return;
+    }
+
+    // A room with no members and no emptySince marker is a ghost (no member-leave trigger ever ran for it, e.g. one created
+    // before the rules required the creator member record) -- or a room whose last member left a moment ago and whose
+    // onRoomMemberLeft has not written emptySince yet. Mark it (never delete it in the same run): the delete below happens on a
+    // later run, once the mark is ROOM_EMPTY_GRACE_MS old and the room is still memberless. A join in between clears the mark.
+    if (!hasMembers && !meta.emptySince && typeof meta.createdAt === 'number' && (now - meta.createdAt) >= ROOM_EMPTY_GRACE_MS) {
+      updates[`rooms/${roomChild.key}/meta/emptySince`] = now;
+      return;
+    }
+    if (!hasMembers && meta.emptySince && (now - meta.emptySince) >= ROOM_EMPTY_GRACE_MS) {
+      updates[`rooms/${roomChild.key}`] = null;
+      updates[`roomMemberCounts/${roomChild.key}`] = null;
+      updates[`roomList/${roomChild.key}`] = null;
+      // Free the unique-name reservation so a deleted room's name becomes available again.
+      if (meta.name && roomNamesVal[String(meta.name).toLowerCase()] === roomChild.key) updates[`roomNames/${String(meta.name).toLowerCase()}`] = null;
+      const games = room.games || {};
+      const drawings = (games.current && games.current.drawings) || {};
+      Object.keys(drawings).forEach(k => { if (drawings[k] && isRoomDrawingUrl(drawings[k].url, roomChild.key, k)) orphanedDrawings.push(drawings[k].url); });
+      if (isRoomDrawingUrl(games.lastWinnerUrl, roomChild.key, null)) orphanedDrawings.push(games.lastWinnerUrl);
       deleted++;
       return;   // room is gone -- no point also considering it for handoff below
     }
@@ -3887,18 +3489,41 @@ exports.cleanupEmptyRooms = functions.pubsub.schedule('every 5 minutes').onRun(a
       if (best) {
         updates[`rooms/${roomChild.key}/meta/host`] = best.uid;
         updates[`rooms/${roomChild.key}/meta/hostName`] = best.name;
+        if (listSnap.child(roomChild.key).exists()) updates[`roomList/${roomChild.key}/h`] = best.name;   // only cleanup deletes list entries, so this cannot recreate one
       }
       updates[`rooms/${roomChild.key}/meta/hostAwaySince`] = null;
       handedOff++;
     }
   });
 
+  // Orphan sweep: list entries and name claims whose room is gone (or is being deleted in this run).
+  const roomGoneOrDying = (code) => !isValidRoomCode(code) || !roomsSnap.child(code).child('meta').exists() || updates[`rooms/${code}`] === null;
+  let orphans = 0;
+  listSnap.forEach(entry => {
+    if (roomGoneOrDying(entry.key) && updates[`roomList/${entry.key}`] !== null) { updates[`roomList/${entry.key}`] = null; orphans++; }
+  });
+  Object.keys(roomNamesVal).forEach(key => {
+    const code = roomNamesVal[key];
+    if ((typeof code !== 'string' || roomGoneOrDying(code)) && updates[`roomNames/${key}`] !== null) { updates[`roomNames/${key}`] = null; orphans++; }
+  });
+
   // Auto-finish stuck games: if a game has been 'active' or 'inviting' for over 5 minutes,
   // force it to 'finished' so the room doesn't stay stuck when the host disconnects mid-game.
   let stuckGames = 0;
   const GAME_TIMEOUT_MS = 5 * 60 * 1000;
+  // Server-judged room matches (Dig) nobody finished (every phone died): judge and pay them exactly as finishDigGame would.
+  // Rooms being deleted above are skipped; a room handled here is left out of the generic timeout below.
+  const digRooms = {};
   roomsSnap.forEach(roomChild => {
     if (updates[`rooms/${roomChild.key}`] === null) return;
+    const room = roomChild.val() || {};
+    if (ROOM_MATCH_GAMES.some(G => roomMatchSweepAction(G, room, now))) digRooms[roomChild.key] = room;
+  });
+  let digFinished = 0;
+  for (const G of ROOM_MATCH_GAMES) digFinished += await sweepRoomMatches(G, digRooms, now);
+  roomsSnap.forEach(roomChild => {
+    if (updates[`rooms/${roomChild.key}`] === null) return;
+    if (digRooms[roomChild.key]) return;
     const room = roomChild.val() || {};
     const game = room.games && room.games.current;
     if (!game) return;
@@ -3907,6 +3532,7 @@ exports.cleanupEmptyRooms = functions.pubsub.schedule('every 5 minutes').onRun(a
     if (startedAt && (now - startedAt) >= GAME_TIMEOUT_MS) {
       updates[`rooms/${roomChild.key}/games/current/status`] = 'finished';
       updates[`rooms/${roomChild.key}/games/current/finishedAt`] = admin.database.ServerValue.TIMESTAMP;
+      if (game.type === 'carlly') updates[`carllyWords/${roomChild.key}`] = null;
       stuckGames++;
     }
   });
@@ -3915,8 +3541,8 @@ exports.cleanupEmptyRooms = functions.pubsub.schedule('every 5 minutes').onRun(a
   if (orphanedDrawings.length) {
     await Promise.allSettled(orphanedDrawings.map(u => deleteFirebaseStorageUrl(u)));
   }
-  console.log(`[cleanupEmptyRooms] Deleted ${deleted} room(s), handed off ${handedOff} host(s), removed ${orphanedDrawings.length} drawing file(s), timed out ${stuckGames} game(s)`);
-  return { deleted, handedOff, stuckGames };
+  console.log(`[cleanupEmptyRooms] Deleted ${deleted} room(s), handed off ${handedOff} host(s), removed ${orphanedDrawings.length} drawing file(s), timed out ${stuckGames} game(s), finished ${digFinished} dig match(es), swept ${orphans} orphaned list entr(ies)/name claim(s)`);
+  return { deleted, handedOff, stuckGames, digFinished, orphans };
 });
 
 // ══════════════════════════════════════════════════════════════════
@@ -4039,8 +3665,13 @@ exports.processMemoryPick = functions.https.onCall(async (data, context) => {
     if (!game.pointsAwarded) {
       const scores = (mem.scores) || {};
       const joined = game.joined || {};
+      const turnOrder = mem.turnOrder || [];
       let bestUid = null, bestScore = -1;
-      Object.keys(scores).forEach(u => { if (scores[u] > bestScore) { bestScore = scores[u]; bestUid = u; } });
+      Object.keys(scores).forEach(u => {
+        if (scores[u] > bestScore || (scores[u] === bestScore && turnOrder.indexOf(u) < turnOrder.indexOf(bestUid))) {
+          bestScore = scores[u]; bestUid = u;
+        }
+      });
       const winner = bestUid ? { uid: bestUid, name: (joined[bestUid] && joined[bestUid].name) || '', score: bestScore } : null;
       const updates = {};
       updates[`${base}/status`] = 'finished';
@@ -4056,7 +3687,8 @@ exports.processMemoryPick = functions.https.onCall(async (data, context) => {
       updates[`${base}/removed`] = null;
       updates[`${base}/memory`] = null;
       await db.ref().update(updates);
-      if (winner) {
+      // Guests (anonymous accounts) never earn points, even with a users/ record (same rule as awardRoomMatchWin; fails closed).
+      if (winner && (await realAccountUids([winner.uid])).has(winner.uid)) {
         const txn = await db.ref(`users/${winner.uid}`).transaction(u => {
           if (u === null) return u;
           if (u.blocked === true) return;
@@ -4083,34 +3715,49 @@ exports.processMemoryPick = functions.https.onCall(async (data, context) => {
 
 exports.finishRoomGame = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
-  if (!uid || isAnonymousCaller(context)) {
+  if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
+  // Guest (anonymous) hosts may end their own non-memory game so the room resolves, but a guest-hosted
+  // finish pays NOBODY: anonymous accounts are free and unlimited, and RPS champion is client-writable.
+  const anon = isAnonymousCaller(context);
   const roomCode = String(data.roomCode || '').trim();
   if (!isValidRoomCode(roomCode)) {
     throw new functions.https.HttpsError('invalid-argument', 'Invalid room code');
   }
+  if (anon && await checkActionRateLimit(uid, 'room_finish', 10)) {
+    throw new functions.https.HttpsError('resource-exhausted', 'Too many requests. Please wait a moment.');
+  }
 
   const base = `rooms/${roomCode}/games/current`;
-  const [hostSnap, gameSnap] = await Promise.all([
+  const [hostSnap, gameSnap, memberSnap] = await Promise.all([
     db.ref(`rooms/${roomCode}/meta/host`).once('value'),
-    db.ref(base).once('value')
+    db.ref(base).once('value'),
+    db.ref(`rooms/${roomCode}/members/${uid}`).once('value')
   ]);
   if (hostSnap.val() !== uid) {
     throw new functions.https.HttpsError('permission-denied', 'Only the room host can end the game');
+  }
+  if (anon && !memberSnap.exists()) {
+    throw new functions.https.HttpsError('permission-denied', 'Not a member of this room');
   }
   const game = gameSnap.val();
   if (!game) {
     throw new functions.https.HttpsError('not-found', 'No game running');
   }
+  if (anon && game.type === 'memory') {   // memory stays guest-blocked (product decision)
+    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
   if (game.pointsAwarded) {
     return { success: true, alreadyFinished: true, winnerUid: game.winnerUid || null };
   }
 
-  const isPotato = game.type === 'potato';
   const isMemory = game.type === 'memory';
-  const isTrivia = game.type === 'trivia';
-  const serverFinished = isPotato || isMemory || isTrivia;
+  const isWyr = game.type === 'wyr';
+  const isNhie = game.type === 'nhie';
+  const isTtal = game.type === 'ttal';
+  const isRps = game.type === 'rps';
+  const serverFinished = isMemory || isWyr || isNhie || isTtal || isRps;
   if (!serverFinished && game.status !== 'scoring') {
     throw new functions.https.HttpsError('failed-precondition', 'Game is not in scoring');
   }
@@ -4119,23 +3766,23 @@ exports.finishRoomGame = functions.https.onCall(async (data, context) => {
   }
 
   let winner = null;
-  if (isPotato) {
-    const joined = game.joined || {};
-    const elim = (game.potato && game.potato.eliminated) || {};
-    const alive = Object.keys(joined).filter(u => !elim[u]);
-    if (alive.length === 1) winner = { uid: alive[0], name: (joined[alive[0]] && joined[alive[0]].name) || '', url: null, score: null };
-  } else if (isMemory) {
+  if (isMemory) {
     const scores = (game.memory && game.memory.scores) || {};
     const joined = game.joined || {};
+    const turnOrder = (game.memory && game.memory.turnOrder) || [];
     let bestUid = null, bestScore = -1;
-    Object.keys(scores).forEach(u => { if (scores[u] > bestScore) { bestScore = scores[u]; bestUid = u; } });
+    Object.keys(scores).forEach(u => {
+      if (scores[u] > bestScore || (scores[u] === bestScore && turnOrder.indexOf(u) < turnOrder.indexOf(bestUid))) {
+        bestScore = scores[u]; bestUid = u;
+      }
+    });
     if (bestUid) winner = { uid: bestUid, name: (joined[bestUid] && joined[bestUid].name) || '', url: null, score: bestScore };
-  } else if (isTrivia) {
-    const scores = (game.trivia && game.trivia.scores) || {};
+  } else if (isWyr || isNhie || isTtal) {
+    // Party/poll games — no individual winner
+  } else if (isRps) {
+    const champion = game.rps && game.rps.champion;
     const joined = game.joined || {};
-    let bestUid = null, bestScore = -1;
-    Object.keys(scores).forEach(u => { if (scores[u] > bestScore) { bestScore = scores[u]; bestUid = u; } });
-    if (bestUid) winner = { uid: bestUid, name: (joined[bestUid] && joined[bestUid].name) || '', url: null, score: bestScore };
+    if (champion) winner = { uid: champion, name: (joined[champion] && joined[champion].name) || '', url: null, score: null };
   } else {
     winner = pickRoomGameWinner(game);
   }
@@ -4163,14 +3810,18 @@ exports.finishRoomGame = functions.https.onCall(async (data, context) => {
   updates[`${base}/drawings`] = null;
   updates[`${base}/scores`] = null;
   updates[`${base}/removed`] = null;
-  if (isPotato) updates[`${base}/potato`] = null;
   if (isMemory) updates[`${base}/memory`] = null;
-  if (isTrivia) updates[`${base}/trivia`] = null;
+  if (isWyr) updates[`${base}/wyr`] = null;
+  if (isNhie) updates[`${base}/nhie`] = null;
+  if (isTtal) updates[`${base}/ttal`] = null;
+  if (isRps) updates[`${base}/rps`] = null;
   updates[`rooms/${roomCode}/voice`] = null;
   await db.ref().update(updates);
 
   let newPoints = null;
-  if (winner) {
+  // Guests (anonymous accounts) never earn points, even with a users/ record (same rule as awardRoomMatchWin; fails closed).
+  // A guest-hosted finish pays nobody at all (see the top of this function).
+  if (winner && !anon && (await realAccountUids([winner.uid])).has(winner.uid)) {
     // Same shape as claimDailyReward/watchAd: transaction on the user, then mirror to leaderboard.
     const result = await db.ref(`users/${winner.uid}`).transaction(u => {
       if (u === null) return u;                 // let Firebase retry with real data
@@ -4193,11 +3844,10 @@ exports.finishRoomGame = functions.https.onCall(async (data, context) => {
   // what stops a long-lived room from accumulating one orphaned PNG per game it has ever played.
   const drawings = game.drawings || {};
   const doomed = Object.keys(drawings)
-    .filter(k => !winner || k !== winner.uid)
-    .map(k => drawings[k] && drawings[k].url)
-    .filter(Boolean);
+    .filter(k => (!winner || k !== winner.uid) && drawings[k] && isRoomDrawingUrl(drawings[k].url, roomCode, k))
+    .map(k => drawings[k].url);
   const prevWinnerSnap = await db.ref(`rooms/${roomCode}/games/lastWinnerUrl`).once('value');
-  if (prevWinnerSnap.val()) doomed.push(prevWinnerSnap.val());
+  if (isRoomDrawingUrl(prevWinnerSnap.val(), roomCode, null)) doomed.push(prevWinnerSnap.val());
   await Promise.allSettled(doomed.map(u => deleteFirebaseStorageUrl(u)));
   await db.ref(`rooms/${roomCode}/games/lastWinnerUrl`)
     .set(winner ? winner.url : null).catch(() => {});
@@ -4210,6 +3860,271 @@ exports.finishRoomGame = functions.https.onCall(async (data, context) => {
     newPoints
   };
 });
+
+// ══════════════════════════════════════════════════════════════════
+// SERVER-JUDGED ROOM MATCHES — finish + award (multi-winner). Generic skeleton + the Dig hooks.
+// ══════════════════════════════════════════════════════════════════
+// A "room match" keeps its live data in its own subtree rooms/$code/<subtree> with a cfg {t0, players, ...} and a write-once
+// event log; games/current carries type / status / joined / pointsAwarded and receives the result. The skeleton below
+// (finishRoomMatchCore, roomMatchSweepAction, sweepRoomMatches, judgeRoomMatch, awardRoomMatchWin) knows nothing about any one
+// game. A game plugs in with a hooks object (see DIG_MATCH): its core module, how to read players / end time / world hash
+// from cfg, how to build the resolver input, and the points per winner.
+//
+// Double-pay guards, in order:
+//   1. pointsAwarded is taken with a TRANSACTION (finishRoomGame's read-then-write would let two concurrent calls both pay).
+//   2. <subtree>/cfg is CONSUMED with a transaction that only commits for the exact match that was judged (hooks.sameMatch).
+//      The host may clear pointsAwarded at any time (rules), so (1) alone could be reopened mid-finish; (2) cannot: only one
+//      caller ever turns that cfg into null, the host cannot recreate it (cfg/t0 must equal server now), and only the
+//      consumer pays.
+//   3. The result is written and the subtree wiped BEFORE any payout, so a crash can only under-pay, never pay twice.
+const MATCH_TS = { '.sv': 'timestamp' };             // = ServerValue.TIMESTAMP (the emulator's admin proxy has no admin.database.ServerValue)
+const MATCH_RECOVER_AFTER_MS = 2 * 60 * 1000;        // the sweep takes over a finish whose lock holder died this long ago
+
+function matchErr(code, msg) { return new functions.https.HttpsError(code, msg); }
+
+// Pure: subtree snapshot -> { ranking, winners, outsiderEvents, expectedHash } (no I/O). Hash check, the game's resolver, audit counts.
+function judgeRoomMatch(G, sub) {
+  const cfg = sub.cfg;
+  const players = G.players(cfg);
+  const expected = G.expectedHash(cfg);
+  const h = sub.h || {}, hashMismatch = {}, hashState = {};
+  players.forEach(({ uid }) => {
+    if (typeof h[uid] !== 'string') hashState[uid] = 'missing';         // missing is not a mismatch: a failed hash write must not cost an honest win
+    else if (h[uid] !== expected) { hashState[uid] = 'mismatch'; hashMismatch[uid] = true; }
+    else hashState[uid] = 'ok';
+  });
+  const res = G.resolve(sub, players, hashMismatch);
+  // audit counts per player (claims by non-players, events after leave, floods...) -- the rejected list itself can be huge
+  const audit = {}, outsiders = {};
+  res.rejected.forEach(r => {
+    if (typeof r.uid !== 'string' || !isValidDbKey(r.uid)) return;
+    const inMatch = players.some(pl => pl.uid === r.uid);
+    if (!inMatch) { outsiders[r.uid] = (outsiders[r.uid] || 0) + 1; return; }
+    const a = audit[r.uid] || (audit[r.uid] = {});
+    const k = String(r.reason).replace(/[^a-z-]/g, '');
+    a[k] = (a[k] || 0) + 1;
+  });
+  const ranking = res.ranking.map(r => {
+    const row = { uid: r.uid, name: G.playerName(cfg, r.uid), idx: r.idx, score: r.score,
+      left: r.left, wonAlone: r.wonAlone, hash: hashState[r.uid], rank: r.rank };
+    if (r.lastWinAt !== null) row.lastWinAt = r.lastWinAt;
+    if (r.leftAt !== null) row.leftAt = r.leftAt;
+    if (audit[r.uid]) row.rejected = audit[r.uid];
+    return row;
+  });
+  return { ranking, winners: res.winners.slice(), outsiderEvents: Object.keys(outsiders).length ? outsiders : null, expectedHash: expected };
+}
+
+// The subset of `uids` that are real (non-anonymous) Auth accounts. An anonymous account has no linked provider
+// (providerData is empty). Fails CLOSED: a uid that is not found, or any lookup error, is treated as not real.
+async function realAccountUids(uids) {
+  const out = new Set();
+  const list = (uids || []).filter(isValidDbKey).slice(0, 100);   // getUsers takes at most 100 identifiers
+  if (!list.length) return out;
+  try {
+    const res = await admin.auth().getUsers(list.map(uid => ({ uid })));
+    res.users.forEach(u => { if (Array.isArray(u.providerData) && u.providerData.length > 0) out.add(u.uid); });
+  } catch (e) {
+    console.error('[realAccountUids] auth lookup failed, paying nobody:', e.message);
+  }
+  return out;
+}
+
+async function awardRoomMatchWin(uid, points) {
+  // Guests (anonymous accounts) never earn official points: anonymous sign-in is free and unlimited, so paying it would
+  // let anyone farm the leaderboard. The match itself still finishes and shows its result; only the payout is skipped.
+  if (!(await realAccountUids([uid])).has(uid)) return false;
+  // Same shape as finishRoomGame's payout: a transaction on the user (real, non-blocked users only), mirrored to leaderboard.
+  const result = await db.ref(`users/${uid}`).transaction(u => {
+    if (u === null) return u;                 // let Firebase retry with real data (a uid with no user record is never paid)
+    if (u.blocked === true) return;           // abort -- blocked accounts don't accrue points
+    u.pts = (u.pts || 0) + points;
+    u.seasonPts = (u.seasonPts || 0) + points;
+    return u;
+  });
+  if (result.committed && result.snapshot.exists()) {
+    const u = result.snapshot.val();
+    await db.ref(`leaderboard/${uid}`).update({ pts: u.pts || 0, seasonPts: u.seasonPts || 0 }).catch(() => {});
+    return true;
+  }
+  return false;
+}
+
+// callerUid: the calling user (membership is checked), or null for the sweep. opts.recover: the sweep taking over a finish
+// whose lock (pointsAwarded) was taken but whose result was never written.
+async function finishRoomMatchCore(G, roomCode, callerUid, opts) {
+  opts = opts || {};
+  const R = `rooms/${roomCode}`, base = `${R}/games/current`, SUB = `${R}/${G.subtree}`;
+  const [gameSnap, cfgSnap, memberSnap] = await Promise.all([
+    db.ref(base).once('value'),
+    db.ref(`${SUB}/cfg`).once('value'),
+    callerUid ? db.ref(`${R}/members/${callerUid}`).once('value') : Promise.resolve(null)
+  ]);
+  const game = gameSnap.val();
+  if (!game) throw matchErr('not-found', 'No game running');
+  if (game.type !== G.type) throw matchErr('failed-precondition', 'Not a ' + G.type + ' game');
+  const cfg = cfgSnap.val();
+  if (callerUid && !memberSnap.exists() && !(cfg && cfg.players && cfg.players[callerUid])) {
+    throw matchErr('permission-denied', 'Not a member of this room');
+  }
+  if (game[G.resultField]) return { success: true, alreadyFinished: true, [G.resultField]: game[G.resultField] };
+  if (!G.cfgValid(cfg)) {
+    if (game.pointsAwarded) return { success: true, alreadyFinished: true, [G.resultField]: null };
+    throw matchErr('failed-precondition', 'No ' + G.type + ' match to finish');
+  }
+  if (Date.now() < G.endAt(cfg) + G.finishGraceMs) throw matchErr('failed-precondition', 'The match is not over yet');
+  if (game.status !== 'active' && game.status !== 'finished') throw matchErr('failed-precondition', G.type + ' game is not active');
+
+  // (1) the payout lock
+  if (opts.recover) {
+    if (!game.pointsAwarded) return { success: false, skipped: 'not-locked' };
+  } else {
+    const lock = await db.ref(`${base}/pointsAwarded`).transaction(v => (v ? undefined : true));
+    if (!lock.committed) {
+      const r = (await db.ref(`${base}/${G.resultField}`).once('value')).val();
+      return { success: true, alreadyFinished: true, [G.resultField]: r };
+    }
+  }
+
+  // judge the match on a fresh read taken after the lock (writes closed at end + finishGraceMs)
+  const sub = (await db.ref(SUB).once('value')).val() || {};
+  if (!G.cfgValid(sub.cfg) || !G.sameMatch(sub.cfg, cfg)) {
+    return { success: true, alreadyFinished: true, [G.resultField]: null };
+  }
+  const standings = judgeRoomMatch(G, sub);
+
+  // (2) consume this match's cfg; only the caller whose transaction removes it may write the result and pay
+  let consumed = false;
+  await db.ref(`${SUB}/cfg`).transaction(cur => {
+    if (cur && G.sameMatch(cur, cfg)) { consumed = true; return null; }
+    consumed = false;
+    return cur === null ? null : undefined;
+  });
+  if (!consumed) return { success: true, alreadyFinished: true, [G.resultField]: null };
+
+  // only match players who were in joined (both checked by the rules when cfg was written) can be paid
+  const joined = game.joined || {};
+  const payable = standings.winners.filter(uid => cfg.players[uid] && joined[uid]);
+  const result = Object.assign({ ranking: standings.ranking, winners: standings.winners, points: G.points, at: MATCH_TS }, G.resultExtra(cfg));
+  if (standings.outsiderEvents) result.outsiderEvents = standings.outsiderEvents;
+  if (payable.length !== standings.winners.length) result.unpayable = standings.winners.filter(u => payable.indexOf(u) < 0);
+
+  // (3) result first, then the payouts
+  const updates = {};
+  updates[`${base}/status`] = 'finished';
+  updates[`${base}/finishedAt`] = MATCH_TS;
+  updates[`${base}/pointsAwarded`] = true;
+  updates[`${base}/${G.resultField}`] = result;
+  updates[`${base}/joined`] = null;
+  updates[`${base}/winnerUid`] = null;   // a room-match result is never a single winner field
+  updates[`${base}/winnerName`] = null;
+  updates[`${base}/winnerScore`] = null;
+  updates[`${base}/winnerUrl`] = null;
+  updates[SUB] = null;
+  await db.ref().update(updates);
+
+  const paid = {};
+  for (const uid of payable) {
+    if (await awardRoomMatchWin(uid, G.points)) paid[uid] = G.points;
+  }
+  if (Object.keys(paid).length) await db.ref(`${base}/${G.resultField}/paid`).set(paid).catch(() => {});
+  const written = (await db.ref(`${base}/${G.resultField}`).once('value')).val();
+  return { success: true, [G.resultField]: written, paid };
+}
+
+// The sweep's part: does this room's match need a finish (or a recovery of a died finish)? Pure, for the test.
+function roomMatchSweepAction(G, room, now) {
+  const game = room && room.games && room.games.current;
+  const cfg = room && room[G.subtree] && room[G.subtree].cfg;
+  if (!game || game.type !== G.type || game[G.resultField] || !G.cfgValid(cfg)) return null;
+  if (game.status !== 'active' && game.status !== 'finished') return null;
+  const endAt = G.endAt(cfg);
+  if (!game.pointsAwarded) return now >= endAt + G.finishGraceMs ? 'finish' : null;
+  return now >= endAt + G.finishGraceMs + MATCH_RECOVER_AFTER_MS ? 'recover' : null;
+}
+async function sweepRoomMatches(G, roomsVal, now) {
+  let finished = 0;
+  for (const code of Object.keys(roomsVal || {})) {
+    if (!isValidRoomCode(code)) continue;
+    const action = roomMatchSweepAction(G, roomsVal[code], now);
+    if (!action) continue;
+    try {
+      const r = await finishRoomMatchCore(G, code, null, { recover: action === 'recover' });
+      if (r && r[G.resultField] && !r.alreadyFinished) finished++;
+    } catch (e) {
+      console.error('[sweepRoomMatches]', G.type, code, e.message);
+    }
+  }
+  return finished;
+}
+
+// ── DIG hooks ──────────────────────────────────────────────────────────────────────────────────────────────────────
+// The match is judged by DigCore.resolveMatch, the SAME pure resolver the clients run. ./dig-core.js is a verbatim copy of
+// games/dig-core.js made by sync-dig-core.js (run it before every functions deploy; test-dig-resolver.js fails on drift).
+// Nothing the clients write is trusted as a result: scores, winners, 'left' and 'won alone' are all recomputed from the
+// stored claims / pops / power uses / leave records / pose times, judged on server timestamps.
+const DigCore = require('./dig-core.js');
+const DIG_WIN_POINTS = ROOM_GAME_WIN_POINTS;          // each winner, ties included, gets the full amount
+
+// The players that count: cfg.players entries with an integer index 0..n-1, one per index (lowest uid by code unit wins a
+// duplicated index -- the rules cannot stop a host from writing one).
+function digPlayersFromCfg(cfg) {
+  const byIdx = {};
+  Object.keys(cfg.players || {}).forEach(uid => {
+    const p = cfg.players[uid];
+    if (!isValidDbKey(uid) || !p || !Number.isInteger(p.i) || p.i < 0 || p.i >= cfg.n) return;
+    if (byIdx[p.i] === undefined || uid < byIdx[p.i]) byIdx[p.i] = uid;
+  });
+  return Object.keys(byIdx).map(i => ({ uid: byIdx[i], idx: Number(i) }));
+}
+// Must equal VER in games/dig-net.js (the rules pin cfg.ver to it too: firebase/rules-tests-dig/dig-rules-gen.js checks all three agree).
+// A cfg of any other version was not built by this world generator / rule set, so it is not judged and nobody is paid.
+const DIG_VER = 2;
+function digCfgValid(cfg) {
+  return !!cfg && cfg.ver === DIG_VER && Number.isFinite(cfg.seed) && Number.isFinite(cfg.t0) && Number.isInteger(cfg.n) && cfg.n >= 2 && cfg.n <= 8 &&
+    !!cfg.players && typeof cfg.players === 'object';
+}
+const DIG_MATCH = {
+  type: 'dig', subtree: 'dig', resultField: 'digResult', points: DIG_WIN_POINTS,
+  finishGraceMs: DigCore.END_GRACE_MS,
+  cfgValid: digCfgValid,
+  sameMatch: (a, b) => a.t0 === b.t0 && a.seed === b.seed,
+  endAt: (cfg) => cfg.t0 + DigCore.LEAD_MS + DigCore.MATCH_SEC * 1000,
+  players: digPlayersFromCfg,
+  playerName: (cfg, uid) => String((cfg.players[uid] && cfg.players[uid].name) || '').slice(0, 40),
+  expectedHash: (cfg) => DigCore.matchHash(DigCore.genWorld(cfg.seed), cfg.seed, cfg.n),
+  resolve: (dig, players, hashMismatch) => {
+    const cfg = dig.cfg, p = {};
+    Object.keys(dig.p || {}).forEach(uid => { const v = dig.p[uid]; if (v && Number.isFinite(v.at)) p[uid] = { at: v.at }; });
+    return DigCore.resolveMatch({ seed: cfg.seed, n: cfg.n, t0: cfg.t0, leadMs: DigCore.LEAD_MS, players,
+      c: dig.c || {}, o: dig.o || {}, e: dig.e || {}, l: dig.l || {}, p, hashMismatch });
+  },
+  resultExtra: (cfg) => ({ seed: cfg.seed, t0: cfg.t0 })
+};
+const ROOM_MATCH_GAMES = [DIG_MATCH];                // every server-judged room match the sweep must look after
+
+function digStandings(dig) { return judgeRoomMatch(DIG_MATCH, dig); }
+function finishDigGameCore(roomCode, callerUid, opts) { return finishRoomMatchCore(DIG_MATCH, roomCode, callerUid, opts); }
+function digSweepAction(room, now) { return roomMatchSweepAction(DIG_MATCH, room, now); }
+function sweepDigGames(roomsVal, now) { return sweepRoomMatches(DIG_MATCH, roomsVal, now); }
+exports.digStandings = digStandings;           // exposed for the test scripts only, not a callable
+exports.finishDigGameCore = finishDigGameCore; // exposed for the test scripts only, not a callable
+
+// Any player (or room member) calls this once the match clock passes 181.5 s; the first call does the work, the rest get
+// the same result. The 5-minute sweep (cleanupEmptyRooms) is the fallback when every phone died.
+exports.finishDigGame = functions.https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+  if (!uid || isAnonymousCaller(context)) {
+    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+  const roomCode = String((data && data.roomCode) || '').trim();
+  if (!isValidRoomCode(roomCode)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid room code');
+  }
+  return finishDigGameCore(roomCode, uid);
+});
+exports.digSweepAction = digSweepAction; // exposed for the test scripts only
+exports.sweepDigGames = sweepDigGames;   // exposed for the test scripts only
 
 exports.editFeedCaption = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
@@ -4483,25 +4398,34 @@ exports.changeUsername = functions.https.onCall(async (data, context) => {
   return { success: true, username: username };
 });
 
-// Optional, unique, host-editable room name. Uniqueness is enforced the same way usernames are:
+// Mandatory, unique, host-editable room name (rename only: the first name and its claim are written by the
+// creating client, see the roomNames rules). Uniqueness is enforced the same way usernames are:
 // a forward registry roomNames/{normalizedName} -> roomCode, claimed in a transaction so two hosts
 // can't grab the same name in a race. The name doubles as the room's display label everywhere
-// (popular-rooms list, room header). Passing an empty name clears it and frees the reservation.
+// (roomList entry, room header). An empty name is rejected.
 // The name's normalized form is the registry KEY, so it must avoid RTDB's forbidden key chars.
 exports.setRoomName = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
-  if (!uid || isAnonymousCaller(context)) {
+  if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
   const roomCode = String(data.roomCode || '').trim();
   if (!isValidRoomCode(roomCode)) {
     throw new functions.https.HttpsError('invalid-argument', 'Invalid room code');
   }
-  const name = String(data.name || '').trim().slice(0, 40);
-  if (name && /[.#$/\[\]]/.test(name)) {
+  // Names are mandatory now (rooms are created with one): no clearing, 1-24 characters, same rule as the rules file.
+  const name = roomNameNormalize(data.name);
+  const nameProblem = roomNameProblem(name);
+  if (nameProblem === 'empty') {
+    throw new functions.https.HttpsError('invalid-argument', 'Room name required');
+  }
+  if (nameProblem === 'too-long') {
+    throw new functions.https.HttpsError('invalid-argument', 'Room name can be at most ' + ROOM_NAME_MAX + ' characters');
+  }
+  if (nameProblem) {
     throw new functions.https.HttpsError('invalid-argument', 'Room name cannot contain . # $ / [ ]');
   }
-  if (name && hasHarmfulContent(name)) {
+  if (hasHarmfulContent(name)) {
     throw new functions.https.HttpsError('permission-denied', 'Room name contains prohibited content');
   }
 
@@ -4523,9 +4447,10 @@ exports.setRoomName = functions.https.onCall(async (data, context) => {
     }
   }
   await db.ref(`rooms/${roomCode}/meta/name`).set(name || null);
-  // Free the previous reservation once the new one is safely claimed (or when clearing the name).
+  await roomListPatch(roomCode, { n: name }).catch(e => console.error('[setRoomName] roomList n', roomCode, e.message));
+  // Free the previous reservation once the new one is safely claimed -- only if it is still this room's.
   if (oldKey && oldKey !== newKey) {
-    await db.ref(`roomNames/${oldKey}`).remove().catch(() => {});
+    await db.ref('roomNames').child(oldKey).transaction(cur => (cur === roomCode ? null : cur)).catch(() => {});
   }
   return { success: true, name: name };
 });
@@ -4554,6 +4479,9 @@ exports.sendRoomInvite = functions.https.onCall(async (data, context) => {
   }
   if ((await checkAbuseScore(uid)).blocked) {
     throw new functions.https.HttpsError('permission-denied', 'Too many invites. Please wait.');
+  }
+  if (await checkActionRateLimit(uid, 'room_invite', 20)) {
+    throw new functions.https.HttpsError('resource-exhausted', 'Slow down — max 20 invites per minute.');
   }
   await addAbuseScore(uid, targetUids.length, 'room_invite');
   const roomSnap = await db.ref(`rooms/${roomCode}/meta`).once('value');
@@ -4720,7 +4648,7 @@ exports.onUserBlockedChanged = functions.database.ref('/users/{uid}/blocked')
 // Called on login so existing users (created before the leaderboard node) appear too.
 exports.syncLeaderboard = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
-  if (!uid) {
+  if (!uid || isAnonymousCaller(context)) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
 
@@ -4751,7 +4679,7 @@ exports.syncLeaderboard = functions.https.onCall(async (data, context) => {
 // (e.g. Google sign-in). Safe to call repeatedly — does nothing if record exists.
 exports.ensureUser = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
-  if (!uid) {
+  if (!uid || isAnonymousCaller(context)) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
 
@@ -4795,146 +4723,6 @@ exports.ensureUser = functions.https.onCall(async (data, context) => {
   console.log(`[EnsureUser] Created record for ${uid} (${username})`);
   return { success: true, created: true, username: username };
 });
-
-// ══════════════════════════════════════════════════════════════════
-// TWITCH LOGIN — custom-token flow (see TWITCH_LOGIN_PLAN.md, Approach B)
-// Firebase Auth has no native Twitch provider. The client runs a normal Twitch OAuth
-// code flow (popup on web, Custom Tab on native), then hands the authorization code
-// here. We exchange it server-side (client secret never touches the client), read the
-// Twitch profile from Helix, mint a Firebase custom token for uid `twitch:<twitchId>`,
-// and the client finishes with auth.signInWithCustomToken(). This is unauthenticated by
-// design — it's how a user *becomes* authenticated.
-// ══════════════════════════════════════════════════════════════════
-
-// Public identifier, embedded in the client-side authorize URL too. Kept in sync with
-// index.html's TWITCH_CLIENT_ID. The secret goes in Cloud Functions secrets, not here --
-// see twitchClientSecret / TWITCH_CLIENT_SECRET near the top of this file.
-const TWITCH_CLIENT_ID = 'y8iv0k519z9qgppbbetn7xot8pc478';
-
-// The only redirect URIs we'll ever use / accept back. Both must be registered on the
-// Twitch Developer app. The native flow also lands here first (the page then bounces
-// into the app via the com.sidequest.app:// scheme).
-const TWITCH_REDIRECT_URIS = [
-  'https://flasharena-f35b1.web.app/twitch-callback.html'
-];
-
-// Twitch usernames are [a-zA-Z0-9_] 4-25 chars -- already inside the app's own
-// 3-30 / [a-zA-Z0-9_-] rule, so no sanitising needed, only collision handling.
-async function _isUsernameTaken(name, excludeUid) {
-  const dupSnap = await db.ref('users').orderByChild('username').equalTo(name).once('value');
-  let taken = false;
-  dupSnap.forEach(c => { if (c.key !== excludeUid) taken = true; });
-  return taken;
-}
-// שחר: on collision, don't auto-suffix the user's real name -- let them pick their own
-// (client shows the existing changeUsername prompt right after sign-in). This only resolves
-// the throwaway internal placeholder the account is created with in the meantime, so it's
-// still guaranteed unique even in the astronomically unlikely case that's also taken.
-async function _resolveTwitchPlaceholder(base, uid) {
-  if (!(await _isUsernameTaken(base, uid))) return base;
-  return (base + '_' + uid.replace('twitch:', '').slice(0, 4)).slice(0, 30);
-}
-
-async function twitchAuthImpl(code, redirectUri) {
-  if (!TWITCH_CLIENT_ID) {
-    throw new functions.https.HttpsError('failed-precondition', 'Twitch login is not configured yet');
-  }
-  if (typeof code !== 'string' || !code || code.length > 512) {
-    throw new functions.https.HttpsError('invalid-argument', 'Missing or invalid authorization code');
-  }
-  if (!TWITCH_REDIRECT_URIS.includes(redirectUri)) {
-    throw new functions.https.HttpsError('invalid-argument', 'Unrecognized redirect URI');
-  }
-
-  const clientSecret = twitchClientSecret.value();
-
-  // 1. Exchange the code for a Twitch access token.
-  const tokenRes = await fetch('https://id.twitch.tv/oauth2/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: TWITCH_CLIENT_ID,
-      client_secret: clientSecret,
-      code: code,
-      grant_type: 'authorization_code',
-      redirect_uri: redirectUri
-    })
-  });
-  if (!tokenRes.ok) {
-    const detail = await tokenRes.text().catch(() => '');
-    console.error('[TwitchAuth] token exchange failed', tokenRes.status, detail);
-    throw new functions.https.HttpsError('permission-denied', 'Twitch rejected the sign-in');
-  }
-  const tokenJson = await tokenRes.json();
-  const accessToken = tokenJson.access_token;
-  if (!accessToken) {
-    throw new functions.https.HttpsError('permission-denied', 'No access token from Twitch');
-  }
-
-  // 2. Read the Twitch profile (id + username) from Helix.
-  const userRes = await fetch('https://api.twitch.tv/helix/users', {
-    headers: { Authorization: `Bearer ${accessToken}`, 'Client-Id': TWITCH_CLIENT_ID }
-  });
-  if (!userRes.ok) {
-    console.error('[TwitchAuth] helix/users failed', userRes.status);
-    throw new functions.https.HttpsError('internal', 'Could not read your Twitch profile');
-  }
-  const userJson = await userRes.json();
-  const tw = userJson && userJson.data && userJson.data[0];
-  if (!tw || !tw.id) {
-    throw new functions.https.HttpsError('internal', 'Empty Twitch profile');
-  }
-
-  const uid = 'twitch:' + tw.id;
-  const twitchName = tw.display_name || tw.login || ('twitch_' + tw.id);
-
-  // 3. Create the app user record on first sign-in (mirrors ensureUser).
-  const existingSnap = await db.ref(`users/${uid}`).once('value');
-  const isNewUser = !existingSnap.exists();
-  let username = existingSnap.child('username').val() || null;
-  let needsUsernameChoice = false;
-
-  if (isNewUser) {
-    if (await _isUsernameTaken(twitchName, uid)) {
-      needsUsernameChoice = true;
-      username = await _resolveTwitchPlaceholder('twitch_' + tw.id, uid);
-    } else {
-      username = twitchName;
-    }
-    const userData = {
-      email: (tw.email || '').toLowerCase(),
-      username: username,
-      createdAt: admin.database.ServerValue.TIMESTAMP,
-      pts: 0,
-      totalMissionsDone: 0,
-      missionsDate: getIsraelDate(),
-      completedMissionsToday: {},
-      verified: false,
-      blocked: false,
-      agreedToTerms: true,
-      consentAt: admin.database.ServerValue.TIMESTAMP
-    };
-    const updates = {};
-    updates[`users/${uid}`] = userData;
-    updates[`usernames/${uid}`] = username.toLowerCase();
-    updates[`leaderboard/${uid}`] = { username: username, pts: 0, missions: 0 };
-    await db.ref().update(updates);
-    console.log(`[TwitchAuth] created ${uid} (${username})`);
-  }
-
-  // 4. Mint the Firebase custom token the client signs in with.
-  const token = await admin.auth().createCustomToken(uid, { provider: 'twitch' });
-  return { token: token, username: username, isNewUser: isNewUser, needsUsernameChoice: needsUsernameChoice };
-}
-
-exports.twitchAuth = functions
-  .runWith({ secrets: [twitchClientSecret] })
-  .https.onCall(async (data, context) => {
-    return twitchAuthImpl(data && data.code, data && data.redirectUri);
-  });
-exports.twitchAuthImpl = twitchAuthImpl; // exposed only for the test script, not a real deployable trigger
-exports._isUsernameTaken = _isUsernameTaken; // exposed only for the test script
-exports._resolveTwitchPlaceholder = _resolveTwitchPlaceholder; // exposed only for the test script
 
 exports.updateBio = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
@@ -5112,67 +4900,6 @@ exports.claimReferral = functions.https.onCall(async (data, context) => {
   return { success: true, reward: REFERRAL_REWARD, newPoints: meVal.pts || 0 };
 });
 
-// NOTE: this still trusts the client's word that an ad actually played — there is no AdMob/ad-network
-// server-side-verification callback wired up yet (see the TODO at the watchAd call site in index.html).
-// MIN_AD_INTERVAL_MS and the abuse-score charge below only raise the cost of naive scripted looping
-// (can't claim faster than a real rewarded video would take, and repeated abuse burns the same hourly
-// abuse budget as every other action); neither actually proves a real ad was shown. Closing this for
-// real needs SSV from the ad network (or a signed reward token it hands back) checked here server-side.
-const MIN_AD_INTERVAL_MS = 20000;
-
-exports.watchAd = functions.https.onCall(async (data, context) => {
-  const uid = context.auth?.uid;
-  if (!uid || isAnonymousCaller(context)) {
-    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
-  }
-  if (!context.auth.token.email_verified) {
-    throw new functions.https.HttpsError('permission-denied', 'Please verify your email first');
-  }
-  if ((await checkAbuseScore(uid)).blocked) {
-    throw new functions.https.HttpsError('permission-denied', 'Suspicious activity detected. Please try again later.');
-  }
-
-  const today = getIsraelDate();
-  let abortReason = null;
-
-  const result = await db.ref(`users/${uid}`).transaction(u => {
-    if (u === null) return u; // first run may be null — let Firebase retry
-    abortReason = null;
-    if (u.blocked === true) { abortReason = 'BLOCKED'; return; }
-    if (u.lastAdClaimAt && (Date.now() - u.lastAdClaimAt) < MIN_AD_INTERVAL_MS) { abortReason = 'TOO_SOON'; return; }
-    if (u.adsDate !== today) { u.adsDate = today; u.adsWatched = 0; }
-    if ((u.adsWatched || 0) >= 10) { abortReason = 'LIMIT'; return; }
-    u.adsWatched = (u.adsWatched || 0) + 1;
-    u.lastAdClaimAt = Date.now();
-    u.pts = (u.pts || 0) + 50;
-    u.seasonPts = (u.seasonPts || 0) + 50;  // monthly season score (reset by rolloverSeason)
-    return u;
-  });
-
-  await addAbuseScore(uid, 5, 'watch_ad');
-
-  if (!result.committed) {
-    if (abortReason === 'LIMIT') {
-      throw new functions.https.HttpsError('resource-exhausted', 'Daily ad limit (10) reached');
-    }
-    if (abortReason === 'BLOCKED') {
-      throw new functions.https.HttpsError('permission-denied', 'Account blocked');
-    }
-    if (abortReason === 'TOO_SOON') {
-      throw new functions.https.HttpsError('failed-precondition', 'Please wait before claiming another ad reward');
-    }
-    throw new functions.https.HttpsError('internal', 'Transaction failed');
-  }
-  if (!result.snapshot.exists()) {
-    throw new functions.https.HttpsError('not-found', 'User not found');
-  }
-
-  const u = result.snapshot.val();
-  await db.ref(`leaderboard/${uid}`).update({ pts: u.pts || 0, seasonPts: u.seasonPts || 0 });
-
-  return { success: true, newPoints: u.pts || 0, adsWatched: u.adsWatched || 0 };
-});
-
 // ══════════════════════════════════════════════════════════════════
 // MONTHLY SEASON ROLLOVER — archives top players and resets seasonPts.
 // Runs at 00:05 on the 1st of every month (Israel time). Lifetime `pts`
@@ -5213,7 +4940,7 @@ exports.rolloverSeason = functions.pubsub
 
 exports.updateLanguage = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
-  if (!uid) {
+  if (!uid || isAnonymousCaller(context)) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
   const lang = String(data.lang || '').toLowerCase().trim();
@@ -5226,83 +4953,7 @@ exports.updateLanguage = functions.https.onCall(async (data, context) => {
 });
 
 // ══════════════════════════════════════════════════════════════════
-// BUNNY VIDEO — create a video object + presigned TUS signature so the client
-// can upload the file DIRECTLY to Bunny without ever seeing the API key.
-// ══════════════════════════════════════════════════════════════════
-exports.createBunnyVideo = functions
-  .runWith({ secrets: [bunnyApiKey] })
-  .https.onCall(async (data, context) => {
-    if (!context.auth || isAnonymousCaller(context)) {
-      throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
-    }
-    const apiKey = bunnyApiKey.value();
-    const title = (typeof data?.title === 'string' && data.title.trim() ? data.title.trim() : 'SideQuest video').slice(0, 200);
-
-    // 1) Create the video object in the library
-    const createRes = await fetch(`https://video.bunnycdn.com/library/${BUNNY_LIBRARY_ID}/videos`, {
-      method: 'POST',
-      headers: { AccessKey: apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ title }),
-    });
-    if (!createRes.ok) {
-      const txt = await createRes.text().catch(() => '');
-      throw new functions.https.HttpsError('internal', 'Bunny create failed: ' + createRes.status + ' ' + txt.slice(0, 200));
-    }
-    const created = await createRes.json();
-    const guid = created.guid;
-    if (!guid) throw new functions.https.HttpsError('internal', 'Bunny returned no guid');
-
-    // 2) Presigned TUS signature: sha256(libraryId + apiKey + expiration + videoId).
-    //    The client sends these as headers to https://video.bunnycdn.com/tusupload — the key stays here.
-    const expiration = Date.now() + 60 * 60 * 1000; // valid 1h (ms since epoch)
-    const signature = crypto.createHash('sha256')
-      .update('' + BUNNY_LIBRARY_ID + apiKey + expiration + guid)
-      .digest('hex');
-
-    return { guid, libraryId: BUNNY_LIBRARY_ID, cdnHost: BUNNY_CDN_HOST, expiration, signature };
-  });
-
-// Delete a Bunny video. Caller must be the post's author (feed/$postId/uid) or an admin.
-exports.deleteBunnyVideo = functions
-  .runWith({ secrets: [bunnyApiKey] })
-  .https.onCall(async (data, context) => {
-    if (!context.auth) {
-      throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
-    }
-    const uid = context.auth.uid;
-    const postId = typeof data?.postId === 'string' ? data.postId : '';
-    const email = (context.auth.token?.email || '').toLowerCase();
-    const isAdmin = ADMIN_EMAILS.includes(email);
-
-    // Which guid may this caller delete? Admins may pass one directly (used by the feed-wipe). A
-    // non-admin's guid is NOT trusted — a caller could own post X yet pass someone else's guid Y. So
-    // for non-admins we read the guid straight from the post they own: you can only ever delete YOUR
-    // OWN video, never an arbitrary guid.
-    let guid = '';
-    if (isAdmin) {
-      guid = typeof data?.guid === 'string' ? data.guid : '';
-      if (!guid && postId) {
-        const s = await db.ref(`feed/${postId}/bunnyGuid`).once('value');
-        guid = s.val() || '';
-      }
-      if (!guid) throw new functions.https.HttpsError('invalid-argument', 'guid required');
-    } else {
-      if (!postId) throw new functions.https.HttpsError('permission-denied', 'Not allowed');
-      const snap = await db.ref(`feed/${postId}`).once('value');
-      const post = snap.val();
-      if (!post || post.uid !== uid) {
-        throw new functions.https.HttpsError('permission-denied', 'Not the post author');
-      }
-      guid = post.bunnyGuid || '';
-      if (!guid) return { success: true, skipped: true };   // image post / nothing on bunny
-    }
-
-    const ok = await bunnyDeleteVideo(guid, bunnyApiKey.value());
-    if (!ok) throw new functions.https.HttpsError('internal', 'Bunny delete failed');
-    return { success: true };
-  });
-
-// Admin-only: delete a single feed post AND free its bunny video + comments + its room cross-post
+// Admin-only: delete a single feed post AND free its storage media + comments + its room cross-post
 // copy, if it has one. Runs via Admin SDK so it works on any user's post (feed rules only allow
 // self-deletes).
 //
@@ -5317,22 +4968,14 @@ exports.deleteBunnyVideo = functions
 // specific feed post to a specific room post -- matching by uid+mediaURL+near-timestamp risks
 // deleting the WRONG room post for someone who cross-posted twice close together).
 exports.adminDeletePost = functions
-  .runWith({ secrets: [bunnyApiKey] })
   .https.onCall(async (data, context) => {
     requireAdmin(context);
     const postId = typeof data?.postId === 'string' ? data.postId : '';
     if (!isValidDbKey(postId)) throw new functions.https.HttpsError('invalid-argument', 'postId required');
-    // Present when this delete came from an existing report (adminRemovePost) -- that report
-    // already gets its own action:'removed' update via a separate adminUpdateReport call, so
-    // skip the synthetic entry below to avoid a duplicate in the Blocked list.
     const reportId = typeof data?.reportId === 'string' ? data.reportId : '';
 
     const snap = await db.ref(`feed/${postId}`).once('value');
     const post = snap.val();
-    // best-effort media cleanup — a hiccup on either side must not block removing the post
-    if (post && post.bunnyGuid) {
-      await bunnyDeleteVideo(post.bunnyGuid, bunnyApiKey.value());
-    }
     if (post) {
       await Promise.allSettled([deleteFirebaseStorageUrl(post.mediaURL), deleteFirebaseStorageUrl(post.thumbnailURL)]);
     }
@@ -5492,13 +5135,11 @@ async function _wipeAccountData(uid) {
       .equalTo(uid)
       .once('value');
 
-    const bunnyGuids = [];
     const storageUrls = [];
     feedSnap.forEach(child => {
       updates[`feed/${child.key}`] = null;
       updates[`comments/${child.key}`] = null;
       const p = child.val();
-      if (p && p.bunnyGuid) bunnyGuids.push(p.bunnyGuid);
       if (p && p.mediaURL) storageUrls.push(p.mediaURL);
       if (p && p.thumbnailURL) storageUrls.push(p.thumbnailURL);
     });
@@ -5527,13 +5168,7 @@ async function _wipeAccountData(uid) {
 
     await db.ref().update(updates);
 
-    // Remove the user's hosted media too (best-effort; DB already cleaned above). allSettled +
-    // the helpers returning false/never throwing guarantee that one failed video/file can NEVER
-    // abort the rest of the cleanup or fail the account deletion.
-    if (bunnyGuids.length) {
-      const key = bunnyApiKey.value();
-      await Promise.allSettled(bunnyGuids.map(g => bunnyDeleteVideo(g, key)));
-    }
+    // Remove the user's hosted media too (best-effort; DB already cleaned above).
     if (storageUrls.length) {
       await Promise.allSettled(storageUrls.map(u => deleteFirebaseStorageUrl(u)));
     }
@@ -5551,7 +5186,6 @@ async function _deleteAuthUser(uid) {
 }
 
 exports.deleteAccount = functions
-  .runWith({ secrets: [bunnyApiKey] })
   .https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
 
