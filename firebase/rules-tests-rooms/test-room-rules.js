@@ -279,7 +279,85 @@ async function main() {
   await rootDb.ref('rooms/' + P + '/meta/emptySince').set(Date.now());   // the hostless meta onRoomMemberLeft can leave on a deleted room
   await expect('members', 'member record into a hostless leftover meta (emptySince only)', false, () => db[A].ref('rooms/' + P + '/members/' + A).set({ name: 'Alice', at: TS }));
 
+  await memoryTests(P);
   await wipe();   // leave the emulator namespace clean
+}
+
+// ── room Memory game: games/current/memory is written only by the memoryMove callable (admin); a client (even the host) may
+// only null it. memoryDecks/<code> (the hidden faces) has no client rule at all. Shapes mirror index.html roomMemoryStartConfirm.
+function memoryStartUpdate(code, uid) {
+  const b = 'rooms/' + code + '/games/current/', u = {};
+  u[b + 'type'] = 'memory'; u[b + 'status'] = 'inviting'; u[b + 'hostUid'] = uid; u[b + 'startedAt'] = TS;
+  u[b + 'topic'] = 'Memory'; u[b + 'durationSec'] = null; u[b + 'drawStartedAt'] = null; u[b + 'maxPlayers'] = null;
+  for (const k of ['joined', 'removed', 'drawings', 'scores', 'winnerUid', 'winnerName', 'winnerUrl', 'winnerScore', 'finishedAt', 'pointsAwarded',
+    'memory', 'wyr', 'nhie', 'ttal', 'rps']) u[b + k] = null;
+  return u;
+}
+async function memoryTests(P) {
+  const S = 'memory';
+  const now = Date.now();
+  const memNode = () => ({ v: 1, sa: now, n: 6, order: [H, A], names: { [H]: 'Hosty', [A]: 'Alice' }, turn: 0, turnAt: now, act: now,
+    up: { 3: 2 }, got: { 0: 1, 5: 1 }, scores: { [H]: 0, [A]: 1 }, last: { a: 0, b: 5, fa: 1, fb: 1, hit: true, by: A, at: now } });
+  const seedGame = async (extra) => {
+    await wipe(); await seedRoom(P, { name: 'Memory Room' });
+    await rootDb.ref('rooms/' + P + '/members/' + A).set({ name: 'Alice', at: now });
+    await rootDb.ref('rooms/' + P + '/games/current').set(Object.assign({ type: 'memory', status: 'active', hostUid: H, startedAt: now, drawStartedAt: now,
+      topic: 'Memory', joined: { [H]: { name: 'Hosty', at: now }, [A]: { name: 'Alice', at: now } }, memory: memNode() }, extra || {}));
+    await rootDb.ref('memoryDecks/' + P).set({ sa: now, deck: [1, 0, 2, 2, 0, 1, 3, 3, 4, 4, 5, 5] });
+  };
+  const mem = (p) => db[H].ref('rooms/' + P + '/games/current/memory' + (p ? '/' + p : ''));
+  const memOf = (u, p) => db[u].ref('rooms/' + P + '/games/current/memory' + (p ? '/' + p : ''));
+  await seedGame();
+  // host forging the public state (scores, turn, the board) -- every non-null write is refused
+  await expect(S, 'host overwrites the whole memory node (forged scores/turn)', false, () => mem().set(Object.assign(memNode(), { scores: { [H]: 9, [A]: 0 }, turn: 0 })));
+  await expect(S, 'host writes memory/scores/<self> = 9', false, () => mem('scores/' + H).set(9));
+  await expect(S, 'host writes memory/turn = 1', false, () => mem('turn').set(1));
+  await expect(S, 'host writes memory/turnAt back in time (to AFK-skip someone)', false, () => mem('turnAt').set(now - 60000));
+  await expect(S, 'host writes memory/got (marks cards matched)', false, () => mem('got/1').set(0));
+  await expect(S, 'host update() of several memory children', false, () => mem().update({ turn: 1, ['scores/' + H]: 5 }));
+  await expect(S, 'host nulls ONE child (memory/scores/<rival>) -- the node still exists', false, () => mem('scores/' + A).remove());
+  await expect(S, 'host nulls memory/up (hides the face-up card)', false, () => mem('up').remove());
+  await expect(S, 'old client: host writes the old board shape', false, () => mem().set({ board: [1, 1, 2, 2], cols: 4, matched: {}, scores: { [H]: 0 }, turnOrder: [H, A], turnIdx: 0, phase: 'pick1' }));
+  await expect(S, 'old client: player writes memory/pick', false, () => memOf(A, 'pick').set({ uid: A, idx: 1, at: now }));
+  await expect(S, 'host start-style multi-path update that ALSO sets a forged memory node (atomic: all refused)', false, () => {
+    const u = memoryStartUpdate(P, H); u['rooms/' + P + '/games/current/memory'] = memNode(); return db[H].ref().update(u); });
+  // non-host member (an anonymous guest) and an outsider
+  await expect(S, 'non-host member writes memory/scores/<self>', false, () => memOf(A, 'scores/' + A).set(9));
+  await expect(S, 'non-host member writes memory/turn', false, () => memOf(A, 'turn').set(1));
+  await expect(S, 'non-host member nulls memory', false, () => memOf(A).remove());
+  await expect(S, 'outsider nulls memory', false, () => memOf(O).remove());
+  await expect(S, 'outsider writes memory', false, () => memOf(O).set(memNode()));
+  const still = (await rootDb.ref('rooms/' + P + '/games/current/memory').once('value')).val();
+  check(S, 'memory node unchanged after all refused writes', still && still.scores && still.scores[A] === 1 && still.scores[H] === 0 && still.turn === 0 && still.v === 1);
+  await expect(S, 'a member can read games/current/memory (public state)', true, () => memOf(A).once('value'));
+  // the private deck: no client can read or write it, host included
+  for (const [u, who] of [[H, 'host'], [A, 'member'], [O, 'outsider']]) {
+    await expect(S, who + ' reads memoryDecks/<code>', false, () => db[u].ref('memoryDecks/' + P).once('value'));
+    await expect(S, who + ' reads memoryDecks/<code>/deck/0', false, () => db[u].ref('memoryDecks/' + P + '/deck/0').once('value'));
+    await expect(S, who + ' writes memoryDecks/<code>', false, () => db[u].ref('memoryDecks/' + P).set({ sa: now, deck: [0, 0] }));
+    await expect(S, who + ' nulls memoryDecks/<code>', false, () => db[u].ref('memoryDecks/' + P).remove());
+  }
+  await expect(S, 'outsider reads the whole memoryDecks node', false, () => db[O].ref('memoryDecks').once('value'));
+  await expect(S, 'host writes a memoryDecks entry for another room', false, () => db[H].ref('memoryDecks/OTHR1').set({ sa: 1, deck: [0, 0] }));
+  // the host's legitimate writes still pass
+  await expect(S, 'host nulls memory alone', true, () => mem().remove());
+  await seedGame();
+  await expect(S, 'host memory start / play-again multi-path update (nulls memory, sets type/status/startedAt...)', true, () => db[H].ref().update(memoryStartUpdate(P, H)));
+  const st = (await rootDb.ref('rooms/' + P + '/games/current').once('value')).val() || {};
+  check(S, 'after the start update: memory gone, status inviting, type memory, joined cleared', !st.memory && st.status === 'inviting' && st.type === 'memory' && !st.joined && typeof st.startedAt === 'number');
+  await expect(S, 'host joins its own game (joined/<host>)', true, () => db[H].ref('rooms/' + P + '/games/current/joined/' + H).set({ name: 'Hosty', at: TS }));
+  await expect(S, 'guest member joins the game (joined/<self>)', true, () => db[A].ref('rooms/' + P + '/games/current/joined/' + A).set({ name: 'Alice', at: TS }));
+  await expect(S, 'host cancels on a start error (status cancelled)', true, () => db[H].ref('rooms/' + P + '/games/current/status').set('cancelled'));
+  await expect(S, 'non-host member sets status', false, () => db[A].ref('rooms/' + P + '/games/current/status').set('finished'));
+  await seedGame({ status: 'finished', finishedAt: now, pointsAwarded: true, winnerUid: A, winnerName: 'Alice', winnerScore: 1, joined: null });
+  await expect(S, 'play again after a finished memory game (nulls winner*/pointsAwarded/memory)', true, () => db[H].ref().update(memoryStartUpdate(P, H)));
+  await seedGame({ status: 'finished', finishedAt: now, pointsAwarded: true, joined: null });
+  await expect(S, 'a Draw start after a memory game (its update nulls memory too)', true, () => {
+    const u = memoryStartUpdate(P, H); u['rooms/' + P + '/games/current/type'] = 'draw'; u['rooms/' + P + '/games/current/durationSec'] = 60; return db[H].ref().update(u); });
+  await seedGame();
+  await expect(S, 'host "End game" mid-game (status cancelled)', true, () => db[H].ref('rooms/' + P + '/games/current/status').set('cancelled'));
+  await seedGame({ status: 'inviting' });
+  await expect(S, 'old client host: status active + drawStartedAt (its transition) still passes', true, () => db[H].ref().update({ ['rooms/' + P + '/games/current/status']: 'active', ['rooms/' + P + '/games/current/drawStartedAt']: TS }));
 }
 
 main().then(() => {

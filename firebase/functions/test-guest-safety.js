@@ -199,7 +199,7 @@ async function accountTests() {
   ok(S, r.result && r.result.success && lb && lb.country === 'IL', 'syncLeaderboard still works for a real account', r.error);
 }
 
-// finishRoomGame / processMemoryPick payouts: only real Auth accounts are ever paid; guest hosts can end (non-memory) games.
+// finishRoomGame payouts: only real Auth accounts are ever paid; guest hosts can end games. Memory pays nobody at all.
 async function authUser(uid, real) {
   try { await admin.auth().deleteUser(uid); } catch (e) { /* none yet */ }
   if (real) await admin.auth().createUser({ uid, email: uid.toLowerCase() + '@example.test', password: 'pw-' + uid });
@@ -262,7 +262,7 @@ async function payoutTests() {
   r = await run('finishRoomGame', { roomCode: 'PAYG4' }, GH);
   ok(S, r.result && r.result.alreadyFinished === true, 'a repeat call is a no-op (alreadyFinished)', r.error);
 
-  // who may finish: still only the host; a guest host must also be a room member; memory stays guest-blocked
+  // who may finish: still only the host; a guest host must also be a room member
   await room('PAYG5', GH, draw(RW));
   r = await run('finishRoomGame', { roomCode: 'PAYG5' }, GM);
   ok(S, r.error === 'permission-denied' && (await val('rooms/PAYG5/games/current/status')) === 'scoring', 'a non-host guest member is refused', r.error);
@@ -274,11 +274,13 @@ async function payoutTests() {
   await room('PAYG6', GH, { type: 'draw', status: 'active', startedAt: now });
   r = await run('finishRoomGame', { roomCode: 'PAYG6' }, GH);
   ok(S, r.error === 'failed-precondition', 'guest host: phase check still applies (draw not in scoring)', r.error);
-  await room('PAYG7', GH, { type: 'memory', status: 'finished', startedAt: now, memory: { scores: { [RW]: 3 }, turnOrder: [RW] }, joined: { [RW]: { name: 'RW', at: now } } });
+  const memNode = (top) => ({ v: 1, sa: now, n: 2, order: [top, GM], names: { [top]: 'Top', [GM]: 'GM' }, turn: 0, turnAt: now, act: now, up: null,
+    got: { 0: 0, 1: 0, 2: 1, 3: 1 }, scores: { [top]: 2, [GM]: 0 }, last: null });
+  await room('PAYG7', GH, { type: 'memory', status: 'finished', startedAt: now, memory: memNode(RW), joined: { [RW]: { name: 'RW', at: now } } });
   r = await run('finishRoomGame', { roomCode: 'PAYG7' }, GH);
-  ok(S, r.error === 'unauthenticated' && (await val('rooms/PAYG7/games/current/pointsAwarded')) === null && (await pts(RW)) === 200, 'memory stays guest-blocked in finishRoomGame', r.error);
-  r = await run('processMemoryPick', { roomCode: 'PAYG7', idx: 0 }, GH);
-  ok(S, r.error === 'unauthenticated', 'processMemoryPick still rejects a guest caller', r.error);
+  g = await val('rooms/PAYG7/games/current');
+  ok(S, r.result && r.result.success && g.status === 'finished' && g.pointsAwarded === true && g.winnerUid === RW && g.winnerName === 'Top' && g.memory && g.memory.scores[RW] === 2 && !g.joined, 'guest host can finish a memory game via finishRoomGame; nobody is paid', r.error || JSON.stringify(g));
+  ok(S, (await pts(RW)) === 200 && r.result.pointsAwarded === 0, 'guest-hosted memory finish pays nobody, not even a real-account winner', await pts(RW));
 
   // rate limit: 10 finish calls per minute per guest uid
   await room('PAYG8', 'tgsRateHost', { type: 'rps', status: 'finished', pointsAwarded: true });
@@ -286,17 +288,12 @@ async function payoutTests() {
   for (let i = 0; i < 12; i++) { r = await run('finishRoomGame', { roomCode: 'PAYG8' }, 'tgsRateHost'); if (r.error) { last = r.error; break; } n++; }
   ok(S, n === 10 && last === 'resource-exhausted', 'the 11th guest finish call within a minute is rate limited', n + ' then ' + last);
 
-  // processMemoryPick (real caller completes the board): a stub-profile guest top scorer is not paid; a real one is
-  const mem = (lead) => ({ type: 'memory', status: 'active', startedAt: now, joined: { [lead]: { name: 'L', at: now } },
-    memory: { board: ['a', 'a'], phase: 'pick2', flip1: 0, turnIdx: 0, turnOrder: ['tgsMemCaller'], scores: { [lead]: 5 } } });
-  await room('PAYM1', RH, mem(GW));
-  r = await run('processMemoryPick', { roomCode: 'PAYM1', idx: 1 }, 'tgsMemCaller', 'google.com');
+  // real-account host finishing memory: the winner (real account) is still NOT paid -- memory pays nobody
+  await room('PAYM1', RH, { type: 'memory', status: 'finished', startedAt: now, memory: memNode(RW), joined: { [RW]: { name: 'RW', at: now } } });
+  r = await run('finishRoomGame', { roomCode: 'PAYM1' }, RH, 'google.com');
   g = await val('rooms/PAYM1/games/current');
-  ok(S, r.result && r.result.phase === 'done' && g.pointsAwarded === true && g.winnerUid === GW, 'memory finished with a guest top scorer (room resolved)', r.error);
-  ok(S, (await pts(GW)) === 0 && (await val('leaderboard/' + GW)) === null, 'guest winner with a stub users/ record is NOT paid by processMemoryPick', await pts(GW));
-  await room('PAYM2', RH, mem(RW));
-  r = await run('processMemoryPick', { roomCode: 'PAYM2', idx: 1 }, 'tgsMemCaller', 'google.com');
-  ok(S, r.result && (await pts(RW)) === 300, 'processMemoryPick still pays a real-account winner', await pts(RW));
+  ok(S, r.result && g.status === 'finished' && g.pointsAwarded === true && g.winnerUid === RW, 'real-account host finishing memory resolves the room', r.error);
+  ok(S, (await pts(RW)) === 200 && r.result.pointsAwarded === 0, 'real-account host finishing memory pays nobody', await pts(RW));
 
   for (const u of [RH, RW, GH, GW]) { try { await admin.auth().deleteUser(u); } catch (e) { /* gone */ } }
 }

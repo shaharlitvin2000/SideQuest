@@ -592,28 +592,7 @@
             "maxPlayers": { ".write": "!newData.exists() && root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
             "potato": { ".write": "!newData.exists() && root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
             "trivia": { ".write": "!newData.exists() && root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
-            "memory": {
-              ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
-              "pick": {
-                ".write": "auth != null",
-                ".validate": "newData.hasChildren(['uid','idx','at'])",
-                "uid": { ".validate": "newData.val() === auth.uid" },
-                "idx": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 19" },
-                "at": { ".validate": "newData.isNumber()" },
-                "$other": { ".validate": false }
-              },
-              "board": { ".validate": true },
-              "cols": { ".validate": "newData.isNumber()" },
-              "matched": { ".validate": true },
-              "scores": { ".validate": true },
-              "turnOrder": { ".validate": true },
-              "turnIdx": { ".validate": "newData.isNumber() && newData.val() >= 0" },
-              "flip1": { ".validate": "!newData.exists() || newData.isNumber()" },
-              "flip2": { ".validate": "!newData.exists() || newData.isNumber()" },
-              "phase": { ".validate": "newData.isString() && newData.val().length <= 20" },
-              "lastEvent": { ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 10)" },
-              "$other": { ".validate": false }
-            },
+            "memory": { ".write": "!newData.exists() && root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
             "carlly": { ".write": "!newData.exists() && root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
             "wyr": {
               ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",

@@ -102,6 +102,21 @@ async function main() {
   await expect(P, 'guest cannot push reports directly (reportUser is the path)', false, () => db[G].ref('reports').push({ byUid: G, reportedUid: R, reason: 'spam', createdAt: 1, status: 'pending' }));
   await expect(P, 'guest can leave the room', true, () => db[G].ref('rooms/GSTR1/members/' + G).remove());
 
+  // ── room Memory game: the public state is server-written; a guest player cannot touch it or see the hidden deck ──
+  const M = 'memory';
+  const mnow = Date.now();
+  await rootDb.ref('rooms/GSTR1/members/' + G).set({ name: 'Guesty', at: mnow });
+  await rootDb.ref('rooms/GSTR1/games/current').set({ type: 'memory', status: 'active', hostUid: R, startedAt: mnow,
+    memory: { v: 1, sa: mnow, n: 6, order: [G, R], names: { [G]: 'Guesty', [R]: 'Real' }, turn: 0, turnAt: mnow, act: mnow, scores: { [G]: 0, [R]: 0 } } });
+  await rootDb.ref('memoryDecks/GSTR1').set({ sa: mnow, deck: [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5] });
+  await expect(M, 'guest player writes memory/scores/<self>', false, () => db[G].ref('rooms/GSTR1/games/current/memory/scores/' + G).set(6));
+  await expect(M, 'guest player writes memory/turn', false, () => db[G].ref('rooms/GSTR1/games/current/memory/turn').set(0));
+  await expect(M, 'guest player nulls memory', false, () => db[G].ref('rooms/GSTR1/games/current/memory').remove());
+  await expect(M, 'guest player reads memoryDecks/<code>', false, () => db[G].ref('memoryDecks/GSTR1').once('value'));
+  await expect(M, 'real-account host forges memory/scores', false, () => db[R].ref('rooms/GSTR1/games/current/memory/scores/' + R).set(6));
+  await expect(M, 'real-account host reads memoryDecks/<code>', false, () => db[R].ref('memoryDecks/GSTR1').once('value'));
+  await expect(M, 'real-account host nulls memory (game reset)', true, () => db[R].ref('rooms/GSTR1/games/current/memory').remove());
+
   await rootDb.ref().set(null);
   const failed = rows.filter(r => !r.ok);
   console.log('\n' + rows.length + ' cases, ' + (rows.length - failed.length) + ' passed, ' + failed.length + ' failed');

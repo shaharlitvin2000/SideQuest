@@ -3447,6 +3447,7 @@ exports.cleanupEmptyRooms = functions.pubsub.schedule('every 5 minutes').onRun(a
       const drawings = (games.current && games.current.drawings) || {};
       Object.keys(drawings).forEach(k => { if (drawings[k] && isRoomDrawingUrl(drawings[k].url, roomChild.key, k)) orphanedDrawings.push(drawings[k].url); });
       if (isRoomDrawingUrl(games.lastWinnerUrl, roomChild.key, null)) orphanedDrawings.push(games.lastWinnerUrl);
+      updates[`memoryDecks/${roomChild.key}`] = null;
       deleted++;
       return;
     }
@@ -3469,6 +3470,7 @@ exports.cleanupEmptyRooms = functions.pubsub.schedule('every 5 minutes').onRun(a
       const drawings = (games.current && games.current.drawings) || {};
       Object.keys(drawings).forEach(k => { if (drawings[k] && isRoomDrawingUrl(drawings[k].url, roomChild.key, k)) orphanedDrawings.push(drawings[k].url); });
       if (isRoomDrawingUrl(games.lastWinnerUrl, roomChild.key, null)) orphanedDrawings.push(games.lastWinnerUrl);
+      updates[`memoryDecks/${roomChild.key}`] = null;
       deleted++;
       return;   // room is gone -- no point also considering it for handoff below
     }
@@ -3528,11 +3530,13 @@ exports.cleanupEmptyRooms = functions.pubsub.schedule('every 5 minutes').onRun(a
     const game = room.games && room.games.current;
     if (!game) return;
     if (game.status !== 'active' && game.status !== 'inviting') return;
-    const startedAt = game.drawStartedAt || game.startedAt || 0;
+    // A memory game's last real flip (memory.act) is its activity clock: it runs far longer than 5 minutes in total.
+    const startedAt = (game.type === 'memory' && game.memory && game.memory.act) || game.drawStartedAt || game.startedAt || 0;
     if (startedAt && (now - startedAt) >= GAME_TIMEOUT_MS) {
       updates[`rooms/${roomChild.key}/games/current/status`] = 'finished';
       updates[`rooms/${roomChild.key}/games/current/finishedAt`] = admin.database.ServerValue.TIMESTAMP;
       if (game.type === 'carlly') updates[`carllyWords/${roomChild.key}`] = null;
+      if (game.type === 'memory') updates[`memoryDecks/${roomChild.key}`] = null;
       stuckGames++;
     }
   });
@@ -3580,137 +3584,245 @@ function pickRoomGameWinner(game) {
 }
 exports.pickRoomGameWinner = pickRoomGameWinner; // exposed only for the test script, not a callable
 
-exports.processMemoryPick = functions.https.onCall(async (data, context) => {
-  const uid = context.auth?.uid;
-  if (!uid || isAnonymousCaller(context)) {
+// ══════════════════════════════════════════════════════════════════
+// ROOM MEMORY GAME -- server-authoritative (one callable, memoryMove: start / flip / skip)
+// ══════════════════════════════════════════════════════════════════
+// The deck (which face is under which card) lives at memoryDecks/<code>, a root path no client rule grants, so
+// it is unreadable to every client; a card's face only becomes public when the server flips it into
+// rooms/<code>/games/current/memory.up / .got. All the game rules are in the pure function memoryApply (unit-tested
+// without an emulator, see test-memory-core.js); memoryMove is only validation, rate limits, reads, the
+// transaction and the post-commit cleanup. Memory pays NO points to anybody (finishRoomGame never pays it either).
+const crypto = require('crypto');
+const MEMORY_PAIR_CHOICES = [6, 8, 10, 12];
+const MEMORY_MAX_PLAYERS = 4;
+const MEMORY_REVEAL_MS = 800;          // after any action, the next first-flip waits so everyone sees the previous reveal
+const MEMORY_TURN_MS = 20000;          // idle limit of the player whose turn it is
+const MEMORY_ABSENT_TURN_MS = 5000;    // idle limit when the player whose turn it is has left / was removed
+
+// Fisher-Yates; rng(n) returns an integer in [0, n) (injectable for tests, crypto by default).
+function memoryShuffle(arr, rng) {
+  const r = rng || ((n) => crypto.randomInt(n));
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = r(i + 1);
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+// RTDB hands back an object with dense integer keys (0,1,2...) as an ARRAY; read every map-like field through this.
+function memoryMap(x) {
+  const o = {};
+  if (x && typeof x === 'object') Object.keys(x).forEach(k => { if (x[k] !== null && x[k] !== undefined) o[k] = x[k]; });
+  return o;
+}
+
+// players = [{uid, name}] (2..4), n = pairs, sa = games/current/startedAt. Returns the public memory node and the private deck.
+function memoryNewGame(players, n, sa, now, rng) {
+  const faces = [];
+  for (let i = 0; i < n; i++) faces.push(i, i);
+  const order = memoryShuffle(players.map(p => p.uid), rng);
+  const names = {}, scores = {};
+  players.forEach(p => { names[p.uid] = String(p.name || '').slice(0, 40); scores[p.uid] = 0; });
+  return {
+    memory: { v: 1, sa, n, order, names, turn: 0, turnAt: now, act: now, up: null, scores, last: null },
+    deck: { sa, deck: memoryShuffle(faces, rng) }
+  };
+}
+
+// Winner(s) from the public node: highest score, first top scorer in turn order is winnerUid, ties share the win
+// (names joined with ' & ', max 40 chars). Players who left still count. Nobody scored -> null (no winner).
+function memoryWinner(memory) {
+  if (!memory) return null;
+  const order = Array.isArray(memory.order) ? memory.order : [];
+  const scores = memoryMap(memory.scores), names = memoryMap(memory.names);
+  let top = 0;
+  order.forEach(u => { top = Math.max(top, Number(scores[u]) || 0); });
+  if (top < 1) return null;
+  const uids = order.filter(u => (Number(scores[u]) || 0) === top);
+  return { uid: uids[0], uids, score: top, name: uids.map(u => names[u] || '?').join(' & ').slice(0, 40) };
+}
+
+function memoryFinish(s, now) {
+  s.memory.up = null;
+  const w = memoryWinner(s.memory);
+  s.status = 'finished';
+  s.finishedAt = now;
+  s.pointsAwarded = true;
+  if (w) { s.winnerUid = w.uid; s.winnerName = w.name; s.winnerScore = w.score; }
+  delete s.joined; delete s.scores; delete s.removed;   // same consumption as finishRoomGame; games/current/memory is kept for the final scoreboard
+}
+
+// state = games/current (incl. memory), deck = memoryDecks/<code>, op = {op:'flip', idx} | {op:'skip', turnAt},
+// present = map of the room's current member uids (a player is "present" if a member and not in state.removed).
+// Pure: never mutates its inputs. Returns {ok:true, state, face?, finished} or {ok:false, error:{code, message}}.
+function memoryApply(state, deck, op, uid, now, present) {
+  const fail = (code, message) => ({ ok: false, error: { code, message } });
+  if (!state || state.type !== 'memory') return fail('failed-precondition', 'Not a memory game');
+  if (state.status !== 'active') return fail('failed-precondition', 'Game is not active');
+  const m0 = state.memory;
+  if (!m0 || typeof m0 !== 'object' || m0.sa !== state.startedAt || !Number.isInteger(m0.n) || m0.n < 1
+      || typeof m0.turnAt !== 'number' || !Array.isArray(m0.order) || m0.order.length < 2
+      || !Number.isInteger(m0.turn) || m0.turn < 0 || m0.turn >= m0.order.length) {
+    return fail('failed-precondition', 'Game state mismatch');
+  }
+  if (!deck || deck.sa !== m0.sa || !Array.isArray(deck.deck) || deck.deck.length !== 2 * m0.n) {
+    return fail('failed-precondition', 'Deck mismatch');
+  }
+  if (!op || typeof op !== 'object') return fail('invalid-argument', 'Bad op');
+  const removed = state.removed || {};
+  const isPresent = (u) => !!(present && present[u]) && !removed[u];
+  if (!isPresent(uid)) return fail('permission-denied', 'Not an active member of this room');
+  if (m0.order.indexOf(uid) < 0) return fail('permission-denied', 'Not a player in this game');
+
+  const s = JSON.parse(JSON.stringify(state));
+  const m = s.memory;
+  const up = memoryMap(m.up), got = memoryMap(m.got);
+  m.scores = memoryMap(m.scores);
+  const order = m.order;
+  const total = 2 * m.n;
+  const nextPresent = (from) => {
+    for (let k = 1; k <= order.length; k++) { const i = (from + k) % order.length; if (isPresent(order[i])) return i; }
+    return from;
+  };
+  const curUid = order[m.turn];
+
+  if (op.op === 'flip') {
+    const idx = op.idx;
+    if (!Number.isInteger(idx) || idx < 0 || idx >= total) return fail('invalid-argument', 'Bad card index');
+    if (uid !== curUid) return fail('failed-precondition', 'Not your turn');
+    if (got[idx] !== undefined) return fail('failed-precondition', 'Card already matched');
+    if (up[idx] !== undefined) return fail('failed-precondition', 'Card already face up');
+    const upKeys = Object.keys(up);
+    if (upKeys.length === 0 && now < m.turnAt + MEMORY_REVEAL_MS) return fail('failed-precondition', 'Too soon');
+    if (upKeys.length > 1) return fail('failed-precondition', 'Game state mismatch');
+    const face = deck.deck[idx];
+    m.turnAt = now;
+    m.act = now;
+    let finished = false;
+    if (upKeys.length === 0) {
+      up[idx] = face;
+      m.up = up;
+    } else {
+      const a = Number(upKeys[0]), fa = up[upKeys[0]];
+      const hit = fa === face;
+      m.last = { a, b: idx, fa, fb: face, hit, by: uid, at: now };
+      m.up = null;
+      if (hit) {
+        got[a] = fa; got[idx] = face;
+        m.scores[uid] = (Number(m.scores[uid]) || 0) + 1;
+      } else {
+        m.turn = nextPresent(m.turn);
+      }
+      if (Object.keys(got).length >= total) finished = true;
+    }
+    m.got = got;
+    if (finished) memoryFinish(s, now);
+    return { ok: true, state: s, face, finished };
+  }
+
+  if (op.op === 'skip') {
+    if (typeof op.turnAt !== 'number' || op.turnAt !== m.turnAt) return fail('failed-precondition', 'Stale turn');
+    const limit = isPresent(curUid) ? MEMORY_TURN_MS : MEMORY_ABSENT_TURN_MS;
+    if (now - m.turnAt < limit) return fail('failed-precondition', 'Too early');
+    m.got = got;
+    if (order.filter(isPresent).length < 2) {
+      memoryFinish(s, now);
+      return { ok: true, state: s, finished: true };
+    }
+    m.up = null;
+    m.turn = nextPresent(m.turn);
+    m.turnAt = now;                                   // act stays: only real flips count as activity for the stuck-game sweep
+    return { ok: true, state: s, finished: false };
+  }
+  return fail('invalid-argument', 'Bad op');
+}
+exports.memoryApply = memoryApply;       // exposed only for the test script, not callables
+exports.memoryWinner = memoryWinner;
+exports.memoryNewGame = memoryNewGame;
+exports.memoryShuffle = memoryShuffle;
+
+exports.memoryMove = functions.https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;               // guests (anonymous auth) may play
+  if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
+  data = data || {};
   const roomCode = String(data.roomCode || '').trim();
   if (!isValidRoomCode(roomCode)) {
     throw new functions.https.HttpsError('invalid-argument', 'Invalid room code');
   }
-  const idx = Number(data.idx);
-  if (!Number.isInteger(idx) || idx < 0 || idx > 99) {
-    throw new functions.https.HttpsError('invalid-argument', 'Invalid card index');
+  const op = data.op;
+  if (op !== 'start' && op !== 'flip' && op !== 'skip') {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid op');
+  }
+  if (await checkActionRateLimit(uid, op === 'start' ? 'mem_start' : 'mem_move', op === 'start' ? 10 : 60)) {
+    throw new functions.https.HttpsError('resource-exhausted', 'Too many requests. Please wait a moment.');
+  }
+  const base = `rooms/${roomCode}/games/current`;
+  const members = (await db.ref(`rooms/${roomCode}/members`).once('value')).val() || {};
+  if (!members[uid]) {
+    throw new functions.https.HttpsError('permission-denied', 'Not a member of this room');
   }
 
-  const memRef = db.ref(`rooms/${roomCode}/games/current/memory`);
-  const result = await memRef.transaction(mem => {
-    if (mem === null) return mem;
-    if (!mem.board || !mem.turnOrder) return;
-    const turnOrder = mem.turnOrder;
-    const turnIdx = mem.turnIdx || 0;
-    const currentTurn = turnOrder[turnIdx % turnOrder.length];
-    if (uid !== currentTurn) return;
-    if (idx >= mem.board.length) return;
-    const matched = mem.matched || {};
-    if (matched[idx]) return;
-
-    if (mem.phase === 'pick1') {
-      if (mem.flip1 === idx) return;
-      mem.flip1 = idx;
-      mem.flip2 = null;
-      mem.phase = 'pick2';
-      mem.pick = null;
-      mem.lastEvent = null;
-      return mem;
-    } else if (mem.phase === 'pick2') {
-      if (idx === mem.flip1) return;
-      const card1 = mem.board[mem.flip1];
-      const card2 = mem.board[idx];
-      const isMatch = card1 === card2;
-      mem.flip2 = idx;
-      mem.pick = null;
-      if (isMatch) {
-        if (!mem.matched) mem.matched = {};
-        mem.matched[mem.flip1] = true;
-        mem.matched[idx] = true;
-        if (!mem.scores) mem.scores = {};
-        mem.scores[currentTurn] = (mem.scores[currentTurn] || 0) + 1;
-        const totalMatched = Object.keys(mem.matched).length;
-        if (totalMatched >= mem.board.length) {
-          mem.phase = 'done';
-          mem.lastEvent = 'match';
-        } else {
-          mem.phase = 'reveal-match';
-          mem.lastEvent = 'match';
-        }
-      } else {
-        mem.phase = 'reveal-miss';
-        mem.lastEvent = 'miss';
-        const removed = mem.removed || {};
-        let nextIdx = (turnIdx + 1) % turnOrder.length;
-        for (let sk = 0; sk < turnOrder.length; sk++) {
-          if (!removed[turnOrder[nextIdx]]) break;
-          nextIdx = (nextIdx + 1) % turnOrder.length;
-        }
-        mem.nextTurnIdx = nextIdx;
-      }
-      return mem;
+  if (op === 'start') {
+    const [hostSnap, gameSnap] = await Promise.all([
+      db.ref(`rooms/${roomCode}/meta/host`).once('value'),
+      db.ref(base).once('value')
+    ]);
+    if (hostSnap.val() !== uid) {
+      throw new functions.https.HttpsError('permission-denied', 'Only the room host can start the game');
     }
+    const game = gameSnap.val();
+    if (!game || game.type !== 'memory' || game.status !== 'inviting' || typeof game.startedAt !== 'number') {
+      throw new functions.https.HttpsError('failed-precondition', 'No memory game is waiting to start');
+    }
+    const pairs = (data.pairs === undefined || data.pairs === null) ? 8 : data.pairs;
+    if (!MEMORY_PAIR_CHOICES.includes(pairs)) {
+      throw new functions.https.HttpsError('invalid-argument', 'Invalid board size');
+    }
+    const joined = game.joined || {}, removed = game.removed || {};
+    const players = Object.keys(joined)
+      .filter(u => members[u] && !removed[u] && joined[u] && typeof joined[u] === 'object')
+      .sort((a, b) => ((joined[a].at || 0) - (joined[b].at || 0)) || (a < b ? -1 : 1))
+      .slice(0, MEMORY_MAX_PLAYERS)
+      .map(u => ({ uid: u, name: joined[u].name }));
+    if (players.length < 2) {
+      throw new functions.https.HttpsError('failed-precondition', 'Need at least 2 players');
+    }
+    const now = Date.now();
+    const built = memoryNewGame(players, pairs, game.startedAt, now);
+    await db.ref().update({
+      [`memoryDecks/${roomCode}`]: built.deck,
+      [`${base}/memory`]: built.memory,
+      [`${base}/status`]: 'active',
+      [`${base}/drawStartedAt`]: now
+    });
+    return { ok: true, n: pairs, order: built.memory.order };
+  }
+
+  const deck = (await db.ref(`memoryDecks/${roomCode}`).once('value')).val();
+  if (!deck) {
+    throw new functions.https.HttpsError('failed-precondition', 'No memory game is running');
+  }
+  const opObj = op === 'flip' ? { op, idx: data.idx } : { op, turnAt: data.turnAt };
+  let err = null, out = null;
+  await db.ref(base).transaction(cur => {
+    err = null; out = null;
+    if (cur === null) return cur;               // let Firebase retry with real data
+    const r = memoryApply(cur, deck, opObj, uid, Date.now(), members);
+    if (!r.ok) { err = r.error; return; }       // abort
+    out = r;
+    return r.state;
   });
-
-  if (!result.committed) {
-    return { success: false, reason: 'invalid' };
+  if (err) throw new functions.https.HttpsError(err.code, err.message);
+  if (!out) throw new functions.https.HttpsError('not-found', 'No game running');
+  if (out.finished) {
+    // Post-commit cleanup, mirrors finishRoomGame: the private deck and the room voice signalling go.
+    await db.ref().update({ [`memoryDecks/${roomCode}`]: null, [`rooms/${roomCode}/voice`]: null })
+      .catch(e => console.error('[memoryMove] cleanup failed:', e.message));
   }
-  const mem = result.snapshot.val();
-  if (!mem) return { success: false, reason: 'no-game' };
-
-  // Post-transaction cleanup: advance the phase after reveal delays.
-  // These awaits keep the function alive until the write completes.
-  if (mem.phase === 'done') {
-    const base = `rooms/${roomCode}/games/current`;
-    const gameSnap = await db.ref(base).once('value');
-    const game = gameSnap.val() || {};
-    if (!game.pointsAwarded) {
-      const scores = (mem.scores) || {};
-      const joined = game.joined || {};
-      const turnOrder = mem.turnOrder || [];
-      let bestUid = null, bestScore = -1;
-      Object.keys(scores).forEach(u => {
-        if (scores[u] > bestScore || (scores[u] === bestScore && turnOrder.indexOf(u) < turnOrder.indexOf(bestUid))) {
-          bestScore = scores[u]; bestUid = u;
-        }
-      });
-      const winner = bestUid ? { uid: bestUid, name: (joined[bestUid] && joined[bestUid].name) || '', score: bestScore } : null;
-      const updates = {};
-      updates[`${base}/status`] = 'finished';
-      updates[`${base}/finishedAt`] = admin.database.ServerValue.TIMESTAMP;
-      updates[`${base}/pointsAwarded`] = true;
-      if (winner) {
-        updates[`${base}/winnerUid`] = winner.uid;
-        updates[`${base}/winnerName`] = String(winner.name).slice(0, 40);
-        updates[`${base}/winnerScore`] = winner.score;
-      }
-      updates[`${base}/joined`] = null;
-      updates[`${base}/scores`] = null;
-      updates[`${base}/removed`] = null;
-      updates[`${base}/memory`] = null;
-      await db.ref().update(updates);
-      // Guests (anonymous accounts) never earn points, even with a users/ record (same rule as awardRoomMatchWin; fails closed).
-      if (winner && (await realAccountUids([winner.uid])).has(winner.uid)) {
-        const txn = await db.ref(`users/${winner.uid}`).transaction(u => {
-          if (u === null) return u;
-          if (u.blocked === true) return;
-          u.pts = (u.pts || 0) + ROOM_GAME_WIN_POINTS;
-          u.seasonPts = (u.seasonPts || 0) + ROOM_GAME_WIN_POINTS;
-          return u;
-        });
-        if (txn.committed && txn.snapshot.exists()) {
-          const u = txn.snapshot.val();
-          await db.ref(`leaderboard/${winner.uid}`).update({ pts: u.pts || 0, seasonPts: u.seasonPts || 0 }).catch(() => {});
-        }
-      }
-    }
-  } else if (mem.phase === 'reveal-match') {
-    await new Promise(r => setTimeout(r, 800));
-    await memRef.update({ flip1: null, flip2: null, phase: 'pick1' });
-  } else if (mem.phase === 'reveal-miss') {
-    await new Promise(r => setTimeout(r, 1000));
-    await memRef.update({ flip1: null, flip2: null, phase: 'pick1', turnIdx: mem.nextTurnIdx, lastEvent: null, nextTurnIdx: null });
-  }
-
-  return { success: true, phase: mem.phase };
+  return op === 'flip' ? { ok: true, face: out.face, finished: !!out.finished } : { ok: true, finished: !!out.finished };
 });
 
 exports.finishRoomGame = functions.https.onCall(async (data, context) => {
@@ -3718,7 +3830,7 @@ exports.finishRoomGame = functions.https.onCall(async (data, context) => {
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
-  // Guest (anonymous) hosts may end their own non-memory game so the room resolves, but a guest-hosted
+  // Guest (anonymous) hosts may end their own game so the room resolves, but a guest-hosted
   // finish pays NOBODY: anonymous accounts are free and unlimited, and RPS champion is client-writable.
   const anon = isAnonymousCaller(context);
   const roomCode = String(data.roomCode || '').trim();
@@ -3745,9 +3857,6 @@ exports.finishRoomGame = functions.https.onCall(async (data, context) => {
   if (!game) {
     throw new functions.https.HttpsError('not-found', 'No game running');
   }
-  if (anon && game.type === 'memory') {   // memory stays guest-blocked (product decision)
-    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
-  }
   if (game.pointsAwarded) {
     return { success: true, alreadyFinished: true, winnerUid: game.winnerUid || null };
   }
@@ -3767,16 +3876,9 @@ exports.finishRoomGame = functions.https.onCall(async (data, context) => {
 
   let winner = null;
   if (isMemory) {
-    const scores = (game.memory && game.memory.scores) || {};
-    const joined = game.joined || {};
-    const turnOrder = (game.memory && game.memory.turnOrder) || [];
-    let bestUid = null, bestScore = -1;
-    Object.keys(scores).forEach(u => {
-      if (scores[u] > bestScore || (scores[u] === bestScore && turnOrder.indexOf(u) < turnOrder.indexOf(bestUid))) {
-        bestScore = scores[u]; bestUid = u;
-      }
-    });
-    if (bestUid) winner = { uid: bestUid, name: (joined[bestUid] && joined[bestUid].name) || '', url: null, score: bestScore };
+    // From the server-written games/current/memory node (a host forcing status:'finished'); ties share the win. Memory never pays.
+    const mw = memoryWinner(game.memory);
+    if (mw) winner = { uid: mw.uid, name: mw.name, url: null, score: mw.score };
   } else if (isWyr || isNhie || isTtal) {
     // Party/poll games — no individual winner
   } else if (isRps) {
@@ -3810,7 +3912,7 @@ exports.finishRoomGame = functions.https.onCall(async (data, context) => {
   updates[`${base}/drawings`] = null;
   updates[`${base}/scores`] = null;
   updates[`${base}/removed`] = null;
-  if (isMemory) updates[`${base}/memory`] = null;
+  if (isMemory) updates[`memoryDecks/${roomCode}`] = null;   // games/current/memory stays: the final scoreboard reads it
   if (isWyr) updates[`${base}/wyr`] = null;
   if (isNhie) updates[`${base}/nhie`] = null;
   if (isTtal) updates[`${base}/ttal`] = null;
@@ -3820,8 +3922,8 @@ exports.finishRoomGame = functions.https.onCall(async (data, context) => {
 
   let newPoints = null;
   // Guests (anonymous accounts) never earn points, even with a users/ record (same rule as awardRoomMatchWin; fails closed).
-  // A guest-hosted finish pays nobody at all (see the top of this function).
-  if (winner && !anon && (await realAccountUids([winner.uid])).has(winner.uid)) {
+  // A guest-hosted finish pays nobody at all (see the top of this function). Memory pays nobody, ever.
+  if (winner && !anon && !isMemory && (await realAccountUids([winner.uid])).has(winner.uid)) {
     // Same shape as claimDailyReward/watchAd: transaction on the user, then mirror to leaderboard.
     const result = await db.ref(`users/${winner.uid}`).transaction(u => {
       if (u === null) return u;                 // let Firebase retry with real data
@@ -3856,7 +3958,7 @@ exports.finishRoomGame = functions.https.onCall(async (data, context) => {
     success: true,
     winnerUid: winner ? winner.uid : null,
     winnerScore: winner ? winner.score : null,
-    pointsAwarded: winner ? ROOM_GAME_WIN_POINTS : 0,
+    pointsAwarded: newPoints !== null ? ROOM_GAME_WIN_POINTS : 0,   // what was actually paid (0 for memory, guest hosts, guest winners)
     newPoints
   };
 });
