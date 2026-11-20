@@ -280,7 +280,216 @@ async function main() {
   await expect('members', 'member record into a hostless leftover meta (emptySince only)', false, () => db[A].ref('rooms/' + P + '/members/' + A).set({ name: 'Alice', at: TS }));
 
   await memoryTests(P);
+  await pickTests(P);
+  await invAccTests(P);
   await wipe();   // leave the emulator namespace clean
+}
+
+// ── game pick: rooms/<code>/games/pick = { t, by, at } is the host's SELECTED game card (glows for everyone). Host-only write
+// (checked against meta/host, so a host handoff moves the right with it), by === writer, at === server now, no extra children.
+async function pickTests(P) {
+  const S = 'game pick';
+  const TYPES = ['dig', 'draw', 'memory', 'wyr', 'nhie', 'ttal', 'rps'];
+  const pickRef = (u, code, sub) => db[u].ref('rooms/' + (code || P) + '/games/pick' + (sub ? '/' + sub : ''));
+  const stored = async () => (await rootDb.ref('rooms/' + P + '/games/pick').once('value')).val() || {};   // {} when absent
+  await wipe(); await seedRoom(P, { name: 'Pick Room' });
+  await rootDb.ref('rooms/' + P + '/members/' + A).set({ name: 'Alice', at: Date.now() });
+  // host selects each game type
+  for (const t of TYPES) await expect(S, 'host picks t:' + t, true, () => pickRef(H).set({ t, by: H, at: TS }));
+  const st = await stored();
+  check(S, 'stored pick: t rps, by host, at is a server timestamp', st && st.t === 'rps' && st.by === H && typeof st.at === 'number' && Math.abs(st.at - Date.now()) < 60000);
+  await expect(S, 'host overwrites the pick with another type', true, () => pickRef(H).set({ t: 'draw', by: H, at: TS }));
+  // host: bad shapes
+  await expect(S, "host picks t:'potato'", false, () => pickRef(H).set({ t: 'potato', by: H, at: TS }));
+  await expect(S, 'host picks t:5 (number)', false, () => pickRef(H).set({ t: 5, by: H, at: TS }));
+  await expect(S, "host picks t:'DIG' (case)", false, () => pickRef(H).set({ t: 'DIG', by: H, at: TS }));
+  await expect(S, "host picks t:'dig2' (suffix)", false, () => pickRef(H).set({ t: 'dig2', by: H, at: TS }));
+  await expect(S, "host picks t:'' (empty)", false, () => pickRef(H).set({ t: '', by: H, at: TS }));
+  await expect(S, 'host picks with by:<another uid>', false, () => pickRef(H).set({ t: 'dig', by: A, at: TS }));
+  await expect(S, 'host picks with a fixed client at (not server now)', false, () => pickRef(H).set({ t: 'dig', by: H, at: Date.now() - 5000 }));
+  await expect(S, 'host picks with at as a string', false, () => pickRef(H).set({ t: 'dig', by: H, at: 'now' }));
+  await expect(S, 'host picks without t', false, () => pickRef(H).set({ by: H, at: TS }));
+  await expect(S, 'host picks without by', false, () => pickRef(H).set({ t: 'dig', at: TS }));
+  await expect(S, 'host picks without at', false, () => pickRef(H).set({ t: 'dig', by: H }));
+  await expect(S, 'host picks with an extra field', false, () => pickRef(H).set({ t: 'dig', by: H, at: TS, x: 1 }));
+  await expect(S, 'host picks with an inv child for an outsider (phase 4: members only)', false, () => pickRef(H).set({ t: 'dig', by: H, at: TS, inv: { [O]: true } }));
+  await expect(S, 'host writes pick/inv for an outsider onto an existing pick', false, () => pickRef(H, null, 'inv').set({ [O]: true }));
+  await expect(S, 'host writes pick as a bare string', false, () => pickRef(H).set('dig'));
+  await expect(S, 'host nulls pick/t only (leaves an incomplete pick)', false, () => pickRef(H, null, 't').remove());
+  // documents current behaviour: a child-only update of an existing pick passes (validate sees the merged node); by/at stay as they were
+  await expect(S, 'host updates only pick/t on an existing pick (merged node still valid)', true, () => pickRef(H, null, 't').set('wyr'));
+  check(S, 'pick unchanged by every refused write (t is the last allowed value, by host)', (await stored()).t === 'wyr' && (await stored()).by === H);
+  // non-host member and outsider
+  await expect(S, 'non-host member writes a pick (by self)', false, () => pickRef(A).set({ t: 'dig', by: A, at: TS }));
+  await expect(S, 'non-host member writes a pick claiming by:host', false, () => pickRef(A).set({ t: 'dig', by: H, at: TS }));
+  await expect(S, 'non-host member changes pick/t', false, () => pickRef(A, null, 't').set('rps'));
+  await expect(S, 'non-host member deletes the pick', false, () => pickRef(A).remove());
+  await expect(S, 'outsider writes a pick', false, () => pickRef(O).set({ t: 'dig', by: O, at: TS }));
+  await expect(S, 'outsider deletes the pick', false, () => pickRef(O).remove());
+  await expect(S, 'banned user writes a pick', false, () => pickRef(Z).set({ t: 'dig', by: Z, at: TS }));
+  check(S, 'pick still the host\'s after the refused non-host writes', (await stored()).t === 'wyr' && (await stored()).by === H);
+  // read: same scope as games/current (rooms/$code .read is auth != null)
+  await rootDb.ref('rooms/' + P + '/games/current').set({ type: 'draw', status: 'inviting', hostUid: H, startedAt: Date.now() });
+  await expect(S, 'host reads the pick', true, () => pickRef(H).once('value'));
+  await expect(S, 'member reads the pick', true, () => pickRef(A).once('value'));
+  await expect(S, 'member reads games/current (same scope)', true, () => db[A].ref('rooms/' + P + '/games/current').once('value'));
+  await expect(S, 'outsider (signed in) reads the pick, as it can games/current', true, () => pickRef(O).once('value'));
+  await expect(S, 'outsider reads games/current (same scope)', true, () => db[O].ref('rooms/' + P + '/games/current').once('value'));
+  await expect(S, 'unauthenticated read of the pick', false, () => admin.initializeApp({ databaseURL: DB_URL, projectId: PROJECT, databaseAuthVariableOverride: null }, 'anon-pick').database().ref('rooms/' + P + '/games/pick').once('value'));
+  // the pick is independent of games/current; whole-games writes are not a path
+  await expect(S, 'host start update that also clears the pick (multi-path)', true, () => db[H].ref().update({ ['rooms/' + P + '/games/current/type']: 'dig', ['rooms/' + P + '/games/current/status']: 'inviting', ['rooms/' + P + '/games/pick']: null }));
+  await expect(S, 'host sets the whole games node (no rule at games: refused)', false, () => db[H].ref('rooms/' + P + '/games').set({ pick: { t: 'dig', by: H, at: TS } }));
+  check(S, 'games/current untouched by the pick writes', ((await rootDb.ref('rooms/' + P + '/games/current/type').once('value')).val()) === 'dig');
+  // delete
+  await rootDb.ref('rooms/' + P + '/games/pick').set({ t: 'memory', by: H, at: Date.now() });
+  await expect(S, 'host deletes the pick', true, () => pickRef(H).remove());
+  check(S, 'pick gone after the host delete', Object.keys(await stored()).length === 0);
+  await expect(S, 'host deletes an already-empty pick (no-op)', true, () => pickRef(H).remove());
+  // host handoff (cleanupEmptyRooms moves meta/host server-side)
+  await rootDb.ref('rooms/' + P + '/games/pick').set({ t: 'memory', by: H, at: Date.now() });
+  await rootDb.ref('rooms/' + P + '/meta/host').set(A);
+  await expect(S, 'after handoff: new host overwrites the pick', true, () => pickRef(A).set({ t: 'ttal', by: A, at: TS }));
+  await expect(S, 'after handoff: new host writes by:<old host>', false, () => pickRef(A).set({ t: 'ttal', by: H, at: TS }));
+  await expect(S, 'after handoff: old host writes a pick', false, () => pickRef(H).set({ t: 'dig', by: H, at: TS }));
+  await expect(S, 'after handoff: old host changes pick/t', false, () => pickRef(H, null, 't').set('dig'));
+  await expect(S, 'after handoff: old host deletes the pick', false, () => pickRef(H).remove());
+  check(S, 'after handoff: stored pick is the new host\'s', (await stored()).by === A && (await stored()).t === 'ttal');
+  await expect(S, 'after handoff: new host deletes the pick', true, () => pickRef(A).remove());
+  // rooms that do not exist / have no host
+  await expect(S, 'pick for a room that does not exist', false, () => pickRef(H, 'NOPE1').set({ t: 'dig', by: H, at: TS }));
+  await rootDb.ref('rooms/GONE1/meta/emptySince').set(Date.now());   // hostless leftover meta
+  await expect(S, 'pick on a hostless leftover meta (emptySince only)', false, () => pickRef(H, 'GONE1').set({ t: 'dig', by: H, at: TS }));
+  await expect(S, 'host of one room writes the pick of another room', false, async () => { await seedRoom('OTHR1', { name: 'Other Pick' }); await rootDb.ref('rooms/OTHR1/meta/host').set(A); await pickRef(H, 'OTHR1').set({ t: 'dig', by: H, at: TS }); });
+}
+
+// ── pick invitations (phase 4): pick/inv/<uid> = true is host-written and only for current, non-banned members;
+// pick/acc/<uid> = true is written only by <uid> itself, only while it is a current non-banned member AND inv/<uid> is true.
+// The host may delete acc entries (clear on selection change) but never create one for someone else.
+async function invAccTests(P) {
+  const S = 'pick inv/acc';
+  const B = 'tBob', C = 'tCarol';
+  if (!db[B]) { db[B] = asUid(B); db[C] = asUid(C); }
+  const base = 'rooms/' + P + '/games/pick';
+  const ref = (u, sub) => db[u].ref(base + (sub ? '/' + sub : ''));
+  const val = async (sub) => (await rootDb.ref(base + (sub ? '/' + sub : '')).once('value')).val();
+  const now = Date.now();
+  await wipe(); await seedRoom(P, { name: 'Invite Room', banned: true });   // banned: { tBanned: true }
+  for (const u of [A, B, C, Z]) await rootDb.ref('rooms/' + P + '/members/' + u).set({ name: u, at: now });   // Z: banned but record not yet removed
+  await rootDb.ref(base).set({ t: 'dig', by: H, at: now });
+
+  // ── inv: host writes ──
+  await expect(S, 'host sets the whole pick with inv {A, C} (members)', true, () => ref(H).set({ t: 'dig', by: H, at: TS, inv: { [A]: true, [C]: true } }));
+  check(S, 'stored inv is {A, C}', JSON.stringify(Object.keys((await val('inv')) || {}).sort()) === JSON.stringify([A, C].sort()));
+  await expect(S, 'host sets pick/inv as a map onto an existing pick', true, () => ref(H, 'inv').set({ [A]: true, [B]: true, [C]: true }));
+  await expect(S, 'host adds one invite pick/inv/<member>', true, () => ref(H, 'inv/' + H).set(true));
+  await expect(S, 'host invites an outsider (non-member)', false, () => ref(H, 'inv/' + O).set(true));
+  await expect(S, 'host invites a banned uid that still has a member record', false, () => ref(H, 'inv/' + Z).set(true));
+  await expect(S, 'host whole-pick set whose inv includes an outsider', false, () => ref(H).set({ t: 'dig', by: H, at: TS, inv: { [A]: true, [O]: true } }));
+  await expect(S, 'host kicks A and invites A in one multi-path update', false, () => db[H].ref().update({ ['rooms/' + P + '/members/' + A]: null, [base + '/inv/' + A]: true }));
+  await expect(S, "host inv value 'yes'", false, () => ref(H, 'inv/' + A).set('yes'));
+  await expect(S, 'host inv value 1', false, () => ref(H, 'inv/' + A).set(1));
+  await expect(S, 'host inv value as an object', false, () => ref(H, 'inv/' + A).set({ x: true }));
+  await expect(S, 'host inv as a bare leaf (inv: true)', false, () => ref(H, 'inv').set(true));
+  await expect(S, 'host inv on a pick that does not exist (no t/by/at)', false, async () => { await rootDb.ref(base).remove(); try { await ref(H, 'inv/' + A).set(true); } finally { await rootDb.ref(base).set({ t: 'dig', by: H, at: Date.now(), inv: { [A]: true, [B]: true, [C]: true, [H]: true } }); } });
+  // ── inv: everyone else ──
+  await expect(S, 'non-host member invites itself', false, () => ref(A, 'inv/' + A).set(true));
+  await expect(S, 'non-host member invites another member', false, () => ref(A, 'inv/' + B).set(true));
+  await expect(S, 'non-host member removes an invite', false, () => ref(A, 'inv/' + B).remove());
+  await expect(S, 'non-host member clears all of inv', false, () => ref(A, 'inv').remove());
+  await expect(S, 'outsider invites itself', false, () => ref(O, 'inv/' + O).set(true));
+  await expect(S, 'banned user invites itself', false, () => ref(Z, 'inv/' + Z).set(true));
+  check(S, 'inv unchanged by the refused writes: {A, B, C, host}', JSON.stringify(Object.keys((await val('inv')) || {}).sort()) === JSON.stringify([A, B, C, H].sort()));
+
+  // ── acc: seeded inv (root) also holds stale/invalid entries so each acc condition is tested on its own:
+  //    A, C, H invited members; B member NOT invited; O invited but not a member; Z invited, member record, banned ──
+  const seedInv = () => rootDb.ref(base).set({ t: 'dig', by: H, at: Date.now(), inv: { [A]: true, [C]: true, [H]: true, [O]: true, [Z]: true } });
+  await seedInv();
+  await expect(S, 'invited member accepts acc/<self> = true', true, () => ref(A, 'acc/' + A).set(true));
+  check(S, 'stored acc/A === true', (await val('acc/' + A)) === true);
+  await expect(S, 'host (invited member) accepts acc/<host>', true, () => ref(H, 'acc/' + H).set(true));
+  await expect(S, "acc value 'yes'", false, () => ref(C, 'acc/' + C).set('yes'));
+  await expect(S, 'acc value 1', false, () => ref(C, 'acc/' + C).set(1));
+  await expect(S, 'acc value server timestamp (true is the only value)', false, () => ref(C, 'acc/' + C).set(TS));
+  await expect(S, 'acc value as an object', false, () => ref(C, 'acc/' + C).set({ ok: true }));
+  await expect(S, 'member writes acc for another invited member', false, () => ref(A, 'acc/' + C).set(true));
+  await expect(S, 'host writes acc for an invited member (forging acceptance)', false, () => ref(H, 'acc/' + C).set(true));
+  await expect(S, 'host whole-pick set carrying acc for an invited member', false, () => ref(H).set({ t: 'dig', by: H, at: TS, inv: { [C]: true }, acc: { [C]: true } }));
+  await expect(S, 'host multi-path: invite C and accept for C', false, () => db[H].ref().update({ [base + '/inv/' + C]: true, [base + '/acc/' + C]: true }));
+  await expect(S, 'member NOT invited accepts', false, () => ref(B, 'acc/' + B).set(true));
+  await expect(S, 'outsider with a stale invite accepts (not a member)', false, () => ref(O, 'acc/' + O).set(true));
+  await expect(S, 'outsider writes acc for an uninvited member', false, () => ref(O, 'acc/' + B).set(true));
+  await expect(S, 'banned user with an invite and a member record accepts', false, () => ref(Z, 'acc/' + Z).set(true));
+  await expect(S, 'invitee sets the whole acc map {self: true}', false, () => ref(C, 'acc').set({ [C]: true }));
+  await expect(S, 'invitee writes acc as a bare leaf', false, () => ref(C, 'acc').set(true));
+  await expect(S, 'host writes acc as a bare leaf', false, async () => { const keep = await val('acc'); try { await ref(H, 'acc').set(true); } finally { await rootDb.ref(base + '/acc').set(keep); } });
+  await expect(S, 'invitee update() on pick with acc/<self> (per-child paths, same as acc/<self>)', true, () => ref(C).update({ ['acc/' + C]: true }));
+  await expect(S, 'invitee root multi-path acc/<self> (granted at acc/<self>)', true, () => db[C].ref().update({ [base + '/acc/' + C]: true }));
+  await expect(S, 'invitee accepts AND invites itself in one update', false, () => db[B].ref().update({ [base + '/inv/' + B]: true, [base + '/acc/' + B]: true }));
+  check(S, 'acc holds exactly {A, C, host}', JSON.stringify(Object.keys((await val('acc')) || {}).sort()) === JSON.stringify([A, C, H].sort()));
+  check(S, 'pick t/by/at untouched by acc writes', (await val('t')) === 'dig' && (await val('by')) === H);
+  // ── acc: delete ──
+  await expect(S, 'other member deletes acc/A', false, () => ref(B, 'acc/' + A).remove());
+  await expect(S, 'outsider deletes acc/A', false, () => ref(O, 'acc/' + A).remove());
+  await expect(S, 'banned user deletes acc/A', false, () => ref(Z, 'acc/' + A).remove());
+  await expect(S, 'non-host member clears all of acc', false, () => ref(A, 'acc').remove());
+  await expect(S, 'invitee withdraws its own acceptance', true, () => ref(A, 'acc/' + A).remove());
+  check(S, 'acc/A gone after withdraw', (await val('acc/' + A)) === null);
+  await expect(S, 'invitee re-accepts', true, () => ref(A, 'acc/' + A).set(true));
+  await expect(S, 'host deletes one acc entry', true, () => ref(H, 'acc/' + A).remove());
+  await expect(S, 'host clears all of acc', true, () => ref(H, 'acc').remove());
+  check(S, 'acc gone after the host clear', (await val('acc')) === null);
+  // ── invite withdrawn / member left: no new acceptance; old acc rows stay (client must cross-check inv + members) ──
+  await ref(A, 'acc/' + A).set(true).catch(() => {});
+  await expect(S, 'host withdraws the invite of a member who accepted', true, () => ref(H, 'inv/' + A).remove());
+  check(S, 'orphan acc/A survives the invite withdrawal (client must ignore acc without inv)', (await val('acc/' + A)) === true);
+  await expect(S, 'member whose invite was withdrawn re-accepts', false, async () => { await rootDb.ref(base + '/acc/' + A).remove(); await ref(A, 'acc/' + A).set(true); });
+  await rootDb.ref('rooms/' + P + '/members/' + C).remove();
+  await expect(S, 'invited user who left the room accepts', false, () => ref(C, 'acc/' + C).set(true));
+  await expect(S, 'user who left can still delete its own (absent) acc', true, () => ref(C, 'acc/' + C).remove());
+  await rootDb.ref('rooms/' + P + '/members/' + C).set({ name: C, at: Date.now() });
+
+  // ── host overwrites / multi-path clear inv + acc ──
+  await seedInv(); await ref(A, 'acc/' + A).set(true);
+  await expect(S, 'host whole-pick overwrite {t,by,at} drops inv and acc', true, () => ref(H).set({ t: 'wyr', by: H, at: TS }));
+  check(S, 'after overwrite: no inv, no acc', (await val('inv')) === null && (await val('acc')) === null && (await val('t')) === 'wyr');
+  await seedInv(); await ref(A, 'acc/' + A).set(true);
+  await expect(S, 'host update() on pick {t,by,at,inv:null,acc:null}', true, () => ref(H).update({ t: 'draw', by: H, at: TS, inv: null, acc: null }));
+  check(S, 'after update: no inv, no acc, t draw', (await val('inv')) === null && (await val('acc')) === null && (await val('t')) === 'draw');
+  await seedInv(); await ref(A, 'acc/' + A).set(true);
+  await expect(S, 'host root multi-path t/by/at + inv:null + acc:null', true, () => db[H].ref().update({ [base + '/t']: 'rps', [base + '/by']: H, [base + '/at']: TS, [base + '/inv']: null, [base + '/acc']: null }));
+  check(S, 'after multi-path: no inv, no acc, t rps', (await val('inv')) === null && (await val('acc')) === null && (await val('t')) === 'rps');
+  await seedInv(); await ref(A, 'acc/' + A).set(true);
+  await expect(S, 'host new selection with a new inv and acc:null in one set', true, () => ref(H).set({ t: 'ttal', by: H, at: TS, inv: { [B]: true } }));
+  check(S, 'new selection: inv {B}, no acc', JSON.stringify(Object.keys((await val('inv')) || {})) === JSON.stringify([B]) && (await val('acc')) === null);
+  await expect(S, 'host deletes the whole pick (inv + acc go with it)', true, () => ref(H).remove());
+  // ── acc when the pick does not exist ──
+  await expect(S, 'acc/<self> when there is no pick (pick validate needs t/by/at)', false, () => ref(A, 'acc/' + A).set(true));
+  check(S, 'no pick node was created by the refused acc write', (await val()) === null);
+  await expect(S, 'delete own acc when there is no pick (harmless no-op)', true, () => ref(A, 'acc/' + A).remove());
+  await rootDb.ref(base).set({ inv: { [A]: true } });   // malformed leftover (no t/by/at): only reachable via admin
+  await expect(S, 'acc/<self> onto a malformed pick without t/by/at', false, () => ref(A, 'acc/' + A).set(true));
+  await rootDb.ref(base).remove();
+
+  // ── host handoff (meta/host moves server-side) ──
+  await seedInv(); await ref(A, 'acc/' + A).set(true);
+  await rootDb.ref('rooms/' + P + '/meta/host').set(A);
+  await expect(S, 'after handoff: new host invites a member', true, () => ref(A, 'inv/' + B).set(true));
+  await expect(S, 'after handoff: new host invites an outsider', false, () => ref(A, 'inv/' + O).set(true));
+  await expect(S, 'after handoff: new host clears acc', true, () => ref(A, 'acc').remove());
+  await expect(S, 'after handoff: old host invites a member', false, () => ref(H, 'inv/' + C).set(true));
+  await expect(S, 'after handoff: old host removes an invite', false, () => ref(H, 'inv/' + B).remove());
+  await expect(S, 'after handoff: old host clears inv', false, () => ref(H, 'inv').remove());
+  await ref(B, 'acc/' + B).set(true);
+  await expect(S, 'after handoff: old host clears acc', false, () => ref(H, 'acc').remove());
+  await expect(S, 'after handoff: old host deletes acc/B', false, () => ref(H, 'acc/' + B).remove());
+  await expect(S, 'after handoff: old host (still invited member) accepts for itself', true, () => ref(H, 'acc/' + H).set(true));
+  await expect(S, 'after handoff: new host forges acc for an invited member', false, () => ref(A, 'acc/' + C).set(true));
+  await expect(S, 'after handoff: new host clears inv', true, () => ref(A, 'inv').remove());
+  check(S, 'after handoff: inv gone, acc still {B, host}', (await val('inv')) === null && JSON.stringify(Object.keys((await val('acc')) || {}).sort()) === JSON.stringify([B, H].sort()));
+  await expect(S, 'after handoff: new host whole-pick overwrite clears acc', true, () => ref(A).set({ t: 'dig', by: A, at: TS }));
+  check(S, 'after handoff overwrite: no acc', (await val('acc')) === null);
+  await expect(S, 'invite in another room as host of this one', false, async () => { await seedRoom('OTHR2', { name: 'Other Inv' }); await rootDb.ref('rooms/OTHR2/members/' + B).set({ name: B, at: Date.now() }); await rootDb.ref('rooms/OTHR2/meta/host').set(B); await rootDb.ref('rooms/OTHR2/games/pick').set({ t: 'dig', by: B, at: Date.now() }); await db[A].ref('rooms/OTHR2/games/pick/inv/' + B).set(true); });
+  await expect(S, 'acc in another room using this room\'s invite', false, () => db[A].ref('rooms/OTHR2/games/pick/acc/' + A).set(true));
 }
 
 // ── room Memory game: games/current/memory is written only by the memoryMove callable (admin); a client (even the host) may

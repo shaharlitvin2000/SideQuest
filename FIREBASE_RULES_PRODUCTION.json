@@ -667,6 +667,25 @@
             "digResult": { ".write": "!newData.exists() && root.child('rooms').child($code).child('meta').child('host').val() === auth.uid" },
             "$other": { ".validate": false }
           },
+          "pick": {
+            ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+            ".validate": "newData.hasChildren(['t','by','at'])",
+            "t": { ".validate": "newData.isString() && newData.val().matches(/^(draw|memory|wyr|nhie|ttal|rps|dig)$/)" },
+            "by": { ".validate": "newData.val() === auth.uid" },
+            "at": { ".validate": "newData.val() === now" },
+            "inv": {
+              ".validate": "newData.hasChildren()",
+              "$uid": { ".validate": "newData.val() === true && newData.parent().parent().parent().parent().child('members').child($uid).exists() && !newData.parent().parent().parent().parent().child('banned').child($uid).exists()" }
+            },
+            "acc": {
+              ".validate": "newData.hasChildren()",
+              "$uid": {
+                ".write": "$uid === auth.uid",
+                ".validate": "newData.val() === true && $uid === auth.uid && newData.parent().parent().parent().parent().child('members').child($uid).exists() && !newData.parent().parent().parent().parent().child('banned').child($uid).exists() && newData.parent().parent().child('inv').child($uid).val() === true"
+              }
+            },
+            "$other": { ".validate": false }
+          },
           "lastWinnerUrl": { ".write": false }
         },
         "dig": {

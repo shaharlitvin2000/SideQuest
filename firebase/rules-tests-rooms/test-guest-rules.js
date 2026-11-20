@@ -117,6 +117,48 @@ async function main() {
   await expect(M, 'real-account host reads memoryDecks/<code>', false, () => db[R].ref('memoryDecks/GSTR1').once('value'));
   await expect(M, 'real-account host nulls memory (game reset)', true, () => db[R].ref('rooms/GSTR1/games/current/memory').remove());
 
+  // ── game pick (rooms/<code>/games/pick): host-only; rooms are guest-created, so an anonymous host must be able to pick ──
+  const K = 'game pick';
+  await rootDb.ref('rooms/GSTP1').set({ meta: { host: G, hostName: 'Guesty', createdAt: Date.now(), mission: 'm', name: 'Guest Hosted' }, members: { [G]: { name: 'Guesty', at: Date.now() }, [R]: { name: 'Real', at: Date.now() } } });
+  await expect(K, 'guest host picks a game in its own room', true, () => db[G].ref('rooms/GSTP1/games/pick').set({ t: 'dig', by: G, at: TS }));
+  await expect(K, 'guest host deletes its pick', true, () => db[G].ref('rooms/GSTP1/games/pick').remove());
+  await expect(K, 'real-account non-host member picks in the guest-hosted room', false, () => db[R].ref('rooms/GSTP1/games/pick').set({ t: 'dig', by: R, at: TS }));
+  await expect(K, 'guest non-host member picks in a real-account room', false, () => db[G].ref('rooms/GSTR1/games/pick').set({ t: 'draw', by: G, at: TS }));
+  await expect(K, 'real-account host picks', true, () => db[R].ref('rooms/GSTR1/games/pick').set({ t: 'wyr', by: R, at: TS }));
+  await expect(K, 'guest non-host member deletes the host pick', false, () => db[G].ref('rooms/GSTR1/games/pick').remove());
+  await expect(K, 'guest member reads the host pick', true, () => db[G].ref('rooms/GSTR1/games/pick').once('value'));
+
+  // ── pick invitations (inv: host-written, members only; acc: self-written, invited non-banned members only) ──
+  const I = 'pick inv/acc';
+  const pk = (code) => 'rooms/' + code + '/games/pick';
+  await rootDb.ref(pk('GSTP1')).set({ t: 'dig', by: G, at: Date.now() });
+  await expect(I, 'guest host invites a real-account member', true, () => db[G].ref(pk('GSTP1') + '/inv/' + R).set(true));
+  await expect(I, 'guest host invites itself', true, () => db[G].ref(pk('GSTP1') + '/inv/' + G).set(true));
+  await expect(I, 'guest host invites a non-member guest', false, () => db[G].ref(pk('GSTP1') + '/inv/' + G2).set(true));
+  await expect(I, 'guest host invites a non-member real account', false, () => db[G].ref(pk('GSTP1') + '/inv/' + R2).set(true));
+  await expect(I, 'real-account non-host member invites itself in the guest-hosted room', false, () => db[R].ref(pk('GSTP1') + '/inv/' + R).set(true));
+  await expect(I, 'real-account invitee accepts', true, () => db[R].ref(pk('GSTP1') + '/acc/' + R).set(true));
+  await expect(I, 'real-account invitee accepts for the guest host', false, () => db[R].ref(pk('GSTP1') + '/acc/' + G).set(true));
+  await expect(I, 'guest host forges acc for the real-account member', false, async () => { await rootDb.ref(pk('GSTP1') + '/acc/' + R).remove(); await db[G].ref(pk('GSTP1') + '/acc/' + R).set(true); });
+  await expect(I, 'guest outsider accepts (not a member, not invited)', false, () => db[G2].ref(pk('GSTP1') + '/acc/' + G2).set(true));
+  await expect(I, 'real-account outsider accepts (not a member, not invited)', false, () => db[R2].ref(pk('GSTP1') + '/acc/' + R2).set(true));
+  await expect(I, 'guest host accepts its own invite', true, () => db[G].ref(pk('GSTP1') + '/acc/' + G).set(true));
+  await expect(I, 'real-account member deletes the guest host acc', false, () => db[R].ref(pk('GSTP1') + '/acc/' + G).remove());
+  await expect(I, 'guest host clears acc', true, () => db[G].ref(pk('GSTP1') + '/acc').remove());
+  await expect(I, 'guest host clears inv', true, () => db[G].ref(pk('GSTP1') + '/inv').remove());
+  // real-account host, guest invitee (GSTR1 already has the host pick from above; G is a member)
+  await expect(I, 'real-account host invites a guest member', true, () => db[R].ref(pk('GSTR1') + '/inv/' + G).set(true));
+  await expect(I, 'guest invitee accepts', true, () => db[G].ref(pk('GSTR1') + '/acc/' + G).set(true));
+  await expect(I, 'guest invitee accepts for the real-account host', false, () => db[G].ref(pk('GSTR1') + '/acc/' + R).set(true));
+  await expect(I, 'guest invitee writes inv for itself', false, () => db[G].ref(pk('GSTR1') + '/inv/' + G).set(true));
+  await expect(I, 'guest invitee withdraws its acceptance', true, () => db[G].ref(pk('GSTR1') + '/acc/' + G).remove());
+  await rootDb.ref('rooms/GSTR1/members/' + G2).set({ name: 'Old', at: Date.now() });
+  await rootDb.ref('rooms/GSTR1/banned/' + G2).set(true);
+  await rootDb.ref(pk('GSTR1') + '/inv/' + G2).set(true);   // stale invite from before the ban
+  await expect(I, 'banned guest with a stale invite and member record accepts', false, () => db[G2].ref(pk('GSTR1') + '/acc/' + G2).set(true));
+  await expect(I, 'real-account host invites the banned guest', false, async () => { await rootDb.ref(pk('GSTR1') + '/inv/' + G2).remove(); await db[R].ref(pk('GSTR1') + '/inv/' + G2).set(true); });
+  await expect(I, 'real-account host whole-pick overwrite clears inv/acc', true, () => db[R].ref(pk('GSTR1')).set({ t: 'dig', by: R, at: TS }));
+
   await rootDb.ref().set(null);
   const failed = rows.filter(r => !r.ok);
   console.log('\n' + rows.length + ' cases, ' + (rows.length - failed.length) + ' passed, ' + failed.length + ' failed');
