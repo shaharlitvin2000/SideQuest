@@ -4214,9 +4214,11 @@ exports.finishDigGameCore = finishDigGameCore; // exposed for the test scripts o
 
 // Any player (or room member) calls this once the match clock passes 181.5 s; the first call does the work, the rest get
 // the same result. The 5-minute sweep (cleanupEmptyRooms) is the fallback when every phone died.
+// Guests (anonymous) may call it: the caller only triggers the judging (membership + server-time gate in finishRoomMatchCore);
+// who gets paid never depends on the caller, and awardRoomMatchWin pays real (non-anonymous) accounts only.
 exports.finishDigGame = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
-  if (!uid || isAnonymousCaller(context)) {
+  if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   }
   const roomCode = String((data && data.roomCode) || '').trim();

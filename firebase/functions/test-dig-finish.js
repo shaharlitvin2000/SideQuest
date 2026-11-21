@@ -113,8 +113,9 @@ async function functionTests(U, OUT) {
   ok('fn', r.error === 'INVALID_ARGUMENT', 'a room code with a path separator is rejected', r.error);
   r = await fetch(EMU_FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: { roomCode: 'DGF1' } }) }).then(x => x.json());
   ok('fn', r.error && r.error.status === 'UNAUTHENTICATED', 'an unauthenticated call is rejected', r.error && r.error.status);
+  // guests may finish a match (the app is guest-only), but only as a room member / match player: an outsider guest is refused
   const anon = await user('Anon', 'anonymous'); r = await call(anon, 'DGF1');
-  ok('fn', r.error === 'UNAUTHENTICATED', 'an anonymous (guest) caller is rejected', r.error);
+  ok('fn', r.error === 'PERMISSION_DENIED', 'an anonymous (guest) caller who is not a member is rejected', r.error);
   ok('fn', (await pts(A)) === 1000 && (await db.ref('rooms/DGF1/dig/cfg').once('value')).exists(), 'rejected calls paid nothing and left dig/ untouched');
 
   // a cfg whose ver is not DIG_VER (2) is never judged and nobody is paid; the match is left as it is
@@ -196,7 +197,8 @@ async function functionTests(U, OUT) {
   const UG = [GUEST, A, C];
   await seedRoom('DGFG', UG, { dig: (at) => claimsFor({ [GUEST]: 3, [A]: 3, [C]: 1 }, at) });
   const bG = await Promise.all(UG.map(pts)); const lbG = await lb(GUEST);
-  r = await call(A, 'DGFG');
+  r = await call(GUEST, 'DGFG');   // the guest player itself asks for the result (allowed; it still earns nothing)
+  ok('guest', !r.error && r.digResult && !r.alreadyFinished, 'an anonymous match player can finish the over match', r.error);
   const aG = await Promise.all(UG.map(pts)); const gG = (await db.ref('rooms/DGFG/games/current/digResult').once('value')).val() || {};
   ok('guest', (gG.winners || []).indexOf(GUEST) >= 0 && (gG.winners || []).indexOf(A) >= 0, 'guest and real account tie and both win', JSON.stringify(gG.winners));
   ok('guest', aG[0] === bG[0] && (await lb(GUEST)) === lbG && !(gG.paid && gG.paid[GUEST]), 'the anonymous winner is NOT paid (pts and leaderboard unchanged)', aG.map((v, i) => v - bG[i]).join('/'));
