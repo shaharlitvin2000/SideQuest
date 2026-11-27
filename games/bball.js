@@ -12,7 +12,9 @@
  * PHASE 3: online mode (opts.online, see games/bball-net.js): the sim follows the server clock, my launches are predicted locally and sent,
  *   every player's stored launches come back through the listener and are applied with rollback; a refused launch of mine is taken back.
  * API: Bball.mount(containerEl, {offline:true, seed, t0, n, map, mySeat, bots, names, onEnd, onRestart}) -> handle
- *      Bball.mount(containerEl, {online: {net, clock, myUid, players: [{uid, idx, name}]}, seed, t0, n, onEnd}) -> handle   (cfg from bball/cfg)
+ *      Bball.mount(containerEl, {online: {net, clock, myUid, players: [{uid, idx, name}], roomCode?, finish?}, seed, t0, n, onEnd, onOfficial?, onOfficialFail?}) -> handle
+ *        (cfg from bball/cfg; online.finish = firebase.functions().httpsCallable('finishBballGame'): after the end the official bballResult is
+ *        fetched through BballNet.requestFinish and replaces the local result; onOfficialFail(code) when the server cannot give one)
  *        handle: {unmount, sim, debug, seed, map, mapName, fire(x, y)}   (debug: a live object, see updateDebug)
  *      Bball.runFast(opts) -> headless whole match (parity check)     Bball.seedForMap(seed, t0, map) -> seed that lands on that map
  * No sound of any kind. English strings live in STRINGS (i18n comes in phase 6).
@@ -26,7 +28,8 @@ var STRINGS = {
   you: 'You', bots: ['Bot A', 'Bot B', 'Bot C', 'Bot D'], maps: ['Islands', 'Balloons', 'Towers'],
   hint: 'Pull back, release to shoot', go: 'GO!', gold: 'GOLD HOOP!', close: 'Close!', final10: 'Final 10 seconds', buzzer: 'Buzzer!',
   results: 'Final result', winner: 'Winner', shared: 'Shared win', noWinner: 'No baskets', playAgain: 'Play again', pickMap: 'Next map',
-  hashOk: 'verified', hashBad: 'HASH MISMATCH'
+  hashOk: 'verified', hashBad: 'HASH MISMATCH',
+  checking: 'Checking the result…', official: 'Official result', unofficial: 'Not confirmed by the server: this result is unofficial'
 };
 
 var STEP = C.STEP_MS, WINDUP = C.WINDUP_TICKS, MIN_GAP = C.MIN_GAP_TICKS, END = C.END_TICK, MATCH = C.MATCH_TICKS, LEAD = C.LEAD_MS;
@@ -708,6 +711,7 @@ var CSS = '.bb-root{position:absolute;inset:0;overflow:hidden;direction:ltr;touc
   '.bb-rr.win{background:#FFD60A;color:#1B1500}.bb-rr .rk{width:20px;text-align:left;opacity:.8}.bb-rr i{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 0 1.5px rgba(0,0,0,.45)}' +
   '.bb-rr b{flex:1;text-align:left;unicode-bidi:isolate;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bb-rr .sc{font-weight:900;font-variant-numeric:tabular-nums}' +
   '.bb-hash{font-size:12px;opacity:.75;font-variant-numeric:tabular-nums}.bb-hash.bad{color:#FF5A5A;opacity:1;font-weight:800}' +
+  '.bb-off{font-size:13px;font-weight:700;opacity:.85}.bb-off.bad{color:#FFB020;opacity:1}' +
   '.bb-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:6px}.bb-btn{padding:11px 20px;border:0;border-radius:10px;background:#19B5FE;color:#04223A;font:800 15px inherit;font-family:inherit;cursor:pointer}.bb-btn.alt{background:rgba(255,255,255,.16);color:#fff}';
 var FLAME = '<svg viewBox="0 0 11 13"><path d="M5.5 0C6 3 9.5 4.5 9.5 8.5A4 4.5 0 0 1 5.5 13 4 4.5 0 0 1 1.5 8.5C1.5 6.5 2.6 5.6 3 4c.9.9 1.2 1.7 1.2 2.6C5.6 5 5.8 2.4 5.5 0z" fill="#FFB020"/></svg>';
 function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
@@ -747,12 +751,14 @@ function createHud(rootEl, cfg) {
       if (mt !== cmapTxt) cmapTxt = cmap.textContent = mt;
     },
     showEnd: function (fin, onRestart) {
-      var res = fin.res, html = '', win = {}, i;
+      var res = fin.official || fin.res, html = '', win = {}, i;   // the server's bballResult replaces the local replay once it arrives
       res.winners.forEach(function (u) { win[u] = 1; });
       var title = !res.winners.length ? STRINGS.noWinner : res.winners.length > 1 ? STRINGS.shared : STRINGS.winner + ': ' + escapeHtml(cfg.names[res.ranking.filter(function (r) { return win[r.uid]; })[0].idx]);
       html += '<h2>' + title + '</h2><div class="bb-res">';
       res.ranking.forEach(function (r) { html += '<div class="bb-rr' + (win[r.uid] ? ' win' : '') + '"><span class="rk">' + r.rank + '</span><i style="background:' + SEAT_COL[r.idx] + '"></i><b dir="auto">' + escapeHtml(cfg.names[r.idx]) + '</b><span class="sc">' + r.score + '</span></div>'; });
-      html += '</div><div class="bb-hash' + (fin.info.ok ? '' : ' bad') + '">' + (fin.info.ok ? STRINGS.hashOk + ' ' + fin.info.finalHash : STRINGS.hashBad + ' ' + fin.info.finalHash + ' / ' + fin.info.resolveHash) + '</div>';
+      html += '</div>';
+      if (fin.official || fin.unofficial || fin.pending) html += '<div class="bb-off' + (fin.unofficial ? ' bad' : '') + '">' + escapeHtml(fin.official ? STRINGS.official : fin.unofficial ? STRINGS.unofficial : STRINGS.checking) + '</div>';
+      html += '<div class="bb-hash' + (fin.info.ok ? '' : ' bad') + '">' + (fin.info.ok ? STRINGS.hashOk + ' ' + fin.info.finalHash : STRINGS.hashBad + ' ' + fin.info.finalHash + ' / ' + fin.info.resolveHash) + '</div>';
       html += '<div class="bb-btns"><button class="bb-btn" data-a="again">' + STRINGS.playAgain + '</button>';
       for (i = 0; i < C.MAPS.length; i++) html += '<button class="bb-btn alt" data-m="' + i + '">' + STRINGS.maps[i] + '</button>';
       html += '</div>';
@@ -783,7 +789,7 @@ function mount(container, opts) {
     finalHash: null, resolveHash: null, parity: null, rollbacks: 0, dpr: 1, clock: 0 };
   var G = { sim: sim, fx: fx, mySeat: cfg.mySeat, aim: null, warnSlot: -1, warnAt: 0, recoil: [], fade: [], last: [] };
   for (var gi = 0; gi < cfg.n; gi++) { G.recoil.push({ on: 0, age: 0, ux: 0, uy: 1 }); G.fade.push({ l: 0, x: 0, y: 0 }); G.last.push({ x: 0, y: 0 }); }
-  var dprCap = 2, raf = 0, lastTs = 0, dead = false, ended = false, finished = null;
+  var dprCap = 2, raf = 0, lastTs = 0, dead = false, ended = false, finished = null, finReq = null;
   var logIdx = 0, appear = [-C.GHOST_TICKS, -C.GHOST_TICKS, -C.GHOST_TICKS, -C.GHOST_TICKS], cc = [0, 0, 0, 0], tmp = { x: 0, y: 0 };
   var nFrames = 0, fN = 0, fSim = 0, fSimMax = 0, fDraw = 0, fDrawMax = 0, fT = 0, ema = 16.7, lastHashT = -1e9;
   // online (opts.online = {net: BballNet net, clock, myUid, players}): launches go out through net, everybody's come back in through it
@@ -899,7 +905,17 @@ function mount(container, opts) {
     ended = true; finished = finishMatch(sim, link ? link.fhSeen : null);
     if (ON && cfg.mySeat >= 0) net.finalHash(finished.info.finalHash);   // telemetry for the phase 4 audit (the rules accept it until t0 + 139 s)
     dbg.finalHash = finished.info.finalHash; dbg.resolveHash = finished.info.resolveHash; dbg.parity = finished.info.ok; dbg.hash = dbg.finalHash; dbg.hashTick = sim.world.st.tick;
-    hud.showEnd(finished, function (o) { if (opts.onRestart) opts.onRestart(o); });
+    var restart = function (o) { if (opts.onRestart) opts.onRestart(o); };
+    // online + opts.online.finish (a callable, e.g. firebase.functions().httpsCallable('finishBballGame')): ask the server for the official
+    // result. Until it answers the local replay shows as "checking"; on a final failure it stays, marked unofficial (opts.onOfficialFail).
+    var BN = root.BballNet;
+    if (ON && ON.finish && BN && BN.requestFinish) {
+      finished.pending = true;
+      finReq = BN.requestFinish({ call: ON.finish, roomCode: ON.roomCode,
+        onResult: function (r) { if (dead) return; finished.pending = false; finished.official = r; hud.showEnd(finished, restart); if (opts.onOfficial) opts.onOfficial(r); },
+        onFail: function (why) { if (dead) return; finished.pending = false; finished.unofficial = why; console.warn('[bball] official result unavailable: ' + why); hud.showEnd(finished, restart); if (opts.onOfficialFail) opts.onOfficialFail(why); } });
+    }
+    hud.showEnd(finished, restart);
     if (opts.onEnd) opts.onEnd(finished.res, finished.info);
   }
   resize();
@@ -910,6 +926,7 @@ function mount(container, opts) {
     unmount: function () {
       if (ON && !ended && cfg.mySeat >= 0) net.leave();   // leaving before 0:00 is an explicit leave (ranked after the stayers)
       if (link) link.detach();
+      if (finReq) finReq.cancel();
       dead = true; cancelAnimationFrame(raf); input.destroy();
       if (ro) ro.disconnect(); else root.removeEventListener('resize', resize);
       hud.destroy(); if (rootEl.parentNode) rootEl.parentNode.removeChild(rootEl);

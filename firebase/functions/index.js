@@ -4104,12 +4104,13 @@ async function finishRoomMatchCore(G, roomCode, callerUid, opts) {
   });
   if (!consumed) return { success: true, alreadyFinished: true, [G.resultField]: null };
 
-  // only match players who were in joined (both checked by the rules when cfg was written) can be paid
+  // only match players who were in joined (both checked by the rules when cfg was written) can be paid.
+  // An unranked game (points 0, e.g. Hoops) pays nobody: no users/ or leaderboard/ write at all, not even a +0.
   const joined = game.joined || {};
-  const payable = standings.winners.filter(uid => cfg.players[uid] && joined[uid]);
+  const payable = G.points > 0 ? standings.winners.filter(uid => cfg.players[uid] && joined[uid]) : [];
   const result = Object.assign({ ranking: standings.ranking, winners: standings.winners, points: G.points, at: MATCH_TS }, G.resultExtra(cfg));
   if (standings.outsiderEvents) result.outsiderEvents = standings.outsiderEvents;
-  if (payable.length !== standings.winners.length) result.unpayable = standings.winners.filter(u => payable.indexOf(u) < 0);
+  if (G.points > 0 && payable.length !== standings.winners.length) result.unpayable = standings.winners.filter(u => payable.indexOf(u) < 0);
 
   // (3) result first, then the payouts
   const updates = {};
@@ -4203,7 +4204,40 @@ const DIG_MATCH = {
   },
   resultExtra: (cfg) => ({ seed: cfg.seed, t0: cfg.t0 })
 };
-const ROOM_MATCH_GAMES = [DIG_MATCH];                // every server-judged room match the sweep must look after
+// ── HOOPS (bball) hooks ────────────────────────────────────────────────────────────────────────────────────────────
+// The match is REPLAYED by BballCore.resolveMatch: the same deterministic simulation every phone runs, from cfg (seed, t0, n, seats) and the
+// stored launch inputs bball/in/<uid>/<s> plus the leave records bball/l. ./bball-core.js is a verbatim copy of games/bball-core.js made by
+// sync-bball-core.js (run it before every functions deploy; test-bball-core.js and test-bball-finish.js fail on drift).
+// Nothing a client writes is trusted as a result: every input is re-accepted by BballCore.acceptInputs (own records only: tick range, pull,
+// server-time slack, 1 s gap, after-leave), and scores / winners come out of the replay. The fh hashes are telemetry and never disqualify.
+// UNRANKED for now: points 0, so the shared skeleton pays nobody (no users/, leaderboard/ or stats write). To rank it later, set points.
+const BballCore = require('./bball-core.js');
+// Must equal VER in games/bball-net.js (the rules pin cfg.ver to it too: firebase/rules-tests-bball/bball-rules-gen.js checks both agree).
+const BBALL_VER = 1;
+// The finish is allowed once the last simulated tick (END_TICK, buzzer included: match clock 123 s) has passed in server time. Launch
+// writes close at match clock 120 s (k <= MATCH_TICKS, rules window [now, now + 1.5 s]), and a leave written after 120 s changes nothing
+// (left = leave before 0:00), so the stored data is final 3 s before this point: no extra grace is needed for clock skew.
+const BBALL_FINISH_GRACE_MS = 0;
+function bballCfgValid(cfg) {
+  return !!cfg && cfg.ver === BBALL_VER && Number.isFinite(cfg.seed) && Number.isFinite(cfg.t0) && Number.isInteger(cfg.n) && cfg.n >= 2 && cfg.n <= 4 &&
+    !!cfg.players && typeof cfg.players === 'object';
+}
+const BBALL_MATCH = {
+  type: 'bball', subtree: 'bball', resultField: 'bballResult', points: 0,
+  finishGraceMs: BBALL_FINISH_GRACE_MS,
+  cfgValid: bballCfgValid,
+  sameMatch: (a, b) => a.t0 === b.t0 && a.seed === b.seed,
+  endAt: (cfg) => cfg.t0 + BballCore.LEAD_MS + BballCore.END_TICK * BballCore.STEP_MS,
+  players: (cfg) => BballCore.normPlayers(cfg.players, cfg.n).filter(p => isValidDbKey(p.uid)),
+  playerName: (cfg, uid) => String((cfg.players[uid] && cfg.players[uid].name) || '').slice(0, 40),
+  expectedHash: () => null,                          // Hoops writes no world hash (`h`); every row's hash state is 'missing' and nobody is excluded
+  resolve: (sub, players, hashMismatch) => {
+    const cfg = sub.cfg;
+    return BballCore.resolveMatch({ seed: cfg.seed, t0: cfg.t0, n: cfg.n, players, in: sub.in || {}, l: sub.l || {}, hashMismatch });
+  },
+  resultExtra: (cfg) => ({ seed: cfg.seed, t0: cfg.t0, unranked: true })
+};
+const ROOM_MATCH_GAMES = [DIG_MATCH, BBALL_MATCH];   // every server-judged room match the sweep must look after
 
 function digStandings(dig) { return judgeRoomMatch(DIG_MATCH, dig); }
 function finishDigGameCore(roomCode, callerUid, opts) { return finishRoomMatchCore(DIG_MATCH, roomCode, callerUid, opts); }
@@ -4229,6 +4263,25 @@ exports.finishDigGame = functions.https.onCall(async (data, context) => {
 });
 exports.digSweepAction = digSweepAction; // exposed for the test scripts only
 exports.sweepDigGames = sweepDigGames;   // exposed for the test scripts only
+
+// Hoops: any room member or match player calls this once the server clock passes the last simulated tick (match clock 123 s); the first
+// call replays and writes games/current/bballResult, the rest get the same result. The 5-minute sweep is the fallback. Guests may call it;
+// it pays nobody (unranked).
+function finishBballGameCore(roomCode, callerUid, opts) { return finishRoomMatchCore(BBALL_MATCH, roomCode, callerUid, opts); }
+exports.finishBballGameCore = finishBballGameCore;                                            // exposed for the test scripts only
+exports.bballSweepAction = (room, now) => roomMatchSweepAction(BBALL_MATCH, room, now);       // exposed for the test scripts only
+exports.sweepBballGames = (roomsVal, now) => sweepRoomMatches(BBALL_MATCH, roomsVal, now);    // exposed for the test scripts only
+exports.finishBballGame = functions.https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+  if (!uid) {
+    throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  }
+  const roomCode = String((data && data.roomCode) || '').trim();
+  if (!isValidRoomCode(roomCode)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid room code');
+  }
+  return finishBballGameCore(roomCode, uid);
+});
 
 exports.editFeedCaption = functions.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;

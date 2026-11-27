@@ -17,6 +17,7 @@
  *   bn.net.leave() -> Promise   bn.net.finalHash(h) -> Promise   bn.net.on('leave', cb({uid, at}))   bn.net.on('fh', cb({uid, h}))   bn.net.lastS() -> Promise
  *   bn.clock() (server ms)  bn.ready(ms) -> Promise  bn.close()
  * BballNet.startUpdates(roomCode, seed, players, ts) builds the host's one multi-path write that starts a match (cfg + games/current/status).
+ * BballNet.requestFinish({call, roomCode, onResult, onFail}) -> {cancel}: asks finishBballGame for the official result (with retries).
  * Needs NetCore loaded first.
  */
 (function (root) {
@@ -68,7 +69,38 @@ function startUpdates(roomCode, seed, players, ts) {
   return u;
 }
 
-var BballNet = { VER: VER, Q_BURST: Q_BURST, Q_EVERY_MS: Q_EVERY_MS, S_MAX: S_MAX, create: create, config: config, startUpdates: startUpdates };
+// The official result: asks the Cloud Function finishBballGame (idempotent: every player may ask, the first call replays the match and
+// writes games/current/bballResult, the rest get the same result). Same retry policy as Dig's finish in index.html:
+//   a result                                  -> onResult(bballResult), done
+//   no result yet (another caller is mid-way) -> ask again in 4 s
+//   'not over yet' (failed-precondition), network or internal errors -> ask again in 1.6 s
+//   unauthenticated / permission-denied / not-found / invalid-argument -> onFail(code), done (asking again cannot help)
+//   10 tries without a result                 -> onFail('gave-up'), done
+// o = { call: function (data) -> Promise<{data}> (e.g. firebase.functions().httpsCallable('finishBballGame')), roomCode, onResult, onFail }
+// Returns { cancel() }. Never throws; onResult / onFail are called at most once in total.
+var FINAL_CODES = ['unauthenticated', 'permission-denied', 'not-found', 'invalid-argument'], FIN_TRIES = 10, FIN_WAIT_MS = 4000, FIN_RETRY_MS = 1600;
+function requestFinish(o) {
+  var done = false, tries = 0, timer = null;
+  function end(fn, v) { if (done) return; done = true; clearTimeout(timer); try { if (fn) fn(v); } catch (e) { if (root.console) console.error('[bball] finish callback', e); } }
+  function retry(ms) { if (done) return; if (tries >= FIN_TRIES) { end(o.onFail, 'gave-up'); return; } timer = setTimeout(step, ms); }
+  function step() {
+    if (done) return;
+    tries++;
+    var p;
+    try { p = Promise.resolve(o.call({ roomCode: o.roomCode })); } catch (e) { p = Promise.reject(e); }
+    p.then(function (res) {
+      var r = res && res.data && res.data.bballResult;
+      if (r) end(o.onResult, r); else retry(FIN_WAIT_MS);
+    }, function (e) {
+      var c = String((e && e.code) || '').replace(/^functions\//, '');
+      if (FINAL_CODES.indexOf(c) >= 0) end(o.onFail, c); else retry(FIN_RETRY_MS);
+    });
+  }
+  step();
+  return { cancel: function () { done = true; clearTimeout(timer); } };
+}
+
+var BballNet = { VER: VER, Q_BURST: Q_BURST, Q_EVERY_MS: Q_EVERY_MS, S_MAX: S_MAX, create: create, config: config, startUpdates: startUpdates, requestFinish: requestFinish };
 if (typeof module !== 'undefined' && module.exports) module.exports = BballNet;
 root.BballNet = BballNet;
 })(typeof window !== 'undefined' ? window : globalThis);
