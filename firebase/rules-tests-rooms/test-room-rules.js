@@ -289,7 +289,7 @@ async function main() {
 // (checked against meta/host, so a host handoff moves the right with it), by === writer, at === server now, no extra children.
 async function pickTests(P) {
   const S = 'game pick';
-  const TYPES = ['dig', 'draw', 'memory', 'wyr', 'nhie', 'ttal', 'rps'];
+  const TYPES = ['dig', 'bball', 'draw', 'memory', 'wyr', 'nhie', 'ttal', 'rps'];
   const pickRef = (u, code, sub) => db[u].ref('rooms/' + (code || P) + '/games/pick' + (sub ? '/' + sub : ''));
   const stored = async () => (await rootDb.ref('rooms/' + P + '/games/pick').once('value')).val() || {};   // {} when absent
   await wipe(); await seedRoom(P, { name: 'Pick Room' });
@@ -304,6 +304,8 @@ async function pickTests(P) {
   await expect(S, 'host picks t:5 (number)', false, () => pickRef(H).set({ t: 5, by: H, at: TS }));
   await expect(S, "host picks t:'DIG' (case)", false, () => pickRef(H).set({ t: 'DIG', by: H, at: TS }));
   await expect(S, "host picks t:'dig2' (suffix)", false, () => pickRef(H).set({ t: 'dig2', by: H, at: TS }));
+  await expect(S, "host picks t:'bball2' (suffix)", false, () => pickRef(H).set({ t: 'bball2', by: H, at: TS }));
+  await expect(S, "host picks t:'xbball' (prefix)", false, () => pickRef(H).set({ t: 'xbball', by: H, at: TS }));
   await expect(S, "host picks t:'' (empty)", false, () => pickRef(H).set({ t: '', by: H, at: TS }));
   await expect(S, 'host picks with by:<another uid>', false, () => pickRef(H).set({ t: 'dig', by: A, at: TS }));
   await expect(S, 'host picks with a fixed client at (not server now)', false, () => pickRef(H).set({ t: 'dig', by: H, at: Date.now() - 5000 }));
@@ -340,6 +342,12 @@ async function pickTests(P) {
   await expect(S, 'host start update that also clears the pick (multi-path)', true, () => db[H].ref().update({ ['rooms/' + P + '/games/current/type']: 'dig', ['rooms/' + P + '/games/current/status']: 'inviting', ['rooms/' + P + '/games/pick']: null }));
   await expect(S, 'host sets the whole games node (no rule at games: refused)', false, () => db[H].ref('rooms/' + P + '/games').set({ pick: { t: 'dig', by: H, at: TS } }));
   check(S, 'games/current untouched by the pick writes', ((await rootDb.ref('rooms/' + P + '/games/current/type').once('value')).val()) === 'dig');
+  await rootDb.ref('rooms/' + P + '/games/pick').set({ t: 'bball', by: H, at: Date.now() });
+  await expect(S, "host start update for Hoops: type 'bball' + status inviting + bballResult null + pick cleared (multi-path)", true, () => db[H].ref().update({
+    ['rooms/' + P + '/games/current/type']: 'bball', ['rooms/' + P + '/games/current/status']: 'inviting', ['rooms/' + P + '/games/current/bballResult']: null, ['rooms/' + P + '/games/pick']: null }));
+  await expect(S, "non-host member sets games/current/type 'bball'", false, () => db[A].ref('rooms/' + P + '/games/current/type').set('bball'));
+  await expect(S, 'host writes a bballResult (only the Cloud Function may)', false, () => db[H].ref('rooms/' + P + '/games/current/bballResult').set({ winners: [H], points: 0 }));
+  await rootDb.ref('rooms/' + P + '/games/current/type').set('dig');
   // delete
   await rootDb.ref('rooms/' + P + '/games/pick').set({ t: 'memory', by: H, at: Date.now() });
   await expect(S, 'host deletes the pick', true, () => pickRef(H).remove());
