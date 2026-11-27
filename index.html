@@ -47,7 +47,7 @@ input:focus-visible,textarea:focus-visible{outline:none;border-color:var(--accen
   --grad:linear-gradient(180deg,#7C5CFF,#6A47F5);
   --grad-lip:#4B2FD1;
   /* one hue per room game (home squares), light top to dark bottom so white text sits on the dark end */
-  --g-dig:linear-gradient(180deg,#D97706,#B45309);--g-draw:linear-gradient(180deg,#DB2777,#BE185D);--g-memory:linear-gradient(180deg,#C026D3,#A21CAF);--g-wyr:linear-gradient(180deg,#E11D48,#BE123C);--g-nhie:linear-gradient(180deg,#0D9488,#0F766E);--g-ttal:linear-gradient(180deg,#2563EB,#1D4ED8);--g-rps:linear-gradient(180deg,#16A34A,#15803D);
+  --g-dig:linear-gradient(180deg,#D97706,#B45309);--g-draw:linear-gradient(180deg,#DB2777,#BE185D);--g-memory:linear-gradient(180deg,#C026D3,#A21CAF);--g-wyr:linear-gradient(180deg,#E11D48,#BE123C);--g-nhie:linear-gradient(180deg,#0D9488,#0F766E);--g-ttal:linear-gradient(180deg,#2563EB,#1D4ED8);--g-rps:linear-gradient(180deg,#16A34A,#15803D);--g-bball:linear-gradient(180deg,#EA580C,#C2410C);
   --shadow-cta:none;
   --text:#F5F6F8;--muted:#9AA3B2;--faint:#6B7383;
   --line:#1E2129;
@@ -742,7 +742,7 @@ img,video{max-width:100%}
 .gsq-pl{position:absolute;top:8px;inset-inline-end:8px;font-size:11px;font-weight:800;background:rgba(0,0,0,.28);border-radius:var(--r-full);padding:2px 7px}
 .gsq-nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;margin-top:7px;font-size:14px;font-weight:800;line-height:1.2}
 .gsq:active,.home-card:active,.home-feat:active{transform:scale(.97)}
-.gsq--dig{background:var(--g-dig)}.gsq--draw{background:var(--g-draw)}.gsq--memory{background:var(--g-memory)}.gsq--wyr{background:var(--g-wyr)}.gsq--nhie{background:var(--g-nhie)}.gsq--ttal{background:var(--g-ttal)}.gsq--rps{background:var(--g-rps)}
+.gsq--dig{background:var(--g-dig)}.gsq--draw{background:var(--g-draw)}.gsq--memory{background:var(--g-memory)}.gsq--wyr{background:var(--g-wyr)}.gsq--nhie{background:var(--g-nhie)}.gsq--ttal{background:var(--g-ttal)}.gsq--rps{background:var(--g-rps)}.gsq--bball{background:var(--g-bball)}
 .home-nav{position:sticky;bottom:0;z-index:20;display:flex;flex-shrink:0;margin-top:auto;height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);background:var(--bg);border-top:1px solid var(--border)}
 .home-nav-btn{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;border:0;background:none;color:var(--muted);font-family:var(--font);font-size:11.5px;font-weight:800;cursor:pointer}
 .home-nav-btn svg{width:24px;height:24px}
@@ -1952,7 +1952,7 @@ const israelHour = () => israelDate().getUTCHours();
     he:{navPlay:'שחק',navRooms:'חדרים',navSolo:'סולו',navMe:'אני',homePlay:'שחק',homeFeatNew:'חדש',homeFeatSub_dig:'חופרים יהלומים, עד 8 שחקנים',homeOpenSub:'בוחרים משחק בפנים',homeJoinTitle:'הצטרף עם קוד',homeJoinSub:'קיבלת קוד מחבר?',homeGamesTitle:'משחקים בכל חדר',homeNickSet:'בחר כינוי',meNickname:'כינוי'},
     es:{navPlay:'Jugar',navRooms:'Salas',navSolo:'Solo',navMe:'Yo',homePlay:'Jugar',homeFeatNew:'Nuevo',homeFeatSub_dig:'Excava diamantes, hasta 8 jugadores',homeOpenSub:'Elige el juego dentro',homeJoinTitle:'Unirse con código',homeJoinSub:'¿Te pasaron un código?',homeGamesTitle:'Juegos en cada sala',homeNickSet:'Elige apodo',meNickname:'Apodo',footerAbout:'Acerca de',footerPrivacy:'Privacidad',footerTerms:'Términos',footerContact:'Contacto',landingJoinLabel:'Unirse a una sala'},
     fr:{navPlay:'Jouer',navRooms:'Salons',navSolo:'Solo',navMe:'Moi',homePlay:'Jouer',homeFeatNew:'Nouveau',homeFeatSub_dig:'Creuse des diamants, jusqu’à 8 joueurs',homeOpenSub:'Choisis le jeu à l’intérieur',homeJoinTitle:'Rejoindre avec un code',homeJoinSub:'Un ami t’a donné un code ?',homeGamesTitle:'Jeux dans chaque salon',homeNickSet:'Choisir un pseudo',meNickname:'Pseudo'},
-    ru:{navPlay:'Играть',navRooms:'Комнаты',navSolo:'Соло',navMe:'Я',homePlay:'Играть',homeFeatNew:'Новое',homeFeatSub_dig:'Копай алмазы, до 8 игроков',homeOpenSub:'Игру выберете внутри',homeJoinTitle:'Войти по коду',homeJoinSub:'Друг прислал код?',homeGamesTitle:'Игры в каждой комнате',homeNickSet:'Выбрать ник',meNickname:'Ник',footerAbout:'О проекте',footerPrivacy:'Конфиденциальность',footerTerms:'Условия',footerContact:'Связаться',landingJoinLabel:'Войти в комнату'},
+    ru:{navPlay:'Играть',navRooms:'Комнаты',navSolo:'Соло',navMe:'Я',homePlay:'Играть',homeFeatNew:'Новое',homeFeatSub_dig:'Копай алмазы, до 8 игроков',homeOpenSub:'Выберите игру внутри',homeJoinTitle:'Войти по коду',homeJoinSub:'Друг прислал код?',homeGamesTitle:'Игры в каждой комнате',homeNickSet:'Выбрать ник',meNickname:'Ник',footerAbout:'О проекте',footerPrivacy:'Конфиденциальность',footerTerms:'Условия',footerContact:'Связаться',landingJoinLabel:'Войти в комнату'},
     ar:{navPlay:'العب',navRooms:'الغرف',navSolo:'فردي',navMe:'أنا',homePlay:'العب',homeFeatNew:'جديد',homeFeatSub_dig:'احفر بحثًا عن الألماس، حتى 8 لاعبين',homeOpenSub:'اختاروا اللعبة في الداخل',homeJoinTitle:'انضم برمز',homeJoinSub:'هل أرسل لك صديق رمزًا؟',homeGamesTitle:'ألعاب في كل غرفة',homeNickSet:'اختر اسمًا',meNickname:'الاسم المستعار',footerAbout:'حول',footerPrivacy:'الخصوصية',footerTerms:'الشروط',footerContact:'تواصل',landingJoinLabel:'انضم إلى غرفة'},
     pt:{navPlay:'Jogar',navRooms:'Salas',navSolo:'Solo',navMe:'Eu',homePlay:'Jogar',homeFeatNew:'Novo',homeFeatSub_dig:'Cave diamantes, até 8 jogadores',homeOpenSub:'Escolha o jogo lá dentro',homeJoinTitle:'Entrar com código',homeJoinSub:'Recebeu um código de um amigo?',homeGamesTitle:'Jogos em cada sala',homeNickSet:'Escolher apelido',meNickname:'Apelido',footerAbout:'Sobre',footerPrivacy:'Privacidade',footerTerms:'Termos',footerContact:'Contato',landingJoinLabel:'Entrar numa sala'}
   };
@@ -2201,7 +2201,6 @@ var _icMask='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 var _icHand='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8H12a8 8 0 0 1-8-8V9"/></svg>';
 var _icGlobe='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
 function _ic(svg,sz){return '<span class="ic" style="width:'+(sz||16)+'px;height:'+(sz||16)+'px;display:inline-flex;vertical-align:middle">' + svg + '</span>';}
-(function(){var s=document.getElementById('landing-games-strip');if(s)s.innerHTML=_ic(_icBrush,28)+_ic(_icFire,28)+_ic(_icBrain,28)+_ic(_icPalette,28)+_ic(_icScale,28);var lb=document.getElementById('landing-lang-btn');if(lb){var gl=lb.firstChild;if(gl&&gl.nodeType===3&&gl.textContent.trim().match(/[\u{1F300}-\u{1F9FF}]/u))gl.textContent='';}var glIc=document.createElement('span');glIc.className='ic';glIc.style.cssText='width:16px;height:16px';glIc.innerHTML=_icGlobe;if(lb)lb.insertBefore(glIc,lb.firstChild);})();
 
 function voiceBarHtml(){
   if(!_roomGame||(_roomGame.status!=='active'&&_roomGame.status!=='scoring')) return '';
@@ -3064,6 +3063,7 @@ function nickSheetSave(){
 function nickSheetClose(){
   document.getElementById('nick-sheet').classList.remove('show');
   _nickThen=null;
+  window._directRoomCode=null; // a cancelled ?room= link must not turn the next "Open a room" tap into a join
   document.getElementById('landing-nick').value=_nickSaved();
 }
 // nickname is user data: textContent only
@@ -3293,7 +3293,15 @@ function homeGoJoin(){
   setTimeout(function(){ try{document.getElementById('landing-code').focus();}catch(e){} },60);
 }
 // phase 4: newest released ROOM_GAMES entry (rel/released)
-var HOME_FEATURED_GAME='dig';
+// per-game release number (higher = newer) and released flag; the featured card is the newest released game with a glyph.
+// bball (Hoops) stays hidden until released:true here AND it has an entry in ROOM_GAMES
+var HOME_GAME_META={rps:{ver:1},wyr:{ver:2},nhie:{ver:3},ttal:{ver:4},draw:{ver:5},memory:{ver:6},dig:{ver:7},bball:{ver:8,released:false}};
+function _homeReleased(id){ var m=HOME_GAME_META[id]; return !!(m&&m.released!==false&&HOME_GAME_GLYPHS[id]); }
+function homeFeaturedId(){
+  var best=null;
+  ROOM_GAMES.forEach(function(g){ if(_homeReleased(g.id)&&(!best||HOME_GAME_META[g.id].ver>HOME_GAME_META[best].ver)) best=g.id; });
+  return best;
+}
 // home square glyphs (24x24 line icons); a game without one is not shown on home
 var _hgSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
 var HOME_GAME_GLYPHS={
@@ -3303,12 +3311,13 @@ var HOME_GAME_GLYPHS={
   wyr:_hgSvg+'<path d="M12 21v-7M12 14 6 6M12 14l6-8"/><path d="M6 10.5V6h4.5M18 10.5V6h-4.5"/></svg>',
   nhie:_hgSvg+'<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 4l16 16"/></svg>',
   ttal:_hgSvg+'<path d="M3 6.5l1.6 1.6L8 4.7M3 12.5l1.6 1.6L8 10.7M3.5 16.8l3.6 3.6M7.1 16.8l-3.6 3.6"/><path d="M11 6.5h10M11 12.5h10M11 18.6h7"/></svg>',
+  bball:_hgSvg+'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 2.8 3 10 0 12.8M18.4 5.6c-3 2.8-3 10 0 12.8"/></svg>',
   rps:_hgSvg+'<circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.6 8.6 20 18M8.6 15.4 20 6"/></svg>'
 };
 // built from constants and _t() only
 function renderHomeFeatured(){
   var el=document.getElementById('home-featured'); if(!el) return;
-  var id=HOME_FEATURED_GAME;
+  var id=homeFeaturedId(); if(!id){ el.innerHTML=''; return; }
   el.innerHTML='<button class="home-feat gsq--'+id+'" onclick="landingCreateRoom()">'
     +'<span class="home-feat-tag">'+escHtml(_t('homeFeatNew'))+'</span>'
     +HOME_GAME_GLYPHS[id].replace('<svg ','<svg class="home-feat-art" ')
@@ -3321,7 +3330,7 @@ function renderHomeGames(){
   var el=document.getElementById('home-games'); if(!el) return;
   var html='', n=0;
   ROOM_GAMES.forEach(function(g){
-    if(!HOME_GAME_GLYPHS[g.id]) return;
+    if(!_homeReleased(g.id)) return;
     var nm=escHtml(_roomGameLabel(g.id)), r=roomGamePlayerRange(g.id);
     html+='<button class="gsq" onclick="landingCreateRoom()" aria-label="'+nm+'">'
       +'<span class="gsq-sq gsq--'+g.id+'">'+HOME_GAME_GLYPHS[g.id]+'<span class="gsq-pl" dir="ltr">'+r[0]+'–'+r[1]+'</span></span>'

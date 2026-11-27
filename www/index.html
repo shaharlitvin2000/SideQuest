@@ -46,6 +46,8 @@ input:focus-visible,textarea:focus-visible{outline:none;border-color:var(--accen
   --ember:#F43F5E;--ember-soft:#2A1218;--ember-text:#FB7185;
   --grad:linear-gradient(180deg,#7C5CFF,#6A47F5);
   --grad-lip:#4B2FD1;
+  /* one hue per room game (home squares), light top to dark bottom so white text sits on the dark end */
+  --g-dig:linear-gradient(180deg,#D97706,#B45309);--g-draw:linear-gradient(180deg,#DB2777,#BE185D);--g-memory:linear-gradient(180deg,#C026D3,#A21CAF);--g-wyr:linear-gradient(180deg,#E11D48,#BE123C);--g-nhie:linear-gradient(180deg,#0D9488,#0F766E);--g-ttal:linear-gradient(180deg,#2563EB,#1D4ED8);--g-rps:linear-gradient(180deg,#16A34A,#15803D);--g-bball:linear-gradient(180deg,#EA580C,#C2410C);
   --shadow-cta:none;
   --text:#F5F6F8;--muted:#9AA3B2;--faint:#6B7383;
   --line:#1E2129;
@@ -698,32 +700,59 @@ img,video{max-width:100%}
    use get the design attention. The only animated light is the live-rooms dot, and only while rooms are open. */
 #p-landing{--gut:var(--sp-6);--teal:var(--dom-shade);--seafoam:var(--dom);--seafoam-rgb:var(--dom-rgb);--surface:var(--bg2);--field:var(--bg);--field-line:rgba(var(--ink-rgb),.1);position:relative;background:var(--bg);min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:stretch;padding:0;overflow-x:hidden}
 /* ── navbar ── */
-.landing-nav{position:absolute;top:0;left:0;right:0;z-index:20;height:56px;padding:0 var(--gut);display:flex;align-items:center;justify-content:space-between}
-.landing-nav-logo{font-family:var(--font-hero);font-size:19px;font-weight:800;color:var(--ink);letter-spacing:-.2px;line-height:1;text-decoration:none;white-space:nowrap}
+.landing-nav-logo{font-family:var(--font-hero);font-size:22px;font-weight:800;color:var(--ink);letter-spacing:-.2px;line-height:1;text-decoration:none;white-space:nowrap}
 .landing-nav-logo span{color:inherit}
-.landing-nav-right{display:flex;align-items:center;gap:var(--sp-2)}
-.landing-nav-link{background:none;border:none;color:var(--muted);font-family:var(--font);font-size:13px;font-weight:600;cursor:pointer;padding:6px 10px;border-radius:var(--r-sm);transition:color .15s}
-.landing-nav-link:hover{color:var(--ink)}
-.landing-lang-btn{height:34px;padding:0 var(--sp-3);background:var(--surface);border:1px solid var(--field-line);border-radius:var(--r);font-size:12px;font-weight:600;color:rgba(var(--ink-rgb),.8);cursor:pointer;display:flex;align-items:center;gap:6px;transition:border-color .15s}
-.landing-lang-btn:hover{border-color:rgba(var(--ink-rgb),.4)}
-.landing-lang-btn:active{transform:scale(.95)}
-/* ── hero: a clear headline that supports the actions below it, not a poster competing with them ── */
-.landing-hero{position:relative;width:100%;flex-shrink:0;padding:88px var(--gut) var(--sp-8);text-align:start}
-.lp-headline{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 var(--sp-3);margin:0;font-weight:400}
-.lp-num{font-family:var(--font-hero);font-size:56px;line-height:1;letter-spacing:-1px;color:var(--dom)}
-.lp-num-line{font-family:var(--font-display);font-size:28px;font-weight:800;line-height:1.15;letter-spacing:-.3px;color:var(--ink)}
-.landing-tagline{max-width:340px;margin:var(--sp-3) 0 0;font-size:15px;line-height:1.5;color:rgba(var(--ink-rgb),.75)}
 /* ── actions ── */
 .lp-panel{position:relative;z-index:4;margin:0 var(--gut);padding:0 0 var(--sp-12)}
 /* ── content wrapper ── */
 .landing-content{width:100%;max-width:800px;margin:0 auto;padding:0 20px;flex:1}
-/* ── tabs: a rounded segmented control; the active segment takes a teal tint ── */
-.landing-tabs{display:flex;gap:4px;padding:4px;background:var(--bg2);border:1px solid var(--field-line);border-radius:var(--r-lg)}
-.landing-tab{flex:1;height:40px;border:none;border-radius:10px;background:none;color:rgba(var(--ink-rgb),.55);font-family:var(--font);font-size:15px;font-weight:800;cursor:pointer;transition:color var(--dur-base) var(--ease),background var(--dur-base) var(--ease)}
-.landing-tab.active{color:var(--ink);background:var(--bg3);box-shadow:inset 0 0 0 1px var(--accent-border-soft)}
-.landing-tab:not(.active):hover{color:rgba(var(--ink-rgb),.85)}
-.landing-tab-panel{display:none;margin-top:var(--sp-4)}
-.landing-tab-panel.active{display:block}
+/* ── home shell (phase 3): top bar, four tab panels, bottom nav ── */
+#p-landing{padding-bottom:0}
+.home-top{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;padding-top:env(safe-area-inset-top,0px);box-sizing:content-box;flex-shrink:0}
+.home-nick-chip{height:40px;display:flex;align-items:center;gap:8px;padding:0;padding-inline:4px 14px;border:0;border-radius:var(--r-full);background:var(--bg2);color:var(--ink);font-family:var(--font);font-size:14.5px;font-weight:800;cursor:pointer;max-width:60%;min-width:0}
+.home-nick-chip svg{width:15px;height:15px;flex-shrink:0;color:var(--muted)}
+#home-nick-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-nick-av{width:32px;height:32px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--dom);color:#fff;font-size:13px;font-weight:800}
+.home-panel{display:none;padding:0 16px 24px}
+.home-panel.active{display:block}
+.home-h{font-size:22px;font-weight:800;margin:8px 0 14px;color:var(--ink)}
+.home-feat{position:relative;display:flex;flex-direction:column;justify-content:flex-end;width:100%;height:196px;padding:18px;border:0;border-radius:var(--r-card);overflow:hidden;text-align:start;color:#fff;font-family:var(--font);cursor:pointer}
+.home-feat-tag{position:absolute;top:16px;inset-inline-start:18px;font-size:12.5px;font-weight:800;background:rgba(0,0,0,.28);border-radius:var(--r-full);padding:5px 10px}
+.home-feat h2{position:relative;z-index:1;margin:0;font-size:30px;font-weight:800;line-height:1}
+.home-feat p{position:relative;z-index:1;margin:4px 0 0;font-size:14px;font-weight:500;opacity:.92;max-width:150px}
+.home-feat-art{position:absolute;width:180px;height:180px;inset-inline-end:-18px;top:0;stroke-width:1.6}
+[dir="rtl"] .home-feat-art{transform:scaleX(-1)}
+.home-feat-play{position:absolute;z-index:2;inset-inline-end:16px;bottom:16px;height:48px;display:flex;align-items:center;gap:8px;padding:0 20px;border-radius:var(--r-full);background:var(--dom);color:#fff;font-size:16px;font-weight:800}
+.home-feat-play svg{width:18px;height:18px}
+[dir="rtl"] .home-feat-play svg{transform:scaleX(-1)}
+.home-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.home-card{aspect-ratio:1/1;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;min-width:0;padding:16px;border:0;border-radius:var(--r-card);color:#fff;text-align:start;font-family:var(--font);cursor:pointer}
+.home-card svg{width:56px;height:56px;stroke-width:2}
+.home-card b{display:block;font-size:19px;font-weight:800;line-height:1.1}
+.home-card-txt>span{display:block;margin-top:3px;font-size:13px;font-weight:500;opacity:.9}
+.home-card--open{background:linear-gradient(180deg,#8B5CF6,#6D28D9)}
+.home-card--join{background:linear-gradient(180deg,#0891B2,#0E7490)}
+.home-sect{display:flex;align-items:baseline;justify-content:space-between;margin:22px 0 12px}
+.home-sect h2{margin:0;font-size:19px;font-weight:800;color:var(--ink)}
+#home-games-count{font-size:13px;font-weight:500;color:var(--muted)}
+.home-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 10px}
+.gsq{display:block;min-width:0;padding:0;border:0;background:none;color:var(--ink);text-align:start;font-family:var(--font);cursor:pointer}
+.gsq-sq{position:relative;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;border-radius:var(--r-tile);color:#fff}
+.gsq-sq svg{width:54px;height:54px}
+.gsq-pl{position:absolute;top:8px;inset-inline-end:8px;font-size:11px;font-weight:800;background:rgba(0,0,0,.28);border-radius:var(--r-full);padding:2px 7px}
+.gsq-nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;margin-top:7px;font-size:14px;font-weight:800;line-height:1.2}
+.gsq:active,.home-card:active,.home-feat:active{transform:scale(.97)}
+.gsq--dig{background:var(--g-dig)}.gsq--draw{background:var(--g-draw)}.gsq--memory{background:var(--g-memory)}.gsq--wyr{background:var(--g-wyr)}.gsq--nhie{background:var(--g-nhie)}.gsq--ttal{background:var(--g-ttal)}.gsq--rps{background:var(--g-rps)}.gsq--bball{background:var(--g-bball)}
+.home-nav{position:sticky;bottom:0;z-index:20;display:flex;flex-shrink:0;margin-top:auto;height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);background:var(--bg);border-top:1px solid var(--border)}
+.home-nav-btn{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;border:0;background:none;color:var(--muted);font-family:var(--font);font-size:11.5px;font-weight:800;cursor:pointer}
+.home-nav-btn svg{width:24px;height:24px}
+.home-nav-btn.active{color:var(--ink)}
+.home-nav-btn.active::before{content:'';position:absolute;top:-1px;left:30%;right:30%;height:3px;border-radius:0 0 3px 3px;background:var(--dom)}
+.me-list{display:flex;flex-direction:column;gap:8px}
+.me-list .me-row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:0 16px;border:0;border-radius:var(--r);background:var(--bg2);color:var(--ink);font-family:var(--font);font-size:15px;font-weight:700;text-align:start;text-decoration:none;cursor:pointer}
+.me-list .me-row .setting-lbl{font-size:inherit;font-weight:inherit}
+.me-row-val{margin-inline-start:auto;color:var(--muted);font-size:14px;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nick-sheet{max-width:480px;margin:0 auto}
 /* ── singleplayer: two tappable tiles, one in each tone family (teal for Dodge Run, clay for Sky Hop) ── */
 .lp-games{display:grid;grid-template-columns:1.2fr 1fr;gap:var(--sp-3);align-items:start}
 .lp-game{--art-h:132px;position:relative;display:flex;flex-direction:column;min-width:0;border-radius:var(--r-card);overflow:hidden;cursor:pointer;text-align:start;background:var(--surface);border:1px solid var(--field-line);transition:border-color .2s,transform .15s var(--ease)}
@@ -872,9 +901,6 @@ img,video{max-width:100%}
 .landing-mp-grid{display:flex;flex-direction:column;gap:24px}
 .landing-card{width:100%;background:rgba(var(--ink-rgb),.03);border:1px solid rgba(var(--ink-rgb),.1);border-radius:var(--r-lg);padding:24px}
 .landing-entry-row{display:flex;flex-direction:column;gap:14px}
-/* the create-room form is a real unit people act on, so it gets a real surface */
-.landing-hero-form{display:flex;flex-direction:column;gap:var(--sp-3);padding:var(--sp-4);background:var(--surface);border:1px solid var(--field-line);border-radius:var(--r-card)}
-.lp-label{font-size:12px;font-weight:700;color:rgba(var(--ink-rgb),.8)}
 .lp-field{position:relative}
 .lp-field svg{position:absolute;top:50%;inset-inline-start:14px;width:18px;height:18px;margin-top:-9px;color:var(--seafoam);pointer-events:none}
 .landing-nick-input{width:100%;height:52px;padding:0;padding-inline:44px 16px;border:1.5px solid var(--border);border-radius:var(--r);background:var(--bg2);color:var(--ink);font-family:var(--font);font-size:16px;font-weight:700;text-align:start;transition:border-color .2s,box-shadow .2s}
@@ -924,7 +950,7 @@ img,video{max-width:100%}
 .landing-join-inline{margin-top:var(--sp-3);display:flex;flex-direction:column;gap:var(--sp-3);padding:var(--sp-4);background:var(--surface);border:1px solid var(--field-line);border-radius:var(--r-card)}
 .landing-join-label{font-size:12px;font-weight:700;color:rgba(var(--ink-rgb),.8)}
 /* tracking breaks Hebrew word shapes and Arabic letter joins */
-[dir="rtl"] .landing-tab,[dir="rtl"] .landing-join-label,[dir="rtl"] .landing-top-rooms-title,[dir="rtl"] .landing-code-input::placeholder{letter-spacing:0}
+[dir="rtl"] .landing-join-label,[dir="rtl"] .landing-top-rooms-title,[dir="rtl"] .landing-code-input::placeholder{letter-spacing:0}
 /* the code field and its Join button read as one control; clay marks the secondary action */
 .landing-code-row{display:flex;align-items:center;gap:6px;padding:5px;background:var(--bg2);border:1.5px solid var(--border);border-radius:var(--r);transition:border-color .2s,box-shadow .2s}
 .landing-code-row:focus-within{border-color:var(--dom);box-shadow:0 0 0 3px rgba(var(--dom-rgb),.25)}
@@ -953,29 +979,14 @@ img,video{max-width:100%}
 .landing-room-count{display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:var(--r-full);background:rgba(var(--dom-rgb),.2);font-size:11px;font-weight:800;color:var(--seafoam)}
 .landing-room-count::before{content:'';width:12px;height:12px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z'/%3E%3C/svg%3E") center/contain no-repeat}
 .landing-rooms-empty{font-size:12px;line-height:1.5;color:rgba(var(--ink-rgb),.5);text-align:start}
-/* ── footer ── */
-.landing-footer{width:100%;margin-top:auto;padding:var(--sp-8) var(--gut) calc(var(--sp-6) + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(var(--ink-rgb),.08)}
-.landing-footer-inner{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3) var(--sp-4);flex-wrap:wrap}
-.landing-footer-left{display:flex;align-items:center;gap:var(--sp-2)}
-.landing-footer-logo{font-family:var(--font-hero);font-size:14px;color:rgba(var(--ink-rgb),.6);letter-spacing:-.2px}
-.landing-footer-copy{font-size:11px;color:rgba(var(--ink-rgb),.45)}
-.landing-footer-links{display:flex;gap:var(--sp-4);flex-wrap:wrap}
-.landing-footer-link{font-size:11px;color:rgba(var(--ink-rgb),.58);text-decoration:none;cursor:pointer;background:none;border:none;padding:0;font-family:var(--font);transition:color .15s}
-.landing-footer-link:hover{color:var(--ink)}
 /* ── desktop: the numeral owns a wide start column, the actions sit lower in a narrower end column.
    The grid lives on .lp-main because showPage() sets an inline display on #p-landing itself. ── */
 @media(min-width:768px){
   #p-landing{--gut:max(40px,6vw);position:fixed;inset:0;width:100%;max-width:none;z-index:5;overflow-y:auto}
   .lp-main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr);column-gap:var(--sp-12);align-items:start}
-  .landing-nav{height:72px}
   .landing-nav-logo{font-size:22px}
-  .landing-hero{grid-column:1;padding:144px 0 var(--sp-12);padding-inline-start:var(--gut)}
-  .lp-num{font-size:72px}
-  .lp-num-line{font-size:36px}
-  .landing-tagline{font-size:17px;max-width:440px}
   .lp-panel{grid-column:2;max-width:440px;margin:144px 0 var(--sp-12);margin-inline-end:var(--gut)}
   .lp-game{--art-h:160px}
-  .landing-footer{padding:var(--sp-8) var(--gut)}
 }
 /* ── tutorial overlay ── */
 .tutorial-overlay{position:fixed;inset:0;z-index:11000;background:rgba(0,0,0,.85);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);display:none;align-items:center;justify-content:center;padding:24px}
@@ -1112,11 +1123,11 @@ img,video{max-width:100%}
 .room-sheet-save:active,.landing-create-btn:active,.modal-cta:active,.auth-btn:active,.confirm-btn.ok:active,.rooms-create-btn:active,.dodge-play:active,.tower-play:active,.dodge-pause-action.primary:active,.tower-pause-action.primary:active{filter:brightness(.88);transform:scale(.97)}
 .lang-btn:active{filter:brightness(.88);transform:translateX(-50%) scale(.97)}
 .room-sheet-save:disabled,.landing-create-btn:disabled,.modal-cta:disabled,.auth-btn:disabled,.lang-btn:disabled,.confirm-btn.ok:disabled,.rooms-create-btn:disabled,.dodge-play:disabled,.tower-play:disabled{opacity:.45}
-.room-sheet-cancel,.confirm-btn.cancel,.room-bar-btn,.landing-join-btn,.room-topbar-invite,.room-user-report,.room-user-mod,.dodge-pause-action,.tower-pause-action,.dodge-settings-back,.tower-settings-back,.room-filters-toggle,.landing-lang-btn{background:var(--bg3);color:var(--ink);border:0;border-radius:var(--r);min-height:52px;font-weight:700}
-.landing-lang-btn,.room-topbar-invite,.room-filters-toggle,.landing-join-btn,.room-bar-btn{min-height:0}
+.room-sheet-cancel,.confirm-btn.cancel,.room-bar-btn,.landing-join-btn,.room-topbar-invite,.room-user-report,.room-user-mod,.dodge-pause-action,.tower-pause-action,.dodge-settings-back,.tower-settings-back,.room-filters-toggle{background:var(--bg3);color:var(--ink);border:0;border-radius:var(--r);min-height:52px;font-weight:700}
+.room-topbar-invite,.room-filters-toggle,.landing-join-btn,.room-bar-btn{min-height:0}
 .room-user-report,.room-user-mod,.room-user-kick{width:100%;margin-top:8px;min-height:52px;font-family:var(--font);font-size:14px;cursor:pointer}
 .is-danger,.room-user-kick,.blocked-unbtn{background:transparent;border:2px solid rgba(var(--red-rgb),.55);color:var(--red);border-radius:var(--r);font-weight:700}
-.room-pick-inv-btn,.modal-cancel,.room-filters-clear,.landing-footer-link,.landing-nav-link{background:none;border:0;color:var(--muted);font-weight:700}
+.room-pick-inv-btn,.modal-cancel,.room-filters-clear{background:none;border:0;color:var(--muted);font-weight:700}
 .room-chat-input{background:var(--bg2);border:1.5px solid var(--border);border-radius:var(--r)}
 /* tracking breaks Hebrew/Arabic letter shapes; Latin room codes keep theirs */
 [dir="rtl"] body *:not(.landing-code-input):not(.rooms-code-input):not(.room-code):not(.landing-room-code){letter-spacing:0}
@@ -1154,32 +1165,21 @@ img,video{max-width:100%}
 
 <!-- Landing page — anonymous entry -->
 <div class="page" id="p-landing">
-  <nav class="landing-nav">
-    <a class="landing-nav-logo" href="#">Side <span>Quest</span></a>
-    <div class="landing-nav-right">
-      <button class="landing-lang-btn" onclick="showPage('p-lang')" id="landing-lang-btn"><span id="cur-lang-val">English</span></button>
+  <div class="home-top">
+    <a class="landing-nav-logo" href="#" dir="ltr">Side <span>Quest</span></a>
+    <button class="home-nick-chip" id="home-nick-chip" onclick="nickSheetOpen(null)"><span class="home-nick-av" id="home-nick-av">?</span><span id="home-nick-name"></span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg></button>
+  </div>
+  <div class="home-panel active" id="home-panel-play">
+    <div id="home-featured"></div>
+    <div class="home-acts">
+      <button class="home-card home-card--open" onclick="landingCreateRoom()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="home-card-txt"><b data-i="roomCreate">Open a room</b><span data-i="homeOpenSub">Pick any game inside</span></span></button>
+      <button class="home-card home-card--join" onclick="homeGoJoin()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg><span class="home-card-txt"><b data-i="homeJoinTitle">Join with code</b><span data-i="homeJoinSub">Got a code from a friend?</span></span></button>
     </div>
-  </nav>
-  <div class="lp-main">
-  <header class="landing-hero">
-    <h1 class="lp-headline"><span class="lp-num">7</span><span class="lp-num-line" data-i="landingHeroLine">games in one room</span></h1>
-    <p class="landing-tagline" data-i="landingTagline">Open a room, send your friends the code, and everyone plays from their own phone. No sign-up.</p>
-  </header>
-  <section class="lp-panel">
-    <div class="landing-tabs">
-      <button class="landing-tab active" id="landing-tab-mp" onclick="landingTab('mp')" data-i="tabMultiplayer">Multiplayer</button>
-      <button class="landing-tab" id="landing-tab-sp" onclick="landingTab('sp')" data-i="tabSingleplayer">Singleplayer</button>
-    </div>
-    <div class="landing-tab-panel active" id="landing-panel-mp">
-      <div class="landing-hero-form">
-        <label class="lp-label" for="landing-nick" data-i="landingNickTitle">Choose a nickname</label>
-        <div class="lp-field">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7"/></svg>
-          <input type="text" class="landing-nick-input" id="landing-nick" maxlength="20" autocomplete="off" data-i="landingNickPh" required>
-        </div>
-        <div class="landing-nick-error-msg" id="landing-nick-error" data-i="landingEnterNick">Enter a nickname first</div>
-        <button id="landing-create-btn" class="landing-create-btn" onclick="landingCreateRoom()" data-i="roomCreate">Open a room</button>
-      </div>
+    <div class="home-sect"><h2 data-i="homeGamesTitle">Games in every room</h2><span id="home-games-count"></span></div>
+    <div class="home-grid" id="home-games"></div>
+  </div>
+  <div class="home-panel" id="home-panel-rooms">
+    <h2 class="home-h" data-i="navRooms">Rooms</h2>
       <div class="landing-join-inline">
         <span class="landing-join-label" data-i="landingJoinLabel">Join a room</span>
         <div class="landing-code-row">
@@ -1188,8 +1188,9 @@ img,video{max-width:100%}
         </div>
       </div>
       <div class="landing-top-rooms" id="landing-top-rooms"></div>
-    </div>
-    <div class="landing-tab-panel" id="landing-panel-sp">
+  </div>
+  <div class="home-panel" id="home-panel-solo">
+    <h2 class="home-h" data-i="navSolo">Solo</h2>
       <div class="lp-games">
         <div class="lp-game lp-game--dodge" onclick="openDodgeGame()" role="button" tabindex="0" aria-label="Dodge Run" data-i-aria="dodgeSoloTitle">
           <div class="lp-game-art" aria-hidden="true">
@@ -1255,23 +1256,28 @@ img,video{max-width:100%}
           <span class="lp-game-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
         </div>
       </div>
-    </div>
-  </section>
   </div>
-  <footer class="landing-footer">
-    <div class="landing-footer-inner">
-      <div class="landing-footer-left">
-        <span class="landing-footer-logo">Side Quest</span>
-        <span class="landing-footer-copy">&copy; 2026</span>
+  <div class="home-panel" id="home-panel-me">
+    <h2 class="home-h" data-i="navMe">Me</h2>
+    <div class="me-list">
+      <button class="me-row" onclick="nickSheetOpen(null)"><span data-i="meNickname">Nickname</span><span class="me-row-val" id="me-nick-val" dir="auto"></span></button>
+      <button class="me-row" onclick="showPage('p-lang')"><span data-i="language">Language</span><span class="me-row-val" id="cur-lang-val">English</span></button>
+      <div class="setting-row me-row">
+        <span class="setting-lbl" data-i="fxLabel">Sound & vibration</span>
+        <input type="checkbox" class="toggle-input" id="fx-toggle" onchange="toggleFx(this.checked)">
       </div>
-      <div class="landing-footer-links">
-        <button class="landing-footer-link" onclick="openSafety()" data-i="footerAbout">About</button>
-        <a class="landing-footer-link" href="/privacy.html" target="_blank" data-i="footerPrivacy">Privacy</a>
-        <button class="landing-footer-link" onclick="openSafety()" data-i="footerTerms">Terms</button>
-        <a class="landing-footer-link" href="mailto:shahar070510@gmail.com" data-i="footerContact">Contact</a>
-      </div>
+      <button class="me-row" onclick="openSafety()" data-i="footerAbout">About</button>
+      <a class="me-row" href="/privacy.html" target="_blank" rel="noopener" data-i="footerPrivacy">Privacy</a>
+      <button class="me-row" onclick="openSafety()" data-i="footerTerms">Terms</button>
+      <a class="me-row" href="mailto:shahar070510@gmail.com" data-i="footerContact">Contact</a>
     </div>
-  </footer>
+  </div>
+  <nav class="home-nav" role="tablist">
+    <button class="home-nav-btn active" id="home-tab-play" role="tab" aria-selected="true" onclick="homeTab('play')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span data-i="navPlay">Play</span></button>
+    <button class="home-nav-btn" id="home-tab-rooms" role="tab" aria-selected="false" onclick="homeTab('rooms')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M15 14.3c3.4-.6 6.5 1.4 6.5 5"/></svg><span data-i="navRooms">Rooms</span></button>
+    <button class="home-nav-btn" id="home-tab-solo" role="tab" aria-selected="false" onclick="homeTab('solo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="16" cy="11.5" r="1" fill="currentColor"/><circle cx="18" cy="13.8" r="1" fill="currentColor"/></svg><span data-i="navSolo">Solo</span></button>
+    <button class="home-nav-btn" id="home-tab-me" role="tab" aria-selected="false" onclick="homeTab('me')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.5c1.2-2.2 3.2-3.3 5.5-3.3s4.3 1.1 5.5 3.3"/></svg><span data-i="navMe">Me</span></button>
+  </nav>
 </div>
 
 <!-- ═══════════════ DODGE GAME OVERLAY ═══════════════ -->
@@ -1408,6 +1414,20 @@ img,video{max-width:100%}
     <div class="rc-hint" data-i="roomPrivateHint">Hidden from the list. Only people with the code can join.</div>
     <button type="button" class="room-sheet-save rc-create" id="rc-create-btn" onclick="rcSubmit()" data-i="roomCreateBtn" disabled>Create room</button>
     <button type="button" class="room-sheet-cancel" onclick="roomCreateSheetClose()" data-i="cancel">Cancel</button>
+  </div>
+</div>
+
+<!-- nickname sheet (landing) -->
+<div class="room-sheet" id="nick-sheet" onclick="if(event.target===this)nickSheetClose()">
+  <div class="rc-card">
+    <div class="room-sheet-title" data-i="landingNickTitle">Choose a nickname</div>
+    <div class="lp-field">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7"/></svg>
+      <input type="text" class="landing-nick-input" id="landing-nick" maxlength="20" autocomplete="off" data-i="landingNickPh" required onkeydown="if(event.key===&quot;Enter&quot;)nickSheetSave()">
+    </div>
+    <div class="landing-nick-error-msg" id="landing-nick-error" data-i="landingEnterNick">Enter a nickname first</div>
+    <button type="button" class="room-sheet-save" onclick="nickSheetSave()" data-i="save">Save</button>
+    <button type="button" class="room-sheet-cancel" onclick="nickSheetClose()" data-i="cancel">Cancel</button>
   </div>
 </div>
 
@@ -1798,11 +1818,6 @@ img,video{max-width:100%}
       <span class="setting-lbl" data-i="notifications">Notifications</span>
       <input type="checkbox" class="toggle-input" id="push-toggle" onchange="togglePush(this.checked)">
     </div>
-    <div class="setting-row">
-      <svg class="setting-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-      <span class="setting-lbl" data-i="fxLabel">Sound & vibration</span>
-      <input type="checkbox" class="toggle-input" id="fx-toggle" onchange="toggleFx(this.checked)">
-    </div>
   </div>
 </div>
 
@@ -1924,6 +1939,22 @@ const israelHour = () => israelDate().getUTCHours();
     ru:{landingHeroLine:'игр в одной комнате',landingTagline:'Откройте комнату, отправьте друзьям код — и каждый играет со своего телефона. Без регистрации.',landingNickTitle:'Выберите никнейм',landingNickSub:'Так вас увидят другие игроки',landingNickPh:'Ваш никнейм',landingEnterNick:'Сначала введите никнейм',tutorialNext:'Далее',tutorialStart:'Поехали!'},
     ar:{landingHeroLine:'ألعاب في غرفة واحدة',landingTagline:'افتح غرفة، أرسل الرمز لأصدقائك، وكل واحد يلعب من هاتفه. بدون تسجيل.',landingNickTitle:'اختر لقبًا',landingNickSub:'هكذا سيراك اللاعبون الآخرون',landingNickPh:'لقبك',landingEnterNick:'أدخل لقبًا أولاً',tutorialNext:'التالي',tutorialStart:'هيا نلعب!'},
     pt:{landingHeroLine:'jogos numa sala',landingTagline:'Abra uma sala, mande o código para os amigos e cada um joga do próprio celular. Sem cadastro.',landingNickTitle:'Escolha um apelido',landingNickSub:'É assim que os outros jogadores vão te ver',landingNickPh:'Seu apelido',landingEnterNick:'Digite um apelido primeiro',tutorialNext:'Próximo',tutorialStart:'Vamos jogar!'}
+  };
+  Object.keys(add).forEach(function(lang){
+    if(T[lang]) Object.assign(T[lang],add[lang]);
+  });
+})();
+
+// Home shell (phase 3): bottom nav, featured card, action cards, game squares, Me tab
+(function(){
+  var add={
+    en:{navPlay:'Play',navRooms:'Rooms',navSolo:'Solo',navMe:'Me',homePlay:'Play',homeFeatNew:'New',homeFeatSub_dig:'Dig for diamonds, up to 8 players',homeOpenSub:'Pick any game inside',homeJoinTitle:'Join with code',homeJoinSub:'Got a code from a friend?',homeGamesTitle:'Games in every room',homeNickSet:'Set nickname',meNickname:'Nickname'},
+    he:{navPlay:'שחק',navRooms:'חדרים',navSolo:'סולו',navMe:'אני',homePlay:'שחק',homeFeatNew:'חדש',homeFeatSub_dig:'חופרים יהלומים, עד 8 שחקנים',homeOpenSub:'בוחרים משחק בפנים',homeJoinTitle:'הצטרף עם קוד',homeJoinSub:'קיבלת קוד מחבר?',homeGamesTitle:'משחקים בכל חדר',homeNickSet:'בחר כינוי',meNickname:'כינוי'},
+    es:{navPlay:'Jugar',navRooms:'Salas',navSolo:'Solo',navMe:'Yo',homePlay:'Jugar',homeFeatNew:'Nuevo',homeFeatSub_dig:'Excava diamantes, hasta 8 jugadores',homeOpenSub:'Elige el juego dentro',homeJoinTitle:'Unirse con código',homeJoinSub:'¿Te pasaron un código?',homeGamesTitle:'Juegos en cada sala',homeNickSet:'Elige apodo',meNickname:'Apodo',footerAbout:'Acerca de',footerPrivacy:'Privacidad',footerTerms:'Términos',footerContact:'Contacto',landingJoinLabel:'Unirse a una sala'},
+    fr:{navPlay:'Jouer',navRooms:'Salons',navSolo:'Solo',navMe:'Moi',homePlay:'Jouer',homeFeatNew:'Nouveau',homeFeatSub_dig:'Creuse des diamants, jusqu’à 8 joueurs',homeOpenSub:'Choisis le jeu à l’intérieur',homeJoinTitle:'Rejoindre avec un code',homeJoinSub:'Un ami t’a donné un code ?',homeGamesTitle:'Jeux dans chaque salon',homeNickSet:'Choisir un pseudo',meNickname:'Pseudo'},
+    ru:{navPlay:'Играть',navRooms:'Комнаты',navSolo:'Соло',navMe:'Я',homePlay:'Играть',homeFeatNew:'Новое',homeFeatSub_dig:'Копай алмазы, до 8 игроков',homeOpenSub:'Выберите игру внутри',homeJoinTitle:'Войти по коду',homeJoinSub:'Друг прислал код?',homeGamesTitle:'Игры в каждой комнате',homeNickSet:'Выбрать ник',meNickname:'Ник',footerAbout:'О проекте',footerPrivacy:'Конфиденциальность',footerTerms:'Условия',footerContact:'Связаться',landingJoinLabel:'Войти в комнату'},
+    ar:{navPlay:'العب',navRooms:'الغرف',navSolo:'فردي',navMe:'أنا',homePlay:'العب',homeFeatNew:'جديد',homeFeatSub_dig:'احفر بحثًا عن الألماس، حتى 8 لاعبين',homeOpenSub:'اختاروا اللعبة في الداخل',homeJoinTitle:'انضم برمز',homeJoinSub:'هل أرسل لك صديق رمزًا؟',homeGamesTitle:'ألعاب في كل غرفة',homeNickSet:'اختر اسمًا',meNickname:'الاسم المستعار',footerAbout:'حول',footerPrivacy:'الخصوصية',footerTerms:'الشروط',footerContact:'تواصل',landingJoinLabel:'انضم إلى غرفة'},
+    pt:{navPlay:'Jogar',navRooms:'Salas',navSolo:'Solo',navMe:'Eu',homePlay:'Jogar',homeFeatNew:'Novo',homeFeatSub_dig:'Cave diamantes, até 8 jogadores',homeOpenSub:'Escolha o jogo lá dentro',homeJoinTitle:'Entrar com código',homeJoinSub:'Recebeu um código de um amigo?',homeGamesTitle:'Jogos em cada sala',homeNickSet:'Escolher apelido',meNickname:'Apelido',footerAbout:'Sobre',footerPrivacy:'Privacidade',footerTerms:'Termos',footerContact:'Contato',landingJoinLabel:'Entrar numa sala'}
   };
   Object.keys(add).forEach(function(lang){
     if(T[lang]) Object.assign(T[lang],add[lang]);
@@ -2170,7 +2201,6 @@ var _icMask='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 var _icHand='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8H12a8 8 0 0 1-8-8V9"/></svg>';
 var _icGlobe='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
 function _ic(svg,sz){return '<span class="ic" style="width:'+(sz||16)+'px;height:'+(sz||16)+'px;display:inline-flex;vertical-align:middle">' + svg + '</span>';}
-(function(){var s=document.getElementById('landing-games-strip');if(s)s.innerHTML=_ic(_icBrush,28)+_ic(_icFire,28)+_ic(_icBrain,28)+_ic(_icPalette,28)+_ic(_icScale,28);var lb=document.getElementById('landing-lang-btn');if(lb){var gl=lb.firstChild;if(gl&&gl.nodeType===3&&gl.textContent.trim().match(/[\u{1F300}-\u{1F9FF}]/u))gl.textContent='';}var glIc=document.createElement('span');glIc.className='ic';glIc.style.cssText='width:16px;height:16px';glIc.innerHTML=_icGlobe;if(lb)lb.insertBefore(glIc,lb.firstChild);})();
 
 function voiceBarHtml(){
   if(!_roomGame||(_roomGame.status!=='active'&&_roomGame.status!=='scoring')) return '';
@@ -2599,6 +2629,9 @@ function applyTranslations(){
   var cv=document.getElementById('cur-lang-val'); if(cv) cv.textContent=(LANGS.find(l=>l.code===curLang)||{}).native||'';
   var cv2=document.getElementById('cur-lang-val-settings'); if(cv2) cv2.textContent=(LANGS.find(l=>l.code===curLang)||{}).native||'';
   try{ if(typeof renderRoomMembersList==='function' && document.getElementById('room-members-sheet') && document.getElementById('room-members-sheet').classList.contains('show')) renderRoomMembersList(); }catch(e){}
+  try{ if(typeof renderHomeFeatured==='function'&&typeof ROOM_GAMES!=='undefined') renderHomeFeatured(); }catch(e){}
+  try{ if(typeof renderHomeGames==='function'&&typeof ROOM_GAMES!=='undefined') renderHomeGames(); }catch(e){}
+  try{ if(typeof homeNickRender==='function') homeNickRender(); }catch(e){}
 }
 
 
@@ -2689,12 +2722,7 @@ function tryInitFirebase(attempts){
             setTimeout(function(){ roomJoinByCode(window._directRoomCode); window._directRoomCode=null; },300);
           } else {
             showPage('p-landing');
-            var dbtn=document.getElementById('landing-create-btn');
-            if(dbtn){ dbtn.textContent=_t('roomJoin')||'Join room'; dbtn.removeAttribute('data-i'); }
-            var jsec=document.getElementById('landing-join-section');
-            if(jsec) jsec.style.display='none';
-            var nickInp=document.getElementById('landing-nick');
-            if(nickInp) nickInp.focus();
+            nickSheetOpen(landingCreateRoom);
           }
         } else {
           showPage('p-landing');
@@ -2999,21 +3027,55 @@ function go(section){
 
 
 // ══════════ LANDING PAGE ══════════
-function nickRequired(){
+// no nickname yet: open the nickname sheet and run `then` after Save
+function nickRequired(then){
   var inp=document.getElementById('landing-nick');
-  var err=document.getElementById('landing-nick-error');
   var nick=inp?inp.value.trim():'';
-  if(!nick){
-    if(inp){ inp.classList.add('nick-error'); inp.focus(); inp.addEventListener('input',function h(){ inp.classList.remove('nick-error'); if(err) err.classList.remove('show'); inp.removeEventListener('input',h); },{once:true}); }
-    if(err) err.classList.add('show');
-    return '';
-  }
-  if(inp) inp.classList.remove('nick-error');
-  if(err) err.classList.remove('show');
+  if(!nick){ nickSheetOpen(then); return ''; }
   return nick;
 }
+var _nickThen=null;
+function _nickSaved(){ try{ return localStorage.getItem('sq_nickname')||''; }catch(e){ return ''; } }
+function nickSheetOpen(then){
+  _nickThen=then||null;
+  var inp=document.getElementById('landing-nick'), err=document.getElementById('landing-nick-error');
+  inp.value=_nickSaved()||inp.value;
+  inp.classList.remove('nick-error'); if(err) err.classList.remove('show');
+  document.getElementById('nick-sheet').classList.add('show');
+  setTimeout(function(){ try{inp.focus();}catch(e){} },60);
+}
+function nickSheetSave(){
+  var inp=document.getElementById('landing-nick'), err=document.getElementById('landing-nick-error');
+  var v=inp.value.trim();
+  if(!v){
+    inp.classList.add('nick-error'); inp.focus();
+    inp.addEventListener('input',function h(){ inp.classList.remove('nick-error'); if(err) err.classList.remove('show'); inp.removeEventListener('input',h); },{once:true});
+    if(err) err.classList.add('show');
+    return;
+  }
+  userName=v;
+  try{localStorage.setItem('sq_nickname',v);}catch(e){}
+  homeNickRender();
+  document.getElementById('nick-sheet').classList.remove('show');
+  var f=_nickThen; _nickThen=null;
+  if(f) f();
+}
+function nickSheetClose(){
+  document.getElementById('nick-sheet').classList.remove('show');
+  _nickThen=null;
+  window._directRoomCode=null; // a cancelled ?room= link must not turn the next "Open a room" tap into a join
+  document.getElementById('landing-nick').value=_nickSaved();
+}
+// nickname is user data: textContent only
+function homeNickRender(){
+  var n=_nickSaved();
+  var nm=document.getElementById('home-nick-name'), av=document.getElementById('home-nick-av'), mv=document.getElementById('me-nick-val');
+  if(nm) nm.textContent=n||_t('homeNickSet');
+  if(av) av.textContent=n?Array.from(n)[0].toUpperCase():'?';
+  if(mv) mv.textContent=n;
+}
 function landingCreateRoom(){
-  var nick=nickRequired();
+  var nick=nickRequired(landingCreateRoom);
   if(!nick) return;
   userName=nick;
   try{localStorage.setItem('sq_nickname',nick);}catch(e){}
@@ -3195,7 +3257,7 @@ function roomCodeToggleHide(){
   roomCodeApplyHide();
 }
 function landingJoinRoom(){
-  var nick=nickRequired();
+  var nick=nickRequired(landingJoinRoom);
   if(!nick) return;
   var code=document.getElementById('landing-code').value.trim().toUpperCase();
   if(!code||code.length<3){ toast(_t('roomBadCode')); return; }
@@ -3204,7 +3266,7 @@ function landingJoinRoom(){
   roomJoinByCode(code);
 }
 function landingJoinDirect(code){
-  var nick=nickRequired();
+  var nick=nickRequired(function(){landingJoinDirect(code);});
   if(!nick) return;
   userName=nick;
   try{localStorage.setItem('sq_nickname',nick);}catch(e){}
@@ -3215,12 +3277,68 @@ try{
   var sn=localStorage.getItem('sq_nickname');
   if(sn){ var ni=document.getElementById('landing-nick'); if(ni) ni.value=sn; }
 }catch(e){}
+try{ homeNickRender(); }catch(e){}
 
-function landingTab(which){
-  var tabs=document.querySelectorAll('.landing-tab');
-  var panels=document.querySelectorAll('.landing-tab-panel');
-  tabs.forEach(function(t){t.classList.toggle('active',t.id==='landing-tab-'+which);});
-  panels.forEach(function(p){p.classList.toggle('active',p.id==='landing-panel-'+which);});
+// ---- home tabs: Play / Rooms / Solo / Me ----
+var _homeTab='play';
+function homeTab(which){
+  document.querySelectorAll('.home-panel').forEach(function(p){ p.classList.toggle('active',p.id==='home-panel-'+which); });
+  document.querySelectorAll('.home-nav-btn').forEach(function(b){ var on=b.id==='home-tab-'+which; b.classList.toggle('active',on); b.setAttribute('aria-selected',on?'true':'false'); });
+  _homeTab=which;
+  var pg=document.getElementById('p-landing'); if(pg) pg.scrollTop=0;
+  if(which==='me'){ try{syncFxToggle();}catch(e){} homeNickRender(); }
+}
+function homeGoJoin(){
+  homeTab('rooms');
+  setTimeout(function(){ try{document.getElementById('landing-code').focus();}catch(e){} },60);
+}
+// phase 4: newest released ROOM_GAMES entry (rel/released)
+// per-game release number (higher = newer) and released flag; the featured card is the newest released game with a glyph.
+// bball (Hoops) stays hidden until released:true here AND it has an entry in ROOM_GAMES
+var HOME_GAME_META={rps:{ver:1},wyr:{ver:2},nhie:{ver:3},ttal:{ver:4},draw:{ver:5},memory:{ver:6},dig:{ver:7},bball:{ver:8,released:false}};
+function _homeReleased(id){ var m=HOME_GAME_META[id]; return !!(m&&m.released!==false&&HOME_GAME_GLYPHS[id]); }
+function homeFeaturedId(){
+  var best=null;
+  ROOM_GAMES.forEach(function(g){ if(_homeReleased(g.id)&&(!best||HOME_GAME_META[g.id].ver>HOME_GAME_META[best].ver)) best=g.id; });
+  return best;
+}
+// home square glyphs (24x24 line icons); a game without one is not shown on home
+var _hgSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+var HOME_GAME_GLYPHS={
+  dig:_hgSvg+'<path d="M7 4h10l4 5-9 11L3 9z"/><path d="M3 9h18M9.5 4 12 20M14.5 4 12 20"/></svg>',
+  draw:_hgSvg+'<path d="M4 20l1.2-4.6L15.8 4.8a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z"/><path d="M13.5 7l3.5 3.5"/></svg>',
+  memory:_hgSvg+'<rect x="2.5" y="5" width="8.5" height="13" rx="1.5"/><rect x="13" y="5" width="8.5" height="13" rx="1.5"/><path d="M6.75 9.5v4M4.75 11.5h4M17.25 9.5v4M15.25 11.5h4"/></svg>',
+  wyr:_hgSvg+'<path d="M12 21v-7M12 14 6 6M12 14l6-8"/><path d="M6 10.5V6h4.5M18 10.5V6h-4.5"/></svg>',
+  nhie:_hgSvg+'<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 4l16 16"/></svg>',
+  ttal:_hgSvg+'<path d="M3 6.5l1.6 1.6L8 4.7M3 12.5l1.6 1.6L8 10.7M3.5 16.8l3.6 3.6M7.1 16.8l-3.6 3.6"/><path d="M11 6.5h10M11 12.5h10M11 18.6h7"/></svg>',
+  bball:_hgSvg+'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 2.8 3 10 0 12.8M18.4 5.6c-3 2.8-3 10 0 12.8"/></svg>',
+  rps:_hgSvg+'<circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.6 8.6 20 18M8.6 15.4 20 6"/></svg>'
+};
+// built from constants and _t() only
+function renderHomeFeatured(){
+  var el=document.getElementById('home-featured'); if(!el) return;
+  var id=homeFeaturedId(); if(!id){ el.innerHTML=''; return; }
+  el.innerHTML='<button class="home-feat gsq--'+id+'" onclick="landingCreateRoom()">'
+    +'<span class="home-feat-tag">'+escHtml(_t('homeFeatNew'))+'</span>'
+    +HOME_GAME_GLYPHS[id].replace('<svg ','<svg class="home-feat-art" ')
+    +'<h2>'+escHtml(_roomGameLabel(id))+'</h2>'
+    +'<p>'+escHtml(_t('homeFeatSub_'+id))+'</p>'
+    +'<span class="home-feat-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l11-7z"/></svg>'+escHtml(_t('homePlay'))+'</span>'
+    +'</button>';
+}
+function renderHomeGames(){
+  var el=document.getElementById('home-games'); if(!el) return;
+  var html='', n=0;
+  ROOM_GAMES.forEach(function(g){
+    if(!_homeReleased(g.id)) return;
+    var nm=escHtml(_roomGameLabel(g.id)), r=roomGamePlayerRange(g.id);
+    html+='<button class="gsq" onclick="landingCreateRoom()" aria-label="'+nm+'">'
+      +'<span class="gsq-sq gsq--'+g.id+'">'+HOME_GAME_GLYPHS[g.id]+'<span class="gsq-pl" dir="ltr">'+r[0]+'–'+r[1]+'</span></span>'
+      +'<span class="gsq-nm">'+nm+'</span></button>';
+    n++;
+  });
+  el.innerHTML=html;
+  var c=document.getElementById('home-games-count'); if(c) c.textContent=n;
 }
 
 
