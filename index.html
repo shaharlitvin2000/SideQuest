@@ -5033,7 +5033,7 @@ function roomGameOnUpdate(g){
   var prevStatus=_roomGame&&_roomGame.status;
   if(g&&g.status==='scoring'&&g.scores&&g.drawings&&g.joined) _roomLastFinishedGame=g;
   if(g&&g.status==='finished'&&!_roomLastFinishedGame) _roomLastFinishedGame=g;
-  if(g&&g.status==='finished'&&prevStatus!=='finished') logEv('game_finish',{type:g.type||'',won:!!(g.winnerUid&&g.winnerUid===userUID)||!!(g.digResult&&g.digResult.winners&&g.digResult.winners.indexOf(userUID)>=0)||!!(g.bballResult&&g.bballResult.winners&&g.bballResult.winners.indexOf(userUID)>=0)});
+  if(g&&g.status==='finished'&&prevStatus!=='finished') logEv('game_finish',{type:g.type||'',won:!!(g.winnerUid&&g.winnerUid===userUID)||!!(g.digResult&&g.digResult.winners&&g.digResult.winners.indexOf(userUID)>=0)||!!(g.type==='bball'&&g.bballResult&&g.bballResult.winners&&g.bballResult.winners.indexOf(userUID)>=0)});
   if(g&&g.status==='finished'&&userUID&&g.type!=='dig'&&g.type!=='bball') _saveLastGameSnapshot(g);
   _roomGame=g;
   var newInviting=!!(g&&g.status==='inviting'&&prevStatus!=='inviting');
