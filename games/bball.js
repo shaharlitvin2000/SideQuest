@@ -12,7 +12,8 @@
  * PHASE 3: online mode (opts.online, see games/bball-net.js): the sim follows the server clock, my launches are predicted locally and sent,
  *   every player's stored launches come back through the listener and are applied with rollback; a refused launch of mine is taken back.
  * API: Bball.mount(containerEl, {offline:true, seed, t0, n, map, mySeat, bots, names, onEnd, onRestart}) -> handle
- *      Bball.mount(containerEl, {online: {net, clock, myUid, players: [{uid, idx, name}], roomCode?, finish?}, seed, t0, n, onEnd, onOfficial?, onOfficialFail?}) -> handle
+ *      Bball.mount(containerEl, {online: {net, clock, myUid, players: [{uid, idx, name}], roomCode?, finish?}, seed, t0, n, onEnd, onOfficial?, onOfficialFail?, strings?}) -> handle
+ *        (strings: any subset of STRINGS, laid over the English defaults for this mount only; online, the end screen has no Play again / map buttons and no hash line)
  *        (cfg from bball/cfg; online.finish = firebase.functions().httpsCallable('finishBballGame'): after the end the official bballResult is
  *        fetched through BballNet.requestFinish and replaces the local result; onOfficialFail(code) when the server cannot give one)
  *        handle: {unmount, sim, debug, seed, map, mapName, fire(x, y)}   (debug: a live object, see updateDebug)
@@ -215,20 +216,21 @@ function createBots(sim, seats, seed) {
 }
 
 // ── match configuration / headless run / final verification ─────────────────────────────────────────────────────────
-function resolveCfg(opts) {
-  opts = opts || {};
+// S = the strings of this mount (STRINGS with opts.strings laid over it); the global STRINGS stays untouched
+function resolveCfg(opts, S) {
+  opts = opts || {}; S = S || STRINGS;
   if (opts.online) {   // the match cfg as stored in rooms/<code>/bball/cfg; players [{uid, idx, name}]; no bots, no map override
-    var O = opts.online, on = { n: clampN(opts.n), t0: opts.t0, seed: opts.seed, mySeat: -1, bots: [], names: [], players: [], clock: O.clock }, j;
+    var O = opts.online, on = { n: clampN(opts.n), t0: opts.t0, seed: opts.seed, mySeat: -1, bots: [], names: [], players: [], clock: O.clock, online: true, S: S }, j;
     for (j = 0; j < on.n; j++) on.names.push('—');
-    O.players.forEach(function (p) { on.players.push({ uid: p.uid, idx: p.idx }); if (p.idx >= 0 && p.idx < on.n) on.names[p.idx] = p.uid === O.myUid ? STRINGS.you : String(p.name || '').slice(0, 40); if (p.uid === O.myUid) on.mySeat = p.idx; });
+    O.players.forEach(function (p) { on.players.push({ uid: p.uid, idx: p.idx }); if (p.idx >= 0 && p.idx < on.n) on.names[p.idx] = p.uid === O.myUid ? S.you : String(p.name || '').slice(0, 40); if (p.uid === O.myUid) on.mySeat = p.idx; });
     return on;
   }
   var n = clampN(opts.n || 4), t0 = opts.t0 !== undefined ? opts.t0 : DEFAULT_T0, seed = opts.seed !== undefined ? opts.seed : Math.floor(Math.random() * 1000000);
   if (opts.map !== undefined && opts.map !== null) seed = seedForMap(seed, t0, opts.map);
   var mySeat = opts.mySeat !== undefined ? opts.mySeat : 0, botSeats = opts.bots, names = [], i;
   if (!botSeats) { botSeats = []; for (i = 0; i < n; i++) if (i !== mySeat) botSeats.push(i); }
-  for (i = 0; i < n; i++) names.push((opts.names && opts.names[i]) || (i === mySeat ? STRINGS.you : STRINGS.bots[(i - (i > mySeat ? 1 : 0)) % STRINGS.bots.length]));
-  return { n: n, t0: t0, seed: seed, mySeat: mySeat, bots: botSeats.filter(function (s) { return s < n; }), names: names };
+  for (i = 0; i < n; i++) names.push((opts.names && opts.names[i]) || (i === mySeat ? S.you : S.bots[(i - (i > mySeat ? 1 : 0)) % S.bots.length]));
+  return { n: n, t0: t0, seed: seed, mySeat: mySeat, bots: botSeats.filter(function (s) { return s < n; }), names: names, S: S };
 }
 // BballCore.resolveMatch with the recorded inputs; also re-checks that the live world's hash is the resolver's hash
 function finishMatch(sim, fh) {
@@ -705,7 +707,7 @@ var CSS = '.bb-root{position:absolute;inset:0;overflow:hidden;direction:ltr;touc
   '@keyframes bbBan{0%{opacity:0;transform:scale(.7)}12%{opacity:1;transform:scale(1.06)}22%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}' +
   '.bb-count{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:4px;pointer-events:none;text-shadow:0 3px 12px rgba(0,0,0,.65);text-align:center}.bb-count.show{display:flex}' +
   '.bb-cmap{font-size:22px;font-weight:900;letter-spacing:2px;text-transform:uppercase}.bb-cnum{font-size:96px;font-weight:900;line-height:1}.bb-chint{font-size:15px;font-weight:700;opacity:.9;padding:0 24px}' +
-  '.bb-end{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(5,9,20,.88);padding:20px;box-sizing:border-box;text-align:center}.bb-end.show{display:flex}' +
+  '.bb-end{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(5,9,20,.88);padding:20px;box-sizing:border-box;text-align:center}.bb-end.show{display:flex}.bb-end.online{padding-bottom:190px}' +
   '.bb-end h2{margin:0 0 4px;font-size:26px;font-weight:900}.bb-res{display:flex;flex-direction:column;gap:6px;width:min(340px,100%)}' +
   '.bb-rr{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.09);font-size:17px;font-weight:700;direction:ltr}' +
   '.bb-rr.win{background:#FFD60A;color:#1B1500}.bb-rr .rk{width:20px;text-align:left;opacity:.8}.bb-rr i{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 0 1.5px rgba(0,0,0,.45)}' +
@@ -726,8 +728,9 @@ function createHud(rootEl, cfg) {
   hud.appendChild(score); hud.appendChild(clock);
   var banner = el('div', 'bb-banner'), count = el('div', 'bb-count', '<div class="bb-cmap"></div><div class="bb-cnum"></div><div class="bb-chint"></div>'), end = el('div', 'bb-end');
   rootEl.appendChild(hud); rootEl.appendChild(banner); rootEl.appendChild(count); rootEl.appendChild(end);
+  var S = cfg.S || STRINGS;
   var cmap = count.children[0], cnum = count.children[1], chint = count.children[2], clockTxt = '2:00', low = false, cnumTxt = '', cmapTxt = '', bannerAt = -1, shown = { f10: false, buz: false };
-  chint.textContent = STRINGS.hint;
+  chint.textContent = S.hint;
   function showBanner(txt, cls) { banner.textContent = txt; banner.className = 'bb-banner' + (cls ? ' ' + cls : ''); void banner.offsetWidth; banner.className += ' show'; }
   var H = {
     banner: showBanner,
@@ -741,11 +744,11 @@ function createHud(rootEl, cfg) {
       }
       if (txt !== clockTxt) clockTxt = clock.textContent = txt;
       var lw = ms >= 0 && sec <= 10; if (lw !== low) { low = lw; clock.className = 'bb-clock' + (low ? ' low' : ''); }
-      if (ms >= (MATCH - 1250) * STEP && !shown.f10) { shown.f10 = true; showBanner(STRINGS.final10, 'red'); }
-      if (ms >= MATCH * STEP && !shown.buz) { shown.buz = true; showBanner(STRINGS.buzzer, ''); }
+      if (ms >= (MATCH - 1250) * STEP && !shown.f10) { shown.f10 = true; showBanner(S.final10, 'red'); }
+      if (ms >= MATCH * STEP && !shown.buz) { shown.buz = true; showBanner(S.buzzer, ''); }
       var nt = '', mt = '';
       if (ms < 0) { var left = -ms; mt = cfg.mapName; nt = left > 3000 ? '' : String(Math.ceil(left / 1000)); count.className = 'bb-count show'; }
-      else if (ms < 700) { mt = cfg.mapName; nt = STRINGS.go; count.className = 'bb-count show'; }
+      else if (ms < 700) { mt = cfg.mapName; nt = S.go; count.className = 'bb-count show'; }
       else count.className = 'bb-count';
       if (nt !== cnumTxt) cnumTxt = cnum.textContent = nt;
       if (mt !== cmapTxt) cmapTxt = cmap.textContent = mt;
@@ -753,16 +756,19 @@ function createHud(rootEl, cfg) {
     showEnd: function (fin, onRestart) {
       var res = fin.official || fin.res, html = '', win = {}, i;   // the server's bballResult replaces the local replay once it arrives
       res.winners.forEach(function (u) { win[u] = 1; });
-      var title = !res.winners.length ? STRINGS.noWinner : res.winners.length > 1 ? STRINGS.shared : STRINGS.winner + ': ' + escapeHtml(cfg.names[res.ranking.filter(function (r) { return win[r.uid]; })[0].idx]);
+      var title = !res.winners.length ? escapeHtml(S.noWinner) : res.winners.length > 1 ? escapeHtml(S.shared) : escapeHtml(S.winner) + ': ' + escapeHtml(cfg.names[res.ranking.filter(function (r) { return win[r.uid]; })[0].idx]);
       html += '<h2>' + title + '</h2><div class="bb-res">';
       res.ranking.forEach(function (r) { html += '<div class="bb-rr' + (win[r.uid] ? ' win' : '') + '"><span class="rk">' + r.rank + '</span><i style="background:' + SEAT_COL[r.idx] + '"></i><b dir="auto">' + escapeHtml(cfg.names[r.idx]) + '</b><span class="sc">' + r.score + '</span></div>'; });
       html += '</div>';
-      if (fin.official || fin.unofficial || fin.pending) html += '<div class="bb-off' + (fin.unofficial ? ' bad' : '') + '">' + escapeHtml(fin.official ? STRINGS.official : fin.unofficial ? STRINGS.unofficial : STRINGS.checking) + '</div>';
-      html += '<div class="bb-hash' + (fin.info.ok ? '' : ' bad') + '">' + (fin.info.ok ? STRINGS.hashOk + ' ' + fin.info.finalHash : STRINGS.hashBad + ' ' + fin.info.finalHash + ' / ' + fin.info.resolveHash) + '</div>';
-      html += '<div class="bb-btns"><button class="bb-btn" data-a="again">' + STRINGS.playAgain + '</button>';
-      for (i = 0; i < C.MAPS.length; i++) html += '<button class="bb-btn alt" data-m="' + i + '">' + STRINGS.maps[i] + '</button>';
-      html += '</div>';
-      end.innerHTML = html; end.className = 'bb-end show';
+      if (fin.official || fin.unofficial || fin.pending) html += '<div class="bb-off' + (fin.unofficial ? ' bad' : '') + '">' + escapeHtml(fin.official ? S.official : fin.unofficial ? S.unofficial : S.checking) + '</div>';
+      // online: the hash line only shows on a mismatch, and the room's own buttons (outside this module) replace Play again / the map buttons
+      if (!(cfg.online && fin.info.ok)) html += '<div class="bb-hash' + (fin.info.ok ? '' : ' bad') + '">' + escapeHtml(fin.info.ok ? S.hashOk + ' ' + fin.info.finalHash : S.hashBad + ' ' + fin.info.finalHash + ' / ' + fin.info.resolveHash) + '</div>';
+      if (!cfg.online) {
+        html += '<div class="bb-btns"><button class="bb-btn" data-a="again">' + escapeHtml(S.playAgain) + '</button>';
+        for (i = 0; i < C.MAPS.length; i++) html += '<button class="bb-btn alt" data-m="' + i + '">' + escapeHtml(S.maps[i]) + '</button>';
+        html += '</div>';
+      }
+      end.innerHTML = html; end.className = 'bb-end show' + (cfg.online ? ' online' : '');
       end.onclick = function (e) {
         var t = e.target.closest ? e.target.closest('button') : null; if (!t) return;
         if (t.getAttribute('data-a')) onRestart({}); else onRestart({ map: +t.getAttribute('data-m') });
@@ -778,8 +784,11 @@ var cssDone = false;
 function mount(container, opts) {
   opts = opts || {};
   if (!cssDone) { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); cssDone = true; }   // opts.offline: the only mode in phase 2
-  var cfg = resolveCfg(opts);
-  cfg.mapName = STRINGS.maps[C.mapOf(C.effSeedOf(cfg.seed, cfg.t0))];
+  var STR = {}, sk;   // this mount's strings: the English defaults with opts.strings laid over them (the global STRINGS is never changed)
+  for (sk in STRINGS) STR[sk] = STRINGS[sk];
+  if (opts.strings) for (sk in opts.strings) if (opts.strings[sk] !== undefined && opts.strings[sk] !== null && opts.strings[sk] !== '') STR[sk] = opts.strings[sk];
+  var cfg = resolveCfg(opts, STR);
+  cfg.mapName = STR.maps[C.mapOf(C.effSeedOf(cfg.seed, cfg.t0))];
   var rootEl = el('div', 'bb-root'), canvas = document.createElement('canvas');
   rootEl.appendChild(canvas); container.appendChild(rootEl);
   var probe = el('div'); probe.style.cssText = 'position:absolute;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none'; rootEl.appendChild(probe);   // reads the safe-area inset
@@ -836,9 +845,9 @@ function mount(container, opts) {
       case 'nudge':
         var p = w.st.balls[ev.a], q = w.st.balls[ev.b]; fx.flash((p.x + q.x) / 2, (p.y + q.y) / 2, 8, 0.14); fx.ring((p.x + q.x) / 2, (p.y + q.y) / 2, '#fff', 60, 0.22); break;
       case 'near':                                                            // only my own near-miss is shown, nobody else's
-        if (ev.seat === cfg.mySeat) { b = w.st.balls[ev.seat]; fx.floater(b.x, b.y - 22, '#FFFFFF', STRINGS.close, '', 0.7); }
+        if (ev.seat === cfg.mySeat) { b = w.st.balls[ev.seat]; fx.floater(b.x, b.y - 22, '#FFFFFF', STR.close, '', 0.7); }
         break;
-      case 'goldwarn': G.warnSlot = ev.slot; G.warnAt = ev.at; hud.banner(STRINGS.gold, 'gold'); break;
+      case 'goldwarn': G.warnSlot = ev.slot; G.warnAt = ev.at; hud.banner(STR.gold, 'gold'); break;
       case 'gold': case 'goldend': G.warnSlot = -1; break;
       case 'pick': x = w.map.pickups[ev.spot].x; y = w.map.pickups[ev.spot].y; fx.ring(x, y, '#5CC8FF', 110, 0.35); fx.spark(x, y, 0, TAU, 8, 150, '#BFE8FF'); break;
       case 'launch': {                                                        // the ball actually leaves now: sparks, flash, the cup kicks back

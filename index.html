@@ -535,6 +535,12 @@ img,video{max-width:100%}
 .dig-ov-btns{flex-wrap:wrap}
 .dig-ov-btns button.leave{flex:1 1 100%;background:transparent;color:#E88A8A;border:1px solid rgba(231,76,60,.4);padding:11px 12px;font-size:14px}
 .dig-ov-btns button.sec{background:rgba(239,236,231,.12);color:#EFECE7}
+/* Hoops (online): same frame and end buttons as Dig (the .dig-ov-* classes), plus an exit button under the match clock */
+#bball-overlay{position:fixed;inset:0;z-index:10050;background:#05080f;display:none}
+#bball-overlay.show{display:block}
+#bball-mount{position:absolute;inset:0}
+.bball-exit{position:absolute;z-index:6;top:calc(max(8px,env(safe-area-inset-top,0px)) + 36px);right:8px;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:rgba(6,12,28,.62);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.85}
+.bball-exit svg{width:16px;height:16px;pointer-events:none}
 .dig-res{width:min(320px,100%);margin:6px auto 0}
 .dig-res-row{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid rgba(var(--ink-rgb),.08);font-size:15px;font-weight:600;direction:ltr;text-align:left}   /* fixed physical layout in every UI language: rank | name (left) ... score (right) */
 .dig-res-row em{width:22px;flex:none;font-style:normal;opacity:.5;font-variant-numeric:tabular-nums;text-align:left}
@@ -1971,6 +1977,22 @@ const israelHour = () => israelDate().getUTCHours();
     ar:{digLiveTime:'الوقت المتبقي',digLivePlaying:'يلعب',digLiveDone:'انتهى',digLiveLeft:'غادر',digLiveWait:'انتهى الوقت. نعدّ الألماس…',digLiveCheck:'ترتيب المباراة. ستظهر النتيجة المؤكدة هنا قريبًا.'},
     fr:{digLiveTime:'Temps restant',digLivePlaying:'En jeu',digLiveDone:'Terminé',digLiveLeft:'Parti',digLiveWait:'Temps écoulé. On compte les diamants…',digLiveCheck:'Classement de la partie. Le résultat confirmé arrive ici bientôt.'},
     pt:{digLiveTime:'Tempo restante',digLivePlaying:'Jogando',digLiveDone:'Terminou',digLiveLeft:'Saiu',digLiveWait:'Acabou o tempo. Contando os diamantes…',digLiveCheck:'Classificação da partida. O resultado confirmado aparece aqui em breve.'}
+  };
+  Object.keys(add).forEach(function(lang){
+    if(T[lang]) Object.assign(T[lang],add[lang]);
+  });
+})();
+
+// Hoops (online) strings, all seven languages (the bball* game texts are handed to games/bball.js at mount)
+(function(){
+  var add={
+    en:{roomGameBballName:'Hoops',roomGameBballDesc:'Pull back and shoot. Most points in 2 minutes wins.',homeFeatSub_bball:'Shoot hoops, 2 to 4 players',bballWaitPrev:'The last match is still closing. Starting in a moment…',bballLeaveQ:'Leave the match?',bballLeave:'Leave',bballAgain:'Play again',bballUnofficial:'Not confirmed by the server: this result is unofficial',bballLiveTime:'Time left',bballLivePlaying:'Playing',bballLiveLeft:'Left',bballLiveWait:'Time\'s up. Checking the result…',bballWatching:'The match is full. You are watching.',bballUpdateApp:'Update the app to play Hoops',bballLoadFail:'Could not load Hoops. Check your connection.',bballYou:'You',bballHint:'Pull back, release to shoot',bballGo:'GO!',bballGold:'GOLD HOOP!',bballClose:'Close!',bballFinal10:'Final 10 seconds',bballBuzzer:'Buzzer!',bballWinner:'Winner',bballShared:'Shared win',bballNoWinner:'No baskets',bballChecking:'Checking the result…',bballOfficial:'Official result',bballMap0:'Islands',bballMap1:'Balloons',bballMap2:'Towers'},
+    he:{roomGameBballName:'כדורסל',roomGameBballDesc:'מושכים אחורה וזורקים. מי שצובר הכי הרבה נקודות ב-2 דקות מנצח.',homeFeatSub_bball:'זורקים לסל, 2 עד 4 שחקנים',bballWaitPrev:'המשחק הקודם עדיין נסגר. מתחילים תוך רגע…',bballLeaveQ:'לעזוב את המשחק?',bballLeave:'עזיבה',bballAgain:'שחקו שוב',bballUnofficial:'השרת לא אישר: התוצאה הזו לא רשמית',bballLiveTime:'זמן שנותר',bballLivePlaying:'משחק/ת',bballLiveLeft:'עזב/ה',bballLiveWait:'הזמן נגמר. בודקים את התוצאה…',bballWatching:'המשחק מלא. אתם צופים.',bballUpdateApp:'עדכנו את האפליקציה כדי לשחק בכדורסל',bballLoadFail:'לא ניתן לטעון את כדורסל. בדקו את החיבור.',bballYou:'אתם',bballHint:'משכו אחורה, שחררו כדי לזרוק',bballGo:'קדימה!',bballGold:'סל זהב!',bballClose:'כמעט!',bballFinal10:'10 שניות אחרונות',bballBuzzer:'צפירה!',bballWinner:'מנצח/ת',bballShared:'ניצחון משותף',bballNoWinner:'אין סלים',bballChecking:'בודקים את התוצאה…',bballOfficial:'תוצאה רשמית',bballMap0:'איים',bballMap1:'בלונים',bballMap2:'מגדלים'},
+    es:{roomGameBballName:'Canastas',roomGameBballDesc:'Tira hacia atrás y lanza. Gana quien más puntos tenga en 2 minutos.',homeFeatSub_bball:'Encesta, de 2 a 4 jugadores',bballWaitPrev:'La última partida aún se está cerrando. Empezamos en un momento…',bballLeaveQ:'¿Salir de la partida?',bballLeave:'Salir',bballAgain:'Jugar otra vez',bballUnofficial:'El servidor no lo confirmó: este resultado no es oficial',bballLiveTime:'Tiempo restante',bballLivePlaying:'Jugando',bballLiveLeft:'Salió',bballLiveWait:'Se acabó el tiempo. Comprobando el resultado…',bballWatching:'La partida está llena. Estás mirando.',bballUpdateApp:'Actualiza la app para jugar a Canastas',bballLoadFail:'No se pudo cargar Canastas. Revisa tu conexión.',bballYou:'Tú',bballHint:'Tira hacia atrás y suelta para lanzar',bballGo:'¡YA!',bballGold:'¡ARO DE ORO!',bballClose:'¡Casi!',bballFinal10:'Últimos 10 segundos',bballBuzzer:'¡Fin!',bballWinner:'Ganador',bballShared:'Victoria compartida',bballNoWinner:'Sin canastas',bballChecking:'Comprobando el resultado…',bballOfficial:'Resultado oficial',bballMap0:'Islas',bballMap1:'Globos',bballMap2:'Torres'},
+    fr:{roomGameBballName:'Paniers',roomGameBballDesc:'Tire en arrière et lance. Le plus de points en 2 minutes gagne.',homeFeatSub_bball:'Marque des paniers, 2 à 4 joueurs',bballWaitPrev:'La dernière partie se termine encore. On démarre dans un instant…',bballLeaveQ:'Quitter la partie ?',bballLeave:'Quitter',bballAgain:'Rejouer',bballUnofficial:'Non confirmé par le serveur : ce résultat est officieux',bballLiveTime:'Temps restant',bballLivePlaying:'En jeu',bballLiveLeft:'Parti',bballLiveWait:'Temps écoulé. Vérification du résultat…',bballWatching:'La partie est pleine. Tu regardes.',bballUpdateApp:'Mets l’appli à jour pour jouer à Paniers',bballLoadFail:'Impossible de charger Paniers. Vérifie ta connexion.',bballYou:'Toi',bballHint:'Tire en arrière, relâche pour lancer',bballGo:'GO !',bballGold:'PANIER D’OR !',bballClose:'Presque !',bballFinal10:'10 dernières secondes',bballBuzzer:'Buzzer !',bballWinner:'Gagnant',bballShared:'Victoire partagée',bballNoWinner:'Aucun panier',bballChecking:'Vérification du résultat…',bballOfficial:'Résultat officiel',bballMap0:'Îles',bballMap1:'Ballons',bballMap2:'Tours'},
+    ru:{roomGameBballName:'Кольца',roomGameBballDesc:'Оттяни назад и бросай. Побеждает тот, кто наберёт больше очков за 2 минуты.',homeFeatSub_bball:'Бросай в кольцо, 2–4 игрока',bballWaitPrev:'Прошлый матч ещё закрывается. Начнём через мгновение…',bballLeaveQ:'Выйти из матча?',bballLeave:'Выйти',bballAgain:'Играть снова',bballUnofficial:'Сервер не подтвердил: этот результат неофициальный',bballLiveTime:'Осталось',bballLivePlaying:'Играет',bballLiveLeft:'Вышел',bballLiveWait:'Время вышло. Проверяем результат…',bballWatching:'Матч заполнен. Вы наблюдаете.',bballUpdateApp:'Обновите приложение, чтобы играть в Кольца',bballLoadFail:'Не удалось загрузить Кольца. Проверьте соединение.',bballYou:'Вы',bballHint:'Оттяни назад и отпусти, чтобы бросить',bballGo:'ВПЕРЁД!',bballGold:'ЗОЛОТОЕ КОЛЬЦО!',bballClose:'Почти!',bballFinal10:'Последние 10 секунд',bballBuzzer:'Сирена!',bballWinner:'Победитель',bballShared:'Общая победа',bballNoWinner:'Нет попаданий',bballChecking:'Проверяем результат…',bballOfficial:'Официальный результат',bballMap0:'Острова',bballMap1:'Шары',bballMap2:'Башни'},
+    ar:{roomGameBballName:'السلال',roomGameBballDesc:'اسحب للخلف ثم أطلق. الفائز من يجمع أكثر النقاط في دقيقتين.',homeFeatSub_bball:'سدّد في السلال، من 2 إلى 4 لاعبين',bballWaitPrev:'المباراة السابقة ما زالت تُغلق. نبدأ بعد لحظة…',bballLeaveQ:'مغادرة المباراة؟',bballLeave:'مغادرة',bballAgain:'العب مرة أخرى',bballUnofficial:'لم يؤكد الخادم النتيجة: هذه النتيجة غير رسمية',bballLiveTime:'الوقت المتبقي',bballLivePlaying:'يلعب',bballLiveLeft:'غادر',bballLiveWait:'انتهى الوقت. نتحقق من النتيجة…',bballWatching:'المباراة ممتلئة. أنت تشاهد.',bballUpdateApp:'حدّث التطبيق للعب السلال',bballLoadFail:'تعذر تحميل السلال. تحقق من اتصالك.',bballYou:'أنت',bballHint:'اسحب للخلف ثم أفلت للرمي',bballGo:'انطلق!',bballGold:'السلة الذهبية!',bballClose:'قريب!',bballFinal10:'آخر 10 ثوانٍ',bballBuzzer:'انتهى الوقت!',bballWinner:'الفائز',bballShared:'فوز مشترك',bballNoWinner:'لا توجد نقاط',bballChecking:'نتحقق من النتيجة…',bballOfficial:'نتيجة رسمية',bballMap0:'جزر',bballMap1:'بالونات',bballMap2:'أبراج'},
+    pt:{roomGameBballName:'Cestas',roomGameBballDesc:'Puxe para trás e lance. Quem fizer mais pontos em 2 minutos vence.',homeFeatSub_bball:'Acerte as cestas, de 2 a 4 jogadores',bballWaitPrev:'A última partida ainda está terminando. Começamos em instantes…',bballLeaveQ:'Sair da partida?',bballLeave:'Sair',bballAgain:'Jogar de novo',bballUnofficial:'Não confirmado pelo servidor: este resultado não é oficial',bballLiveTime:'Tempo restante',bballLivePlaying:'Jogando',bballLiveLeft:'Saiu',bballLiveWait:'Acabou o tempo. Verificando o resultado…',bballWatching:'A partida está cheia. Você está assistindo.',bballUpdateApp:'Atualize o app para jogar Cestas',bballLoadFail:'Não foi possível carregar Cestas. Verifique sua conexão.',bballYou:'Você',bballHint:'Puxe para trás e solte para lançar',bballGo:'VAI!',bballGold:'ARO DOURADO!',bballClose:'Quase!',bballFinal10:'Últimos 10 segundos',bballBuzzer:'Fim!',bballWinner:'Vencedor',bballShared:'Vitória compartilhada',bballNoWinner:'Sem cestas',bballChecking:'Verificando o resultado…',bballOfficial:'Resultado oficial',bballMap0:'Ilhas',bballMap1:'Balões',bballMap2:'Torres'}
   };
   Object.keys(add).forEach(function(lang){
     if(T[lang]) Object.assign(T[lang],add[lang]);
@@ -4105,6 +4127,7 @@ function roomClose(){
   try{voiceLeave(true);}catch(e){}
   try{memoryStop();}catch(e){}
   try{digTeardown();}catch(e){}
+  try{bballTeardown();}catch(e){}
   clearTimeout(_roomGameInviteTimer); clearTimeout(_roomGameActiveTimer); rpsStopTimer(); roomJoinStop();
   _roomPickInvAt=''; _roomPickInvOpen=false; roomPickInviteSync();
   _roomGameToScoringInFlight=false; _roomGameFinishInFlight=false;
@@ -4663,6 +4686,11 @@ var ROOM_GAMES=[
   {id:'ttal', icon:_rgIc('<svg viewBox="0 0 32 32" width="26" height="26" fill="none"><circle cx="16" cy="14" r="8" fill="#74B9FF" opacity=".15" stroke="#74B9FF" stroke-width="1.2"/><circle cx="12.5" cy="12.5" r="1.5" fill="#0984E3"/><circle cx="19.5" cy="12.5" r="1.5" fill="#0984E3"/><path d="M12 17.5c1 1.5 2.5 2 4 2s3-.5 4-2" stroke="#0984E3" stroke-width="1.2" stroke-linecap="round"/><path d="M8 10l-2-3M24 10l2-3" stroke="#74B9FF" stroke-width="1" stroke-linecap="round"/><text x="16" y="27" text-anchor="middle" font-size="5.5" font-weight="700" fill="#74B9FF" font-family="sans-serif">2T1L</text></svg>'), nameKey:'roomGameTtalName', start:function(){ roomTtalStart(); }},
   {id:'rps', icon:_rgIc('<svg viewBox="0 0 32 32" width="26" height="26" fill="none"><circle cx="10" cy="10" r="5.5" fill="#636E72" opacity=".25" stroke="#B2BEC3" stroke-width="1"/><circle cx="22" cy="10" r="5.5" fill="#636E72" opacity=".25" stroke="#B2BEC3" stroke-width="1"/><circle cx="16" cy="22" r="5.5" fill="#636E72" opacity=".25" stroke="#B2BEC3" stroke-width="1"/><rect x="8" y="8" rx="1.5" width="4" height="4" fill="#B2BEC3"/><path d="M20 8v4h4V8z" fill="none" stroke="#B2BEC3" stroke-width="1.2"/><path d="M14.5 20.5l3 3 0-1.5-1.5-1.5 1.5-1.5 0-1.5-3 3z" fill="#B2BEC3"/><path d="M7 16h18" stroke="#636E72" stroke-width=".6" stroke-dasharray="2 2" opacity=".4"/></svg>'), nameKey:'roomGameRpsName', start:function(){ roomRpsStart(); }},
 ];
+// Hoops (bball) online: hidden and inert unless the gate is on. BBALL_ENABLED is the release switch; until then ?hoops=1 turns it on for this
+// browser (kept in localStorage) and ?hoops=0 turns it off again. With the gate off nothing below loads, requests or renders anything.
+var BBALL_ENABLED=false;
+var BBALL_ON=BBALL_ENABLED||(function(){try{var q=new URLSearchParams(location.search).get('hoops');if(q==='1')localStorage.setItem('sq_hoops','1');if(q==='0')localStorage.removeItem('sq_hoops');return localStorage.getItem('sq_hoops')==='1';}catch(e){return false;}})();
+if(BBALL_ON) ROOM_GAMES.push({id:'bball', icon:_rgIc('<svg viewBox="0 0 32 32" width="26" height="26" fill="none"><circle cx="16" cy="16" r="10" fill="#E17055" opacity=".2" stroke="#E17055" stroke-width="1.2"/><path d="M6 16h20M16 6v20M9 9.5c3 3 3 10 0 13M23 9.5c-3 3-3 10 0 13" stroke="#E17055" stroke-width="1" stroke-linecap="round" opacity=".8"/></svg>'), nameKey:'roomGameBballName', start:function(){ roomBballStartConfirm(); }});
 // game types that no longer exist; old rooms may still hold a record of one of these
 var ROOM_GAMES_REMOVED={potato:1,trivia:1,carlly:1,wchain:1};
 function _roomGameLabel(type){
@@ -4670,7 +4698,7 @@ function _roomGameLabel(type){
   return g?_t(g.nameKey):(type||'');
 }
 function _roomGameIcon16(type){
-  return type==='dig'?_ic(_icGamepad,16):type==='memory'?_ic(_icBrain,16):type==='wyr'?_ic(_icScale,16):type==='nhie'?_ic(_icEyeOff,16):type==='ttal'?_ic(_icMask,16):type==='rps'?_ic(_icHand,16):_ic(_icBrush,16);
+  return type==='dig'||type==='bball'?_ic(_icGamepad,16):type==='memory'?_ic(_icBrain,16):type==='wyr'?_ic(_icScale,16):type==='nhie'?_ic(_icEyeOff,16):type==='ttal'?_ic(_icMask,16):type==='rps'?_ic(_icHand,16):_ic(_icBrush,16);
 }
 function _roomGameHeaderBar(g){
   if(!g) return '';
@@ -4680,7 +4708,7 @@ var _roomGameSel='dig';
 // player range shown in every start sheet (info only): mirrors what the code enforces -- the 2-player floor at the invite
 // mark, the join caps in roomGameJoin, DIG_MAX_PLAYERS, and the RPS bracket limit
 function roomGamePlayerRange(id){
-  return id==='dig'?[2,DIG_MAX_PLAYERS]:id==='memory'?[2,4]:id==='rps'?[2,10]:[2,ROOM_GAME_MAX_PLAYERS];
+  return id==='dig'?[2,DIG_MAX_PLAYERS]:id==='bball'?[2,BBALL_MAX_PLAYERS]:id==='memory'?[2,4]:id==='rps'?[2,10]:[2,ROOM_GAME_MAX_PLAYERS];
 }
 // shared header of every game start sheet: game icon + name, then the player range
 function roomSheetHdrFill(){
@@ -5001,12 +5029,12 @@ function roomJoinAutoJoin(p,g,isHost,uid,iJoined){
 }
 function roomGameOnUpdate(g){
   // a stored game of a removed type (potato/trivia/carlly/wchain) is treated as no game at all
-  if(g&&ROOM_GAMES_REMOVED[g.type]) g=null;
+  if(g&&(ROOM_GAMES_REMOVED[g.type]||(g.type==='bball'&&!BBALL_ON))) g=null;   // Hoops with the gate off: not shown, not joined, nothing loaded
   var prevStatus=_roomGame&&_roomGame.status;
   if(g&&g.status==='scoring'&&g.scores&&g.drawings&&g.joined) _roomLastFinishedGame=g;
   if(g&&g.status==='finished'&&!_roomLastFinishedGame) _roomLastFinishedGame=g;
-  if(g&&g.status==='finished'&&prevStatus!=='finished') logEv('game_finish',{type:g.type||'',won:!!(g.winnerUid&&g.winnerUid===userUID)||!!(g.digResult&&g.digResult.winners&&g.digResult.winners.indexOf(userUID)>=0)});
-  if(g&&g.status==='finished'&&userUID&&g.type!=='dig') _saveLastGameSnapshot(g);
+  if(g&&g.status==='finished'&&prevStatus!=='finished') logEv('game_finish',{type:g.type||'',won:!!(g.winnerUid&&g.winnerUid===userUID)||!!(g.digResult&&g.digResult.winners&&g.digResult.winners.indexOf(userUID)>=0)||!!(g.bballResult&&g.bballResult.winners&&g.bballResult.winners.indexOf(userUID)>=0)});
+  if(g&&g.status==='finished'&&userUID&&g.type!=='dig'&&g.type!=='bball') _saveLastGameSnapshot(g);
   _roomGame=g;
   var newInviting=!!(g&&g.status==='inviting'&&prevStatus!=='inviting');
   if(newInviting){
@@ -5019,6 +5047,7 @@ function roomGameOnUpdate(g){
   if(_voiceActive&&(!g||g.status==='finished'||g.status==='cancelled')) voiceLeave(true);
   roomGameRenderTab();
   digOnUpdate(g);
+  bballOnUpdate(g);
   if(!g){ roomGameHideInvite(); roomGameHideReveal(); roomPickInviteSync(); return; }
   roomGameMaybeReveal(g);
   // A new game starting pulls the previous winner's reveal off the screen immediately rather than
@@ -5084,6 +5113,7 @@ function roomGameHostTransition(){
       toast(_t('roomGameNoJoiners'));
     } else {
       if(_roomGame.type==='dig'){ roomDigHostBegin(snap); return; }
+      if(_roomGame.type==='bball'){ roomBballHostBegin(snap); return; }
       if(_roomGame.type==='memory'){ memoryHostBegin(gameStartedAt); return; }
       var updates={}; updates[base+'status']='active';
       updates[base+'drawStartedAt']=firebase.database.ServerValue.TIMESTAMP;
@@ -5093,8 +5123,8 @@ function roomGameHostTransition(){
 }
 function roomGameShowInvite(g){
   _roomGameInviteSeen=g.startedAt;
-  var gameIcon=g.type==='dig'?_ic(_icGamepad,16):g.type==='memory'?_ic(_icBrain,16):g.type==='wyr'?_ic(_icScale,16):g.type==='nhie'?_ic(_icEyeOff,16):g.type==='ttal'?_ic(_icMask,16):g.type==='rps'?_ic(_icHand,16):_ic(_icBrush,16);
-  var gameName=g.type==='dig'?_t('roomGameDigName'):g.type==='memory'?_t('roomGameMemoryName'):g.type==='wyr'?_t('roomGameWyrName'):g.type==='nhie'?_t('roomGameNhieName'):g.type==='ttal'?_t('roomGameTtalName'):g.type==='rps'?_t('roomGameRpsName'):_t('roomGameDrawName');
+  var gameIcon=g.type==='dig'||g.type==='bball'?_ic(_icGamepad,16):g.type==='memory'?_ic(_icBrain,16):g.type==='wyr'?_ic(_icScale,16):g.type==='nhie'?_ic(_icEyeOff,16):g.type==='ttal'?_ic(_icMask,16):g.type==='rps'?_ic(_icHand,16):_ic(_icBrush,16);
+  var gameName=g.type==='dig'?_t('roomGameDigName'):g.type==='bball'?_t('roomGameBballName'):g.type==='memory'?_t('roomGameMemoryName'):g.type==='wyr'?_t('roomGameWyrName'):g.type==='nhie'?_t('roomGameNhieName'):g.type==='ttal'?_t('roomGameTtalName'):g.type==='rps'?_t('roomGameRpsName'):_t('roomGameDrawName');
   var hostEl=document.getElementById('room-game-invite-host');
   if(hostEl) hostEl.innerHTML=gameIcon+' '+escHtml(_roomHostName||_t('playerFallback'))+' - '+escHtml(gameName);
   var topicEl=document.getElementById('room-game-invite-topic'); if(topicEl) topicEl.textContent=g.topic||'';
@@ -5116,7 +5146,7 @@ var ROOM_GAME_MAX_PLAYERS=50;
 function roomGameJoin(){
   if(!_roomCode||!db||!userUID||!_roomGame||_roomGame.status!=='inviting') return;
   if(_roomRestricted[userUID]){ toast(_t('roomGameRestrictBtn')); return; }
-  var cap=_roomGame.type==='dig'?DIG_MAX_PLAYERS:_roomGame.type==='memory'?4:ROOM_GAME_MAX_PLAYERS;
+  var cap=_roomGame.type==='dig'?DIG_MAX_PLAYERS:_roomGame.type==='bball'?BBALL_MAX_PLAYERS:_roomGame.type==='memory'?4:ROOM_GAME_MAX_PLAYERS;
   if(Object.keys(_roomGame.joined||{}).length>=cap){ toast(_t('roomGameFull')); return; }
   db.ref('rooms/'+_roomCode+'/games/current/joined/'+userUID).set({name:myName(),at:firebase.database.ServerValue.TIMESTAMP})
     .then(function(){ roomGameHideInvite(); toast(_t('roomGameJoined')); var gt=document.querySelector('#room-tabs .tab:nth-child(1)'); if(gt) roomTabSwitch('games',gt); })
@@ -5359,6 +5389,7 @@ var ROOM_GAME_REVEAL_MS=9000;
 function roomGameMaybeReveal(g){
   if(!g||g.status!=='finished'||!g.finishedAt) return;
   if(g.type==='dig'){ digMaybeReveal(g); return; }
+  if(g.type==='bball'){ bballMaybeReveal(g); return; }
   if(!g.winnerUid) return;
   if(g.type==='memory'){
     if(_roomGameRevealSeen===g.finishedAt) return;
@@ -8661,18 +8692,20 @@ function digLiveRender(){
     return '<div class="dig-res-row'+(r.out?' left':'')+'"><span dir="auto">'+escHtml(r.name||_t('playerFallback'))+'</span>'+(st.known?'<u>'+escHtml(_t(r.out?'digLiveLeft':st.over?'digLiveDone':'digLivePlaying'))+'</u>':'')+'</div>';
   }).join('')+'</div>');
 }
-function digResultHtml(g){
-  var r=g.digResult||{}, rows=r.ranking||[], win=r.winners||[], byU={};
+// the result card of a server-judged room match (r = digResult / bballResult); the three keys are the game's own name, "winner" and "left" labels
+function roomMatchResultHtml(r,nameKey,winKey,leftKey){
+  r=r||{}; var rows=r.ranking||[], win=r.winners||[], byU={};
   rows.forEach(function(x){ byU[x.uid]=x; });
   var h='<div class="potato-arena"><div class="game-result-trophy">'+_ic(_icTrophy,44)+'</div>';
   h+=win.length?'<div class="potato-status" style="background:rgba(46,204,113,.15);color:var(--green-ic)">'+win.map(function(u){ return escHtml((byU[u]&&byU[u].name)||_t('playerFallback')); }).join(', ')+'</div>'
-    :'<div class="potato-status">'+escHtml(_t('roomGameDigName'))+'</div>';
+    :'<div class="potato-status">'+escHtml(_t(nameKey))+'</div>';
   h+='<div class="dig-res">'+rows.map(function(x,i){
     var w=win.indexOf(x.uid)>=0;
-    return '<div class="dig-res-row'+(w?' win':'')+(x.left?' left':'')+'"><em>'+(x.rank||i+1)+'</em><span dir="auto">'+escHtml(x.name||_t('playerFallback'))+'</span>'+(w?'<u>'+escHtml(_t('digWinner'))+'</u>':x.left?'<u>'+escHtml(_t('digLeft'))+'</u>':'')+'<b>'+(x.score|0)+'</b></div>';
+    return '<div class="dig-res-row'+(w?' win':'')+(x.left?' left':'')+'"><em>'+(x.rank||i+1)+'</em><span dir="auto">'+escHtml(x.name||_t('playerFallback'))+'</span>'+(w?'<u>'+escHtml(_t(winKey))+'</u>':x.left?'<u>'+escHtml(_t(leftKey))+'</u>':'')+'<b>'+(x.score|0)+'</b></div>';
   }).join('')+'</div></div>';
   return h;
 }
+function digResultHtml(g){ return roomMatchResultHtml(g.digResult,'roomGameDigName','digWinner','digLeft'); }
 function digMaybeReveal(g){
   var r=g.digResult; if(!r||!r.winners||!r.winners.length) return;
   if(_roomGameRevealSeen===g.finishedAt) return;
@@ -8688,6 +8721,260 @@ function digMaybeReveal(g){
 }
 // ═══════════════════════════ END DIG (online) ═════════════════════════════
 
+// ═══════════════════════════ HOOPS (online room match) ═══════════════════════════
+// The game is games/bball.js (+ games/bball-core.js, the deterministic simulation); the network layer is games/net-core.js (generic) + games/bball-net.js
+// (Hoops' schema under rooms/<code>/bball). Everything is loaded only when the gate (BBALL_ON) is open AND a Hoops match is started or joined.
+// Lobby, status and result live in games/current like every room game. The result is the Cloud Function's (finishBballGame): it replays the stored
+// launches, writes games/current/bballResult and deletes rooms/<code>/bball and games/current/joined. Hoops is unranked: no points.
+var BBALL_MAX_PLAYERS=4;
+var _bballStartP=null;   // the host's cfg write: until the server has acknowledged it, the host's own copy of cfg.t0 is only a local estimate of the server time (a few ms off), and t0 seeds the match
+var _bballLoadP=null,_bball=null,_bballLaunching=null,_bballDone=null,_bballStartBusy=false,_bballRetries=0,_bballSeat={key:null,ok:true};
+function bballLoad(){
+  if(!BBALL_ON) return Promise.reject(new Error('hoops off'));
+  if(_bballLoadP) return _bballLoadP;
+  var files=[]; if(!window.NetCore) files.push('/games/net-core.js');   // Dig may have loaded it already
+  files.push('/games/bball-core.js','/games/bball.js','/games/bball-net.js');
+  _bballLoadP=Promise.all(files.map(function(src){
+    return new Promise(function(res,rej){
+      var s=document.createElement('script'); s.src=src; s.async=false; s.onload=res; s.onerror=function(){ rej(new Error('load '+src)); };
+      document.head.appendChild(s);   // async=false: executed in this order
+    });
+  })).then(function(){ return true; },function(e){ _bballLoadP=null; throw e; });
+  return _bballLoadP;
+}
+function bballWarm(){ if(BBALL_ON) bballLoad().catch(function(){}); }
+// the game's own texts in the language of this moment (captured at mount: a language change applies from the next match)
+function bballStrings(){
+  var o={maps:[_t('bballMap0'),_t('bballMap1'),_t('bballMap2')]};
+  ['you','hint','go','gold','close','final10','buzzer','winner','shared','noWinner','checking','official','unofficial'].forEach(function(k){
+    o[k]=_t('bball'+k.charAt(0).toUpperCase()+k.slice(1));
+  });
+  return o;
+}
+// ── host: pick Hoops (lobby), then Start (no separate start sheet) ──
+// the rules let the host clear rooms/<code>/bball only BBALL_CLEAR_MS after that match's cfg/t0, server time; a new Hoops start has to wait for it
+var BBALL_CLEAR_MS=139300, _bballStartWait=false;
+function roomBballStartConfirm(){
+  if(!BBALL_ON||!_roomIsHost||!_roomCode||!db||!userUID||_bballStartWait) return;
+  var code=_roomCode; _bballStartWait=true;
+  Promise.all([db.ref('rooms/'+code+'/bball/cfg/t0').once('value'),db.ref('.info/serverTimeOffset').once('value')]).then(function(r){
+    var t0=r[0].val(); return typeof t0==='number'?Math.max(0,t0+BBALL_CLEAR_MS-(Date.now()+(r[1].val()||0))):0;
+  }).catch(function(){ return 0; }).then(function(w){
+    if(w>0){ toast(_t('bballWaitPrev')); setTimeout(function(){ _bballStartWait=false; if(_roomCode===code) roomBballStartConfirm(); },w); return; }
+    _bballStartWait=false; roomBballStartWrite();
+  });
+}
+function roomBballStartWrite(){
+  if(!BBALL_ON||!_roomIsHost||!_roomCode||!db||!userUID) return;
+  var updates={};
+  var base='rooms/'+_roomCode+'/games/current/';
+  updates[base+'type']='bball';
+  updates[base+'status']='inviting';
+  updates[base+'hostUid']=userUID;
+  updates[base+'startedAt']=firebase.database.ServerValue.TIMESTAMP;
+  updates[base+'topic']=_t('roomGameBballName'); updates[base+'durationSec']=null; updates[base+'drawStartedAt']=null;
+  updates[base+'maxPlayers']=null;
+  updates[base+'joined']=null; updates[base+'removed']=null; updates[base+'drawings']=null;
+  updates[base+'scores']=null; updates[base+'winnerUid']=null; updates[base+'winnerName']=null;
+  updates[base+'winnerUrl']=null; updates[base+'winnerScore']=null; updates[base+'finishedAt']=null;
+  updates[base+'pointsAwarded']=null; updates[base+'digResult']=null; updates[base+'bballResult']=null;
+  updates[base+'memory']=null; updates[base+'wyr']=null; updates[base+'nhie']=null; updates[base+'ttal']=null; updates[base+'rps']=null;
+  updates['rooms/'+_roomCode+'/bball']=null;   // the previous match's data (the rules let the host clear it once that match is over)
+  db.ref().update(updates).then(function(){
+    logEv('game_start',{type:'bball'});
+    bballWarm();
+    return db.ref('rooms/'+_roomCode+'/games/current/joined/'+userUID).set({name:myName(),at:firebase.database.ServerValue.TIMESTAMP});
+  }).then(function(){
+    roomSheetClose();
+  }).catch(function(e){ console.error('[Hoops] start failed',e); toast(_t('roomPostFail')); });
+}
+// host pressed Start (or the join window ended): the first 4 who joined (and are still in the room) play; cfg and status go out in ONE update (the rules require both together)
+function roomBballHostBegin(joinedSnap){
+  if(_bballStartBusy) return;
+  var code=_roomCode, startedAt=_roomGame&&_roomGame.startedAt, list=[];
+  joinedSnap.forEach(function(c){ var v=c.val()||{}; list.push({uid:c.key,name:v.name||'',at:v.at||0}); });
+  list.sort(function(a,b){ return (a.at-b.at)||(a.uid<b.uid?-1:1); });
+  _bballStartBusy=true;
+  Promise.all([db.ref('rooms/'+code+'/members').once('value'),bballLoad()]).then(function(r){
+    var ms=r[0];
+    list=list.filter(function(p){ return ms.hasChild(p.uid); }).slice(0,BBALL_MAX_PLAYERS);
+    if(!_roomGame||_roomGame.status!=='inviting'||_roomGame.startedAt!==startedAt) return;
+    if(list.length<2){
+      db.ref('rooms/'+code+'/games/current/status').set('cancelled').catch(function(){});
+      toast(_t('roomGameNoJoiners')); return;
+    }
+    var seed=Math.floor(Math.random()*1e9);
+    var ackDone; _bballStartP=new Promise(function(res){ ackDone=res; });   // set BEFORE the write: the local events it raises run bballLaunch synchronously
+    var wp=db.ref().update(BballNet.startUpdates(code,seed,list,firebase.database.ServerValue.TIMESTAMP));
+    wp.then(ackDone,ackDone);
+    return wp.then(function(){ logEv('game_start_go',{type:'bball',players:list.length}); });
+  }).catch(function(e){ console.error('[Hoops] begin failed',e); toast(_t('roomPostFail')); })
+    .then(function(){ _bballStartBusy=false; });
+}
+// ── every player: games/current changed ──
+function bballOnUpdate(g){
+  if(!g||g.type!=='bball'){ if(_bball) bballTeardown(); return; }
+  if(g.status==='inviting'){ if(g.joined&&g.joined[userUID]) bballWarm(); if(_bball&&_bball.ended) bballRenderEnd(); return; }   // a player still on the results screen gets a Join button (the invite sheet is under the overlay)
+  if(g.status==='cancelled'){ if(_bball) bballTeardown(); return; }
+  if(g.status==='finished'){
+    if(_bball&&g.bballResult){ _bball.result=g.bballResult; if(_bball.ended) bballRenderEnd(); }
+    return;
+  }
+  if(g.status!=='active'||!(g.joined&&g.joined[userUID])) return;
+  if(_bball||_bballLaunching===g.startedAt||_bballDone===g.startedAt) return;
+  bballLaunch(g);
+}
+function bballLaunch(g){
+  var key=g.startedAt, code=_roomCode, base='rooms/'+code+'/bball/';
+  _bballLaunching=key;
+  var acked=(_roomIsHost&&_bballStartP)?_bballStartP.catch(function(){}):Promise.resolve();   // the host reads cfg only once the server's t0 is in
+  acked.then(function(){ return Promise.all([bballLoad(),db.ref(base+'cfg').once('value'),db.ref(base+'l/'+userUID).once('value')]); }).then(function(r){
+    if(_roomCode!==code||!_roomGame||_roomGame.startedAt!==key||_roomGame.status!=='active') return;
+    var cfg=r[1].val();
+    if(!cfg||!cfg.players) throw new Error('no cfg');
+    _bballRetries=0;
+    if(!cfg.players[userUID]){ _bballDone=key; _bballSeat={key:key,ok:false}; _roomGameLastRenderKey=''; roomGameRenderTab(); return; }   // joined, but past the 4 seats: watches
+    if(r[2].exists()){ _bballDone=key; return; }   // I already left this match
+    if(cfg.ver!==BballNet.VER){ _bballDone=key; toast(_t('bballUpdateApp')); return; }
+    bballBegin(g,cfg);
+  }).catch(function(e){
+    console.error('[Hoops] launch failed',e);
+    if(++_bballRetries<=6) setTimeout(function(){ if(_roomGame&&_roomGame.status==='active'&&_roomGame.type==='bball'&&!_bball) bballOnUpdate(_roomGame); },1000);
+    else toast(_t('bballLoadFail'));
+  }).then(function(){ if(_bballLaunching===key) _bballLaunching=null; });
+}
+function bballFinishCall(){ return firebase.functions().httpsCallable('finishBballGame'); }
+function bballBegin(g,cfg){
+  var code=_roomCode, key=g.startedAt;
+  var players=Object.keys(cfg.players).map(function(u){ return {uid:u,idx:cfg.players[u].i,name:cfg.players[u].name||''}; });
+  var bn=BballNet.create({db:db,ts:firebase.database.ServerValue.TIMESTAMP,roomCode:code,uid:userUID,t0:cfg.t0});
+  var run={key:key,code:code,cfg:cfg,bn:bn,h:null,result:null,ended:false,el:null,dead:false,endAt:cfg.t0+BballCore.LEAD_MS+BballCore.END_TICK*BballCore.STEP_MS};
+  _bball=run;
+  bn.ready(2500).then(function(){
+    if(run.dead) return;
+    if(bn.clock()>run.endAt){   // the match is already over (late reload): the room panel shows the result; make sure somebody asks for it
+      _bballDone=key; bballDispose(run);
+      BballNet.requestFinish({call:bballFinishCall(),roomCode:code,onResult:function(){},onFail:function(){}});
+      _roomGameLastRenderKey=''; roomGameRenderTab(); return;
+    }
+    bballOverlay(run);
+    run.h=Bball.mount(run.el.querySelector('#bball-mount'),{
+      online:{net:bn.net,clock:bn.clock,myUid:userUID,players:players,roomCode:code,finish:bballFinishCall()},
+      seed:cfg.seed,t0:cfg.t0,n:cfg.n,strings:bballStrings(),
+      onEnd:function(){ run.ended=true; bballRenderEnd(); },
+      onOfficial:function(r){ run.result=r; bballRenderEnd(); }
+    });
+  }).catch(function(e){ console.error('[Hoops] start failed',e); bballDispose(run); toast(_t('bballLoadFail')); });
+}
+function bballOverlay(run){
+  var old=document.getElementById('bball-overlay'); if(old) old.remove();
+  var el=document.createElement('div'); el.id='bball-overlay'; el.className='show';
+  el.innerHTML='<div id="bball-mount"></div><button type="button" class="bball-exit" onclick="bballExitClick()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="dig-ov-end"><div class="dig-ov-btns"></div></div>';
+  el.querySelector('.bball-exit').setAttribute('aria-label',_t('bballLeave'));
+  document.body.appendChild(el); run.el=el;
+}
+function bballExitClick(){ showConfirm({title:_t('bballLeaveQ'),confirmLabel:_t('bballLeave'),danger:true,onConfirm:bballBackToRoom}); }
+function bballDispose(run){
+  if(!run) return;
+  run.dead=true; clearTimeout(run.againT);
+  try{ if(run.h) run.h.unmount(); }catch(e){}   // before the end this writes my leave record
+  try{ run.bn.close(); }catch(e){}
+  if(run.el&&run.el.parentNode) run.el.parentNode.removeChild(run.el);
+  if(_bball===run) _bball=null;
+}
+function bballTeardown(){   // room closed / game gone: leave the match properly (unmount writes the leave record), then drop everything
+  bballDispose(_bball);
+  _bballLaunching=null; _bballStartBusy=false; bballLiveStop();
+}
+function bballRenderEnd(){
+  var run=_bball; if(!run||!run.el||!run.ended) return;
+  var end=run.el.querySelector('.dig-ov-end'), btns=end.querySelector('.dig-ov-btns'), xb=run.el.querySelector('.bball-exit');
+  if(xb) xb.style.display='none';
+  var g=_roomGame, inv=!_roomIsHost&&g&&g.type==='bball'&&g.status==='inviting'&&!(g.joined&&g.joined[userUID]);
+  // the next match can only be written once the old data may be cleared; the server's result already deleted it (no wait then)
+  var wait=_roomIsHost&&!run.result?run.cfg.t0+BBALL_CLEAR_MS-run.bn.clock():0;
+  clearTimeout(run.againT);
+  if(wait>0) run.againT=setTimeout(function(){ if(_bball===run&&!run.dead) bballRenderEnd(); },Math.min(wait,1000));
+  btns.innerHTML=(_roomIsHost?'<button type="button" onclick="roomBballPlayAgain()"'+(wait>0?' disabled':'')+'>'+escHtml(_t('bballAgain'))+(wait>0?' ('+Math.ceil(wait/1000)+')':'')+'</button>':inv?'<button type="button" onclick="bballJoinNext()">'+escHtml(_t('roomGameJoinBtn'))+'</button>':'')
+    +'<button type="button" class="'+(_roomIsHost||inv?'sec':'')+'" onclick="bballBackToRoom()">'+escHtml(_t('roomGameBackToRoom'))+'</button>'
+    +'<button type="button" class="leave" onclick="roomCloseClick()">'+escHtml(_t('roomGameLeaveHome'))+'</button>';
+  end.classList.add('show');
+}
+function bballJoinNext(){ bballBackToRoom(); roomGameJoin(); }
+function bballBackToRoom(){
+  var run=_bball; if(run){ _bballDone=run.key; bballDispose(run); }
+  _roomGameLastRenderKey=''; roomGameRenderTab();
+}
+function roomBballPlayAgain(){ bballBackToRoom(); roomBballStartConfirm(); }
+// ── the room panel while the match runs (for everyone who is not on the match screen): time left and who is still in. The result is the server's
+// bballResult (status 'finished'); there is no provisional standings here.
+var _bballLive=null;
+function bballActiveHtml(g){
+  var watch=_bballSeat.key===g.startedAt&&!_bballSeat.ok;
+  return _roomGameHeaderBar(g)+'<div class="empty-sheet" id="bball-live-top"><div id="bball-live-main" dir="ltr" style="font-size:44px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums"></div>'
+    +'<div id="bball-live-sub" style="font-size:13px;opacity:.6;margin-top:4px"></div>'
+    +(watch?'<div style="font-size:13px;opacity:.8;margin-top:8px">'+escHtml(_t('bballWatching'))+'</div>':'')+'</div><div id="bball-live-body"></div>';
+}
+function bballLiveStop(){
+  var L=_bballLive; if(!L) return; _bballLive=null;
+  clearInterval(L.tick); if(L.lRef) try{ L.lRef.off('value',L.lCb); }catch(e){}   // only this callback: the match itself listens there too
+}
+function bballLiveStart(g){
+  var code=_roomCode, key=g.startedAt;
+  if(_bballLive&&_bballLive.key===key&&_bballLive.code===code) return;
+  bballLiveStop();
+  var L=_bballLive={key:key,code:code,cfg:null,endAt:0,l:{},off:0,tick:0,lRef:null,lCb:null,loading:false,retryAt:0};
+  L.tick=setInterval(function(){ if(_bballLive!==L) return; if(_roomCode!==code){ bballLiveStop(); return; } bballLiveRender(); },1000);
+  bballLiveLoad(L);
+}
+function bballLiveLoad(L){
+  if(L.loading||L.cfg||Date.now()<L.retryAt) return;
+  L.loading=true;
+  var base='rooms/'+L.code+'/bball/';
+  Promise.all([bballLoad(),db.ref(base+'cfg').once('value'),db.ref('.info/serverTimeOffset').once('value')]).then(function(r){
+    if(_bballLive!==L) return;
+    var cfg=r[1].val(); L.off=r[2].val()||0;
+    if(!cfg||!cfg.players||typeof cfg.t0!=='number'){ L.retryAt=Date.now()+5000; return; }
+    L.cfg=cfg; L.endAt=cfg.t0+BballCore.LEAD_MS+BballCore.MATCH_TICKS*BballCore.STEP_MS;   // 0:00 on the match clock (the buzzer tail is not shown)
+    L.lRef=db.ref(base+'l'); L.lCb=function(s){ if(_bballLive!==L) return; L.l=s.val()||{}; bballLiveRender(); };
+    L.lRef.on('value',L.lCb);
+    bballLiveRender();
+  }).catch(function(e){ console.error('[Hoops] live status failed',e); L.retryAt=Date.now()+5000; }).then(function(){ L.loading=false; });
+}
+function bballLiveSet(el,h){ if(el&&el._v!==h){ el._v=h; el.innerHTML=h; } }
+function bballLiveRender(){
+  var L=_bballLive, g=_roomGame; if(!L||!g||g.startedAt!==L.key) return;
+  var main=document.getElementById('bball-live-main'), sub=document.getElementById('bball-live-sub'), body=document.getElementById('bball-live-body');
+  if(!main||!sub||!body) return;
+  if(!L.cfg) bballLiveLoad(L);
+  var cfg=L.cfg, now=Date.now()+L.off, rows=[], over=false, msLeft=0;
+  if(cfg){
+    over=now>=L.endAt; msLeft=Math.max(0,Math.min(L.endAt-now,BballCore.MATCH_TICKS*BballCore.STEP_MS));
+    Object.keys(cfg.players).map(function(u){ return {uid:u,i:cfg.players[u].i,name:cfg.players[u].name||''}; })
+      .sort(function(a,b){ return a.i-b.i; }).forEach(function(p){ rows.push({name:p.name,out:!!(L.l&&L.l[p.uid])}); });
+  } else Object.keys(g.joined||{}).forEach(function(u){ rows.push({name:(g.joined[u]&&g.joined[u].name)||'',out:false}); });
+  var s=Math.ceil(msLeft/1000);
+  bballLiveSet(main,cfg?Math.floor(s/60)+':'+('0'+s%60).slice(-2):'');
+  bballLiveSet(sub,cfg?escHtml(_t(over?'bballLiveWait':'bballLiveTime')):'');
+  bballLiveSet(body,'<div class="dig-res">'+rows.map(function(r){
+    return '<div class="dig-res-row'+(r.out?' left':'')+'"><span dir="auto">'+escHtml(r.name||_t('playerFallback'))+'</span>'+(cfg&&(r.out||!over)?'<u>'+escHtml(_t(r.out?'bballLiveLeft':'bballLivePlaying'))+'</u>':'')+'</div>';
+  }).join('')+'</div>');
+}
+function bballMaybeReveal(g){
+  var r=g.bballResult; if(!r||!r.winners||!r.winners.length) return;
+  if(_roomGameRevealSeen===g.finishedAt) return;
+  _roomGameRevealSeen=g.finishedAt;
+  if(Date.now()-g.finishedAt>60000) return;
+  var byU={}; (r.ranking||[]).forEach(function(x){ byU[x.uid]=x; });
+  var img=document.getElementById('room-game-reveal-img'); if(img) img.style.display='none';
+  var nm=document.getElementById('room-game-reveal-name'); if(nm) nm.innerHTML=_ic(_icTrophy,16)+' '+escHtml(r.winners.map(function(u){ return (byU[u]&&byU[u].name)||_t('playerFallback'); }).join(', '));
+  var sc=document.getElementById('room-game-reveal-score'); if(sc) sc.textContent=byU[r.winners[0]]?String(byU[r.winners[0]].score):'';
+  var tp=document.getElementById('room-game-reveal-topic'); if(tp) tp.textContent=_t('roomGameBballName');
+  var el=document.getElementById('room-game-reveal'); if(el) el.classList.add('show');
+  clearTimeout(_roomGameRevealTimer); _roomGameRevealTimer=setTimeout(function(){ roomGameHideReveal(); },ROOM_GAME_REVEAL_MS);
+}
+// ═══════════════════════════ END HOOPS (online) ═════════════════════════════
+
 function roomGameRenderTab(){
   var panel=document.getElementById('room-tab-games'); if(!panel) return;
   var g=_roomGame;
@@ -8695,12 +8982,13 @@ function roomGameRenderTab(){
   var iRemoved=!!(g&&g.removed&&userUID&&g.removed[userUID]);
   var iSubmitted=!!(g&&g.drawings&&userUID&&g.drawings[userUID]);
   var mode,key;
-  if(!g||g.status==='cancelled'||_roomGameResultDismissed||(g.status==='finished'&&!g.winnerUid&&!g.memory&&g.type!=='wyr'&&g.type!=='nhie'&&g.type!=='ttal'&&g.type!=='rps'&&g.type!=='dig')){ mode='idle'; key='idle:'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
+  if(!g||g.status==='cancelled'||_roomGameResultDismissed||(g.status==='finished'&&!g.winnerUid&&!g.memory&&g.type!=='wyr'&&g.type!=='nhie'&&g.type!=='ttal'&&g.type!=='rps'&&g.type!=='dig'&&g.type!=='bball')){ mode='idle'; key='idle:'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
   // The reveal overlay is a few seconds; this keeps the result on the Games tab itself until the
   // host starts the next game, so anyone arriving late can still see who won and what they drew.
   else if(g.status==='finished'){ mode='result'; key='result:'+g.finishedAt+':'+(g.winnerUid||'')+':'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
   else if(g.status==='inviting'){ mode='inviting'; key='inviting:'+g.startedAt+':'+Object.keys(g.joined||{}).length+':'+_roomMembersN; }
   else if(g.status==='active'&&g.type==='dig'){ mode='dig-active'; key='dig:'+g.startedAt+':'+Object.keys(g.joined||{}).length; }
+  else if(g.status==='active'&&g.type==='bball'){ mode='bball-active'; key='bball:'+g.startedAt+':'+Object.keys(g.joined||{}).length; }
   else if(g.status==='active'&&g.type==='memory'){
     var _mem=g.memory||{};
     mode='memory-active'; key='memory:'+g.startedAt+':'+(_mem.v===1?1:0);
@@ -8734,6 +9022,7 @@ function roomGameRenderTab(){
     else if(mode==='ttal-active'){}
     else if(mode==='rps-active'){}
     else if(mode==='dig-active'){}
+    else if(mode==='bball-active'){}
     else roomGamePlayersRefresh(g);
     return;
   }
@@ -8742,6 +9031,7 @@ function roomGameRenderTab(){
   if(mode!=='memory-active') memoryStop();
   if(mode!=='rps-active') rpsStopTimer();
   if(mode!=='dig-active') digLiveStop();
+  if(mode!=='bball-active') bballLiveStop();
   var _gameFs=mode==='drawing'||mode==='memory-active'||mode==='wyr-active'||mode==='nhie-active'||mode==='ttal-active'||mode==='rps-active'||mode==='scoring-host'||mode==='scoring-wait'||mode==='result';
   panel.classList.toggle('game-active',_gameFs);
   panel.classList.toggle('game-drawing',mode==='drawing');
@@ -8788,6 +9078,8 @@ function roomGameRenderTab(){
         +'<div class="potato-status" style="font-size:14px;opacity:.55">'+(_t('roomGamePartyDone')||'Good game!')+'</div></div>';
     } else if(g.type==='dig'){
       resultHtml=digResultHtml(g);
+    } else if(g.type==='bball'){
+      resultHtml=roomMatchResultHtml(g.bballResult,'roomGameBballName','bballWinner','bballLiveLeft');
     } else if(g.type==='rps'){
       rpsStopTimer();
       if(g.winnerUid){
@@ -8815,11 +9107,12 @@ function roomGameRenderTab(){
     }
     panel.innerHTML=resultHtml+roomGamePrevTableHtml();
   } else if(mode==='inviting'){
-    var gameIcon=g.type==='dig'?_ic(_icGamepad,16):g.type==='memory'?_ic(_icBrain,16):g.type==='wyr'?_ic(_icScale,16):g.type==='nhie'?_ic(_icEyeOff,16):g.type==='ttal'?_ic(_icMask,16):g.type==='rps'?_ic(_icHand,16):_ic(_icBrush,16);
+    var gameIcon=g.type==='dig'||g.type==='bball'?_ic(_icGamepad,16):g.type==='memory'?_ic(_icBrain,16):g.type==='wyr'?_ic(_icScale,16):g.type==='nhie'?_ic(_icEyeOff,16):g.type==='ttal'?_ic(_icMask,16):g.type==='rps'?_ic(_icHand,16):_ic(_icBrush,16);
     var joinedCount=Object.keys(g.joined||{}).length;
     var gameName=_roomGameLabel(g.type);
     var topicStr=g.topic&&g.topic!==gameName?'<div style="font-size:13px;opacity:.7;margin-top:2px">'+escHtml(g.topic)+'</div>':'';
     if(g.type==='dig') topicStr='<div style="font-size:13px;opacity:.7;margin-top:2px">'+escHtml(_t('roomGameDigDesc'))+'</div>';
+    if(g.type==='bball') topicStr='<div style="font-size:13px;opacity:.7;margin-top:2px">'+escHtml(_t('roomGameBballDesc'))+'</div>';
     panel.innerHTML='<div class="empty-sheet"><div style="font-size:18px;font-weight:700">'+gameIcon+' '+escHtml(gameName)+'</div>'+topicStr+'<div class="room-join-cd" id="room-join-cd"></div><div style="font-size:13px;opacity:.7;margin-top:6px">'+escHtml(_t('roomJoinProgress').replace('{n}',joinedCount).replace('{m}',_roomMembersN||joinedCount))+'</div></div>'
       +roomGamePlayersHtml(g)
       +(_roomIsHost?'<div class="room-draw-submit-row"><button class="room-sheet-save" onclick="roomInviteOpen()">'+_ic(_icMail,16)+' '+_t('roomInviteBtn')+'</button><button class="room-sheet-save" style="background:rgba(255,255,255,.1);margin-top:6px" onclick="roomGameHostTransition()">'+_ic(_icPlay,16)+' '+_t('roomJoinStartNow')+'</button></div>':'');
@@ -8877,6 +9170,9 @@ function roomGameRenderTab(){
   } else if(mode==='dig-active'){
     panel.innerHTML=digActiveHtml(g);
     digLiveStart(g); digLiveRender();
+  } else if(mode==='bball-active'){
+    panel.innerHTML=bballActiveHtml(g);
+    bballLiveStart(g); bballLiveRender();
   } else if(mode==='rps-active'){
     panel.innerHTML=_roomGameHeaderBar(g)+voiceBarHtml()+rpsRenderActive(g)
       +(_roomIsHost?'<div class="room-draw-submit-row"><button class="room-sheet-cancel is-danger" onclick="rpsStopTimer();roomGameEndGame(this)">'+_t('roomGameEndGame')+'</button></div>':'');
