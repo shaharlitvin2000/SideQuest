@@ -755,6 +755,8 @@ function createHud(rootEl, cfg) {
     },
     showEnd: function (fin, onRestart) {
       var res = fin.official || fin.res, html = '', win = {}, i;   // the server's bballResult replaces the local replay once it arrives
+      // RTDB drops empty arrays, so a no-basket bballResult arrives without winners (and could without ranking)
+      res = { winners: res.winners || [], ranking: res.ranking || [] };
       res.winners.forEach(function (u) { win[u] = 1; });
       var title = !res.winners.length ? escapeHtml(S.noWinner) : res.winners.length > 1 ? escapeHtml(S.shared) : escapeHtml(S.winner) + ': ' + escapeHtml(cfg.names[res.ranking.filter(function (r) { return win[r.uid]; })[0].idx]);
       html += '<h2>' + title + '</h2><div class="bb-res">';
