@@ -8,7 +8,7 @@ password accounts (finishDigGame refuses anonymous callers). Nothing here can re
 import json, re, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 
-OUT = 'C:/Users/blitv/AppData/Local/Temp/claude/59341a508c5f2e2b/7f202016-d660-4cd0-a5d2-0a90b00a997d/scratchpad/shots/p5/'
+OUT = 'C:/Users/blitv/AppData/Local/Temp/claude/5aa073e86c03d2ef/467c9bff-d7ce-482f-b4db-66d5d3e4d213/scratchpad/shots/p5/'
 HOST, DB, AUTH, FN = 'http://127.0.0.1:5150', 'http://127.0.0.1:9150', 'http://127.0.0.1:9250', 'http://127.0.0.1:5151'
 NS = 'demo-dig-p5'
 
@@ -59,15 +59,16 @@ def run(sc, sync):
     b = sync.chromium.launch(channel='chrome', headless=True, args=['--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults'])
     vp = {'width': 375, 'height': 812} if mobile else {'width': 1280, 'height': 800}
     users = [make_user('Host'), make_user('Guest')]
-    pages, ctxs, errs = [], [], []
+    pages, ctxs, errs, denied = [], [], [], []
     for i, u in enumerate(users):
         ctx = b.new_context(viewport=vp, device_scale_factor=2 if mobile else 1, has_touch=mobile, is_mobile=mobile, service_workers='block', locale='he-IL' if he else 'en-US')
-        ctx.add_init_script("window.__EMU=%s; try{localStorage.setItem('sq_tutorial_done','1');localStorage.setItem('fa_safety_ack','1');localStorage.setItem('gdpr-declined-v1','1');%s}catch(e){}" % ('null' if anon else json.dumps(u), "localStorage.setItem('sq_lang','he');localStorage.setItem('fa_lang','he');" if he else ''))
+        ctx.add_init_script("window.__EMU=%s; try{localStorage.setItem('sq_tutorial_done','1');localStorage.setItem('sq_nickname','%s');localStorage.setItem('fa_safety_ack','1');localStorage.setItem('gdpr-declined-v1','1');%s}catch(e){}" % ('null' if anon else json.dumps(u), ['Alma', 'Boaz'][i], "localStorage.setItem('sq_lang','he');localStorage.setItem('fa_lang','he');" if he else ''))
         ctx.route(lambda u: u.startswith(HOST), route_index)
         # the page keeps the production analytics / Sentry keys: never let a test run send them anything
         ctx.route(re.compile(r'^https://([a-z0-9-]+\.)*(googletagmanager\.com|google-analytics\.com|sentry-cdn\.com|sentry\.io)/|^https://(firebase|firebaseinstallations)\.googleapis\.com/'), lambda r: r.abort())
         pg = ctx.new_page(); pg.on('pageerror', lambda e, n=i: errs.append('p%d %s' % (n, e)))
         pg.on('console', lambda m, n=i: errs.append('p%d %s' % (n, m.text)) if m.type == 'error' else None)
+        pg.on('response', lambda r, n=i: errs.append('p%d HTTP %d %s' % (n, r.status, r.url[:160])) if r.status >= 400 else None)
         pages.append(pg); ctxs.append(ctx)
     A, B = pages
     for pg in pages:
@@ -75,28 +76,39 @@ def run(sc, sync):
     if he:
         for pg in pages:
             pg.evaluate("curLang='he';document.documentElement.dir='rtl';document.documentElement.lang='he';applyTranslations()")
-    A.wait_for_selector('#landing-nick'); A.fill('#landing-nick', 'Alma'); A.click('#landing-create-btn')
+    for pg in pages:   # refused writes are logged by the SDK as warnings, not errors
+        pg.on('console', lambda m: denied.append(m.text) if 'permission_denied' in m.text.lower() else None)
+    # same login/nickname path as test-bball-online-ui.py: the nickname comes from localStorage, the room through landingCreateRoom / landingJoinRoom
+    A.wait_for_selector('#home-panel-play.active'); A.evaluate('landingCreateRoom()')
     A.wait_for_selector('#room-create-sheet.show'); A.fill('#rc-name', 'Dig%d' % (int(time.time() * 1000) % 10**7)); A.click('#rc-create-btn')
     A.wait_for_selector('#room-overlay.show'); code = A.inner_text('#room-code-val').strip()
     print(sc, 'room', code)
-    B.wait_for_selector('#landing-nick'); B.fill('#landing-nick', 'Boaz'); B.fill('#landing-code', code); B.evaluate('landingJoinRoom()')
+    B.wait_for_selector('#home-panel-play.active'); B.evaluate("document.getElementById('landing-code').value=%s;landingJoinRoom()" % json.dumps(code))
     B.wait_for_selector('#room-overlay.show')
     A.wait_for_selector('.room-game-card'); snap(A, sc + '-0-picker')
+    if scaled:   # no automatic host start (all in / 3 s join window): the admin write below starts the match
+        A.evaluate("roomGameHostTransition=function(){}")
     A.click('.room-game-card:has-text("%s")' % ('חפירה' if he else 'Dig'))
+    A.click('.room-start-bar .room-sheet-save'); A.wait_for_selector('#room-dig-start-sheet.show'); A.click('#room-dig-start-sheet .room-sheet-save')
     B.wait_for_selector('#room-game-invite.show'); B.click('#room-game-invite .room-sheet-save')
-    A.wait_for_function("_roomGame&&_roomGame.joined&&Object.keys(_roomGame.joined).length===2"); A.wait_for_timeout(600)
-    snap(A, sc + '-1-lobby-host'); snap(B, sc + '-1-lobby-guest')
-    A.evaluate("digLoad()"); B.evaluate("digLoad()"); A.wait_for_timeout(500)
-    if scaled:   # admin start with a back-dated t0: the match clock reads ~148 s when the pages look
+    if scaled:
+        A.wait_for_function("_roomGame&&_roomGame.joined&&Object.keys(_roomGame.joined).length===2"); A.wait_for_timeout(600)
+        snap(A, sc + '-1-lobby-host'); snap(B, sc + '-1-lobby-guest')
+        A.evaluate("digLoad()"); B.evaluate("digLoad()"); A.wait_for_timeout(500)
+        # admin start with a back-dated t0: the match clock reads ~148 s when the pages look
         joined = dbget('rooms/%s/games/current/joined' % code)
         order = sorted(joined, key=lambda k: joined[k]['at'])
         now_ms = int(time.time() * 1000)
         players = {u: {'i': i, 'name': joined[u]['name']} for i, u in enumerate(order)}
-        dbpatch('rooms/%s' % code, {'dig/cfg': {'seed': 4242, 't0': now_ms - 6000 - 148000, 'n': 2, 'ver': 1, 'players': players}, 'games/current/status': 'active'})
-    else:
-        A.click('button[onclick="roomGameHostTransition()"]')
+        dbpatch('rooms/%s' % code, {'dig/cfg': {'seed': 4242, 't0': now_ms - 6000 - 148000, 'n': 2, 'ver': A.evaluate('DigNet.VER'), 'players': players}, 'games/current/status': 'active'})
+    # real: both joined = everyone in the room, so the host starts at once (roomGameCheckEarlyStart)
     for pg in pages:
         pg.wait_for_selector('#dig-overlay .dig-root', timeout=20000)
+    if not scaled:   # the host must play on the server-acknowledged t0, the same value the guest reads
+        srv = dbget('rooms/%s/dig/cfg/t0' % code)
+        t0s = [pg.evaluate('_dig.cfg.t0') for pg in pages]
+        print(sc, 'cfg.t0 server', srv, 'host', t0s[0], 'guest', t0s[1], 'refused writes so far:', len(denied))
+        assert t0s[0] == srv and t0s[1] == srv, ('t0 mismatch', srv, t0s)
     for pg in pages:
         pg.evaluate(CONTROLLER)
     t0 = time.time()
@@ -119,26 +131,42 @@ def run(sc, sync):
     txt = A.inner_text('#dig-overlay .dig-ov-end')
     if res.get('unofficial') and not anon: print(sc, 'DEBUG callable:', A.evaluate("firebase.functions().httpsCallable('finishDigGame')({roomCode:_roomCode}).then(r=>JSON.stringify(r.data).slice(0,200),e=>e.code+' '+e.message)"), A.evaluate('[userUID, firebase.auth().currentUser&&firebase.auth().currentUser.isAnonymous]'))
     if anon:
-        assert res.get('unofficial'), 'anonymous guests must fall back to the unofficial standings'
-        assert all(dbget('users/%s/pts' % u['uid']) == 0 for u in users), 'no points for the unofficial result'
+        # guests may call finishDigGame (official result), but awardRoomMatchWin pays real accounts only
+        assert not res.get('unofficial') and res['winners'], 'official result expected for guests too'
+        time.sleep(1)
+        assert all(not dbget('users/%s/pts' % w) for w in res['winners']), 'no points for anonymous winners'
+        print(sc, 'official result, anonymous winner not paid')
     else:
         assert not res.get('unofficial') and res['winners'], 'official result with a winner expected'
         time.sleep(1)
         for u in users:
             pts = dbget('users/%s/pts' % u['uid']); assert pts == (100 if u['uid'] in res['winners'] else 0), ('points', u['tag'], pts)
-        assert '100' in txt or '100' in A.inner_text('#dig-overlay'), 'the +100 line is missing for the host' if users[0]['uid'] in res['winners'] else True
+        assert users[0]['uid'] not in res['winners'] or '100' in txt or '100' in A.inner_text('#dig-overlay'), 'the +100 line is missing for the host'
         print(sc, 'points paid to winners:', [u['tag'] for u in users if u['uid'] in res['winners']])
     # Back to room (guest) and Play again (host)
     B.click('.dig-ov-btns button'); B.wait_for_selector('#dig-overlay', state='detached'); B.wait_for_timeout(500); snap(B, sc + '-6-back-to-room-guest')
     if anon:
-        A.click('.dig-ov-btns button:last-child'); A.wait_for_selector('#dig-overlay', state='detached')
+        A.click('.dig-ov-btns button[onclick="digBackToRoom()"]'); A.wait_for_selector('#dig-overlay', state='detached')
     else:
         A.click('.dig-ov-btns button:first-child')
         A.wait_for_function("_roomGame&&_roomGame.type==='dig'&&_roomGame.status==='inviting'", timeout=15000); A.wait_for_timeout(500)
         snap(A, sc + '-7-play-again-lobby-host')
         B.wait_for_selector('#room-game-invite.show', timeout=10000)
         print(sc, 'Play again: new Dig invite reached the guest')
-    print(sc, 'errors:', errs[:5])
+    bad = [e for e in errs if 'ERR_FAILED' not in e and 'firebase-analytics-compat' not in e and 'favicon' not in e]   # the blocked analytics hosts are expected noise
+    # also expected: the first finishDigGame ask comes at match end, before the server's END_GRACE_MS, and gets 'not over yet' (HTTP 400); the client retries
+    early = {}
+    for e in bad:
+        if re.match(r'p\d HTTP 400 .*/finishDigGame$', e): early[e[:2]] = early.get(e[:2], 0) + 1
+    rest = []
+    for e in bad:
+        if re.match(r'p\d HTTP 400 .*/finishDigGame$', e): continue
+        if e.endswith('status of 400 (Bad Request)') and early.get(e[:2], 0) > 0: early[e[:2]] -= 1; continue
+        rest.append(e)
+    print(sc, 'early finishDigGame asks (400, retried):', sum(1 for e in bad if re.match(r'p\d HTTP 400 .*/finishDigGame$', e)))
+    bad = rest
+    print(sc, 'errors:', bad[:5], 'refused writes:', denied[:5])
+    assert not bad, bad
     for c in ctxs: c.close()
     b.close()
 

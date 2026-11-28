@@ -8386,6 +8386,7 @@ function rpsRenderActive(g){
 // only when a Dig match starts. Lobby, status and result live in games/current like every room game; the live match data is in rooms/<code>/dig.
 // The result is the Cloud Function's (finishDigGame): it re-judges the stored events, writes games/current/digResult and pays every winner.
 var DIG_MAX_PLAYERS=8;
+var _digStartP=null;   // the host's cfg write: until the server has acknowledged it, the host's own copy of cfg.t0 is only a local estimate of the server time
 var _digLoadP=null,_dig=null,_digLaunching=null,_digDone=null,_digFin=null,_digFinTimer=0,_digStartBusy=false,_digRetries=0,_digSeat={key:null,ok:true};
 function digLoad(){
   if(_digLoadP) return _digLoadP;
@@ -8465,7 +8466,10 @@ function roomDigHostBegin(joinedSnap){
       toast(_t('roomGameNoJoiners')); return;
     }
     var seed=Math.floor(Math.random()*1e9);
-    return db.ref().update(DigNet.startUpdates(code,seed,list,firebase.database.ServerValue.TIMESTAMP)).then(function(){ logEv('game_start_go',{type:'dig',players:list.length}); });
+    var ackDone; _digStartP=new Promise(function(res){ ackDone=res; });   // set BEFORE the write: the local events it raises run digLaunch synchronously
+    var wp=db.ref().update(DigNet.startUpdates(code,seed,list,firebase.database.ServerValue.TIMESTAMP));
+    wp.then(ackDone,ackDone);
+    return wp.then(function(){ logEv('game_start_go',{type:'dig',players:list.length}); });
   }).catch(function(e){ console.error('[Dig] begin failed',e); toast(_t('roomPostFail')); })
     .then(function(){ _digStartBusy=false; });
 }
@@ -8485,7 +8489,8 @@ function digOnUpdate(g){
 function digLaunch(g){
   var key=g.startedAt, code=_roomCode, base='rooms/'+code+'/dig/';
   _digLaunching=key;
-  Promise.all([digLoad(),db.ref(base+'cfg').once('value'),db.ref(base+'l/'+userUID).once('value')]).then(function(r){
+  var acked=(_roomIsHost&&_digStartP)?_digStartP.catch(function(){}):Promise.resolve();   // the host reads cfg only once the server's t0 is in
+  acked.then(function(){ return Promise.all([digLoad(),db.ref(base+'cfg').once('value'),db.ref(base+'l/'+userUID).once('value')]); }).then(function(r){
     if(_roomCode!==code||!_roomGame||_roomGame.startedAt!==key||_roomGame.status!=='active') return;
     var cfg=r[1].val();
     if(!cfg||!cfg.players) throw new Error('no cfg');
@@ -8540,7 +8545,7 @@ function digTeardown(){   // room closed / game gone: leave the match properly (
   if(run&&run.game){ run.silent=true; try{ run.game.playerLeft(userUID); }catch(e){} }
   digDispose(run);
   clearTimeout(_digFinTimer); if(_digFin){ clearTimeout(_digFin.timer); _digFin=null; }
-  _digLaunching=null; _digStartBusy=false; digLiveStop();
+  _digLaunching=null; _digStartBusy=false; _digStartP=null; digLiveStop();
 }
 function digOnLeave(run,info){
   _digDone=run.key; digDispose(run);
