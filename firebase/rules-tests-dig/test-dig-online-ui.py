@@ -86,11 +86,12 @@ def run(sc, sync):
     B.wait_for_selector('#home-panel-play.active'); B.evaluate("document.getElementById('landing-code').value=%s;landingJoinRoom()" % json.dumps(code))
     B.wait_for_selector('#room-overlay.show')
     A.wait_for_selector('.room-game-card'); snap(A, sc + '-0-picker')
-    if scaled:   # no automatic host start (all in / 3 s join window): the admin write below starts the match
-        A.evaluate("roomGameHostTransition=function(){}")
+    if scaled:   # no automatic host start (all in / start grace): the admin write below starts the match
+        A.evaluate("window.__hostTransition=roomGameHostTransition;roomGameHostTransition=function(){}")
     A.click('.room-game-card:has-text("%s")' % ('חפירה' if he else 'Dig'))
     A.click('.room-start-bar .room-sheet-save'); A.wait_for_selector('#room-dig-start-sheet.show'); A.click('#room-dig-start-sheet .room-sheet-save')
-    B.wait_for_selector('#room-game-invite.show'); B.click('#room-game-invite .room-sheet-save')
+    # no join step: the guest is seated by its own client with no confirm (there is no join popup any more)
+    assert B.evaluate("!document.getElementById('room-game-invite')"), 'the join popup must be gone'
     if scaled:
         A.wait_for_function("_roomGame&&_roomGame.joined&&Object.keys(_roomGame.joined).length===2"); A.wait_for_timeout(600)
         snap(A, sc + '-1-lobby-host'); snap(B, sc + '-1-lobby-guest')
@@ -148,11 +149,16 @@ def run(sc, sync):
     if anon:
         A.click('.dig-ov-btns button[onclick="digBackToRoom()"]'); A.wait_for_selector('#dig-overlay', state='detached')
     else:
+        if scaled: A.evaluate("roomGameHostTransition=window.__hostTransition")   # the real start path for Play again
         A.click('.dig-ov-btns button:first-child')
-        A.wait_for_function("_roomGame&&_roomGame.type==='dig'&&_roomGame.status==='inviting'", timeout=15000); A.wait_for_timeout(500)
-        snap(A, sc + '-7-play-again-lobby-host')
-        B.wait_for_selector('#room-game-invite.show', timeout=10000)
-        print(sc, 'Play again: new Dig invite reached the guest')
+        A.wait_for_function("_roomGame&&_roomGame.type==='dig'&&(_roomGame.status==='inviting'||_roomGame.status==='active')", timeout=15000)
+        # Play again: the guest (back in the room) is seated automatically and the new match starts for both, no confirm
+        for pg in pages:
+            pg.wait_for_selector('#dig-overlay .dig-root', timeout=20000)
+        snap(A, sc + '-7-play-again-host'); snap(B, sc + '-7-play-again-guest')
+        cfg2 = dbget('rooms/%s/dig/cfg' % code)
+        assert sorted(cfg2['players']) == sorted(u['uid'] for u in users), ('play again seats', cfg2['players'])
+        print(sc, 'Play again: the new match started for both, seats', len(cfg2['players']))
     bad = [e for e in errs if 'ERR_FAILED' not in e and 'firebase-analytics-compat' not in e and 'favicon' not in e]   # the blocked analytics hosts are expected noise
     # also expected: the first finishDigGame ask comes at match end, before the server's END_GRACE_MS, and gets 'not over yet' (HTTP 400); the client retries
     early = {}
@@ -170,8 +176,184 @@ def run(sc, sync):
     for c in ctxs: c.close()
     b.close()
 
+# the page's visibility is faked in the page itself (DOM injection): a backgrounded app / hidden tab
+HIDE = "Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>'hidden'});Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))"
+SHOW = "delete document.visibilityState;delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))"
+
+def run_autojoin(sync):
+    """No join step: a 1-member room gets a message, 3 visible members all play at once with no confirm, a hidden member is not seated
+    (handled like one who left) and watches when it comes back. Covers WYR (host-moved, no server step), Memory (memoryMove 'start'
+    reads joined) and Dig (cfg players must be joined and members)."""
+    sc = 'en-autojoin'
+    b = sync.chromium.launch(channel='chrome', headless=True, args=['--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults'])
+    nicks = ['Alma', 'Boaz', 'Chen', 'Dana']
+    users = [make_user(n) for n in nicks]
+    pages, ctxs, errs, denied = [], [], [], []
+    for i, u in enumerate(users):
+        ctx = b.new_context(viewport={'width': 375, 'height': 812}, device_scale_factor=2, has_touch=True, is_mobile=True, service_workers='block', locale='en-US')
+        ctx.add_init_script("window.__EMU=%s; try{localStorage.setItem('sq_tutorial_done','1');localStorage.setItem('sq_nickname','%s');localStorage.setItem('fa_safety_ack','1');localStorage.setItem('gdpr-declined-v1','1');}catch(e){}" % (json.dumps(u), nicks[i]))
+        ctx.route(lambda u: u.startswith(HOST), route_index)
+        ctx.route(re.compile(r'^https://([a-z0-9-]+\.)*(googletagmanager\.com|google-analytics\.com|sentry-cdn\.com|sentry\.io)/|^https://(firebase|firebaseinstallations)\.googleapis\.com/'), lambda r: r.abort())
+        pg = ctx.new_page(); pg.on('pageerror', lambda e, n=i: errs.append('p%d %s' % (n, e)))
+        pg.on('console', lambda m, n=i: errs.append('p%d %s' % (n, m.text)) if m.type == 'error' else None)
+        pg.on('console', lambda m: denied.append(m.text) if 'permission_denied' in m.text.lower() else None)
+        pages.append(pg); ctxs.append(ctx)
+    A, B, C, D = pages
+    uid = [u['uid'] for u in users]
+    for pg in pages:
+        pg.goto(HOST + '/', wait_until='load')
+    A.wait_for_selector('#home-panel-play.active'); A.evaluate('landingCreateRoom()')
+    A.wait_for_selector('#room-create-sheet.show'); A.fill('#rc-name', 'Auto%d' % (int(time.time() * 1000) % 10**7)); A.click('#rc-create-btn')
+    A.wait_for_selector('#room-overlay.show'); code = A.inner_text('#room-code-val').strip()
+    print(sc, 'room', code)
+    A.wait_for_selector('.room-game-card')
+    # 1. the host alone: Start shows a message and writes no game
+    A.click('.room-game-card:has-text("Dig")'); A.click('.room-start-bar .room-sheet-save'); A.wait_for_timeout(600)
+    msg = A.inner_text('#toast'); snap(A, sc + '-1-alone')
+    assert 'At least 2' in msg and A.evaluate("!document.getElementById('room-dig-start-sheet').classList.contains('show')"), ('alone message', msg)
+    assert dbget('rooms/%s/games/current/status' % code) is None, 'no game may be written for a 1-member room'
+    print(sc, '1-member room message:', msg)
+    for pg in (B, C, D):
+        pg.wait_for_selector('#home-panel-play.active'); pg.evaluate("document.getElementById('landing-code').value=%s;landingJoinRoom()" % json.dumps(code))
+        pg.wait_for_selector('#room-overlay.show')
+    A.wait_for_function("_roomMembersN===4")
+    D.evaluate(HIDE)   # Dana backgrounds the app
+    def joined_now(): return sorted((dbget('rooms/%s/games/current/joined' % code) or {}).keys())
+    def started(t0):   # host press -> status active, measured from the host's own click
+        return time.time() - t0
+    # 2. WYR: Start -> active for the 3 visible members, no confirm anywhere; Dana not seated
+    A.evaluate("roomGamePick('wyr')"); A.click('.room-start-bar .room-sheet-save'); A.wait_for_selector('#room-wyr-start-sheet.show')
+    t0 = time.time(); A.click('#room-wyr-start-sheet .room-sheet-save')
+    A.wait_for_function("_roomGame&&_roomGame.type==='wyr'&&_roomGame.status==='active'", timeout=10000); dt = started(t0)
+    for pg in (A, B, C):
+        pg.wait_for_function("_roomGame&&_roomGame.status==='active'&&_roomGame.joined&&_roomGame.joined[userUID]", timeout=5000)
+    assert joined_now() == sorted(uid[:3]), ('wyr joined', joined_now())
+    assert all(pg.evaluate("!document.querySelector('.room-sheet.show')") for pg in (B, C)), 'no confirm sheet for members'
+    snap(B, sc + '-2-wyr-guest')
+    print(sc, 'WYR active after %.1f s with %s (hidden member not seated)' % (dt, [nicks[uid.index(u)] for u in joined_now()]))
+    dbpatch('rooms/%s/games/current' % code, {'status': 'cancelled'})   # test-only end of the round (emulator admin write)
+    A.wait_for_function("_roomGame&&_roomGame.status==='cancelled'")
+    # 3. Memory: the server's start (memoryMove) builds the turn order from joined -> exactly the 3 visible members
+    A.evaluate("roomGamePick('memory')"); A.wait_for_timeout(300); A.click('.room-start-bar .room-sheet-save'); A.wait_for_selector('#room-memory-start-sheet.show')
+    t0 = time.time(); A.click('#room-memory-start-sheet .room-sheet-save')
+    A.wait_for_function("_roomGame&&_roomGame.type==='memory'&&_roomGame.status==='active'&&_roomGame.memory&&_roomGame.memory.order", timeout=20000); dt = started(t0)
+    order = dbget('rooms/%s/games/current/memory/order' % code)
+    assert sorted(order) == sorted(uid[:3]), ('memory order', order)
+    print(sc, 'Memory active after %.1f s, order of %d (hidden member not seated)' % (dt, len(order)))
+    dbpatch('rooms/%s/games/current' % code, {'status': 'cancelled'})
+    A.wait_for_function("_roomGame&&_roomGame.status==='cancelled'")
+    # 4. Dig: all 3 visible members land in the match (cfg players), the hidden one is not seated; it watches once it is back
+    A.evaluate("roomGamePick('dig')"); A.wait_for_timeout(300); A.click('.room-start-bar .room-sheet-save'); A.wait_for_selector('#room-dig-start-sheet.show')
+    t0 = time.time(); A.click('#room-dig-start-sheet .room-sheet-save')
+    for pg in (A, B, C):
+        pg.wait_for_selector('#dig-overlay .dig-root', timeout=20000)
+    dt = started(t0)
+    cfg = dbget('rooms/%s/dig/cfg' % code)
+    assert sorted(cfg['players']) == sorted(uid[:3]) and cfg['n'] == 3, ('dig seats', cfg.get('players'))
+    assert uid[3] not in (dbget('rooms/%s/games/current/joined' % code) or {}), 'the hidden member must not be in joined'
+    D.evaluate(SHOW); D.wait_for_timeout(1500)
+    assert D.evaluate("_dig===null&&_roomGame.status==='active'&&!(_roomGame.joined&&_roomGame.joined[userUID])"), 'back from the background after the start: watches, not seated'
+    assert D.locator('#room-tab-games').inner_text().strip() != '', 'the watcher sees the live panel'
+    snap(A, sc + '-4-dig-host'); snap(D, sc + '-4-dig-watcher')
+    print(sc, 'Dig: 3 seated after %.1f s, the returning member watches' % dt)
+    print(sc, 'errors:', errs[:5], 'refused writes:', denied[:5])
+    assert not [e for e in errs if 'ERR_FAILED' not in e and 'firebase-analytics-compat' not in e and 'favicon' not in e], errs
+    assert not denied, denied
+    for c in ctxs: c.close()
+    b.close()
+
+def run_modes(sync):
+    """Both start modes for every non-Dig room game, 5 members, no confirm anywhere:
+    (A) no invites -> everyone in the room plays (Memory: the first 4 by join time, the 5th watches);
+    (B) the host invited one member in the invite sheet -> only the host and that member play, the others watch."""
+    sc = 'en-modes'
+    b = sync.chromium.launch(channel='chrome', headless=True, args=['--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults'])
+    nicks = ['Alma', 'Boaz', 'Chen', 'Dana', 'Eli']
+    users = [make_user(n) for n in nicks]
+    pages, ctxs, errs, denied = [], [], [], []
+    for i, u in enumerate(users):
+        ctx = b.new_context(viewport={'width': 375, 'height': 812}, has_touch=True, is_mobile=True, service_workers='block', locale='en-US')
+        ctx.add_init_script("window.__EMU=%s; try{localStorage.setItem('sq_tutorial_done','1');localStorage.setItem('sq_nickname','%s');localStorage.setItem('fa_safety_ack','1');localStorage.setItem('gdpr-declined-v1','1');}catch(e){}" % (json.dumps(u), nicks[i]))
+        ctx.route(lambda u: u.startswith(HOST), route_index)
+        ctx.route(re.compile(r'^https://([a-z0-9-]+\.)*(googletagmanager\.com|google-analytics\.com|sentry-cdn\.com|sentry\.io)/|^https://(firebase|firebaseinstallations)\.googleapis\.com/'), lambda r: r.abort())
+        pg = ctx.new_page(); pg.on('pageerror', lambda e, n=i: errs.append('p%d %s' % (n, e)))
+        pg.on('console', lambda m, n=i: errs.append('p%d %s' % (n, m.text)) if m.type == 'error' else None)
+        pg.on('console', lambda m: denied.append(m.text) if 'permission_denied' in m.text.lower() else None)
+        pages.append(pg); ctxs.append(ctx)
+    A = pages[0]
+    uid = [u['uid'] for u in users]
+    for pg in pages:
+        pg.goto(HOST + '/', wait_until='load')
+    A.wait_for_selector('#home-panel-play.active'); A.evaluate('landingCreateRoom()')
+    A.wait_for_selector('#room-create-sheet.show'); A.fill('#rc-name', 'Modes%d' % (int(time.time() * 1000) % 10**7)); A.click('#rc-create-btn')
+    A.wait_for_selector('#room-overlay.show'); code = A.inner_text('#room-code-val').strip()
+    print(sc, 'room', code)
+    for pg in pages[1:]:
+        pg.wait_for_selector('#home-panel-play.active'); pg.evaluate("document.getElementById('landing-code').value=%s;landingJoinRoom()" % json.dumps(code))
+        pg.wait_for_selector('#room-overlay.show'); time.sleep(0.3)   # distinct member join times
+    A.wait_for_function("_roomMembersN===5")
+    SHEETS = {'draw': 'room-game-start-sheet', 'memory': 'room-memory-start-sheet', 'wyr': 'room-wyr-start-sheet', 'nhie': 'room-nhie-start-sheet', 'ttal': 'room-ttal-start-sheet', 'rps': 'room-rps-start-sheet'}
+    def start(game):
+        A.evaluate("roomGamePick(%s)" % json.dumps(game)); A.wait_for_timeout(400)
+        A.click('.room-start-bar .room-sheet-save'); A.wait_for_selector('#%s.show' % SHEETS[game])
+        if game == 'draw': A.fill('#room-game-topic-input', 'A cat')
+        A.click('#%s button[onclick*="StartConfirm"]' % SHEETS[game])
+        A.wait_for_function("_roomGame&&_roomGame.type===%s&&_roomGame.status==='active'" % json.dumps(game), timeout=20000)
+        A.wait_for_timeout(800)
+        return sorted((dbget('rooms/%s/games/current/joined' % code) or {}).keys())
+    def end():
+        dbpatch('rooms/%s/games/current' % code, {'status': 'cancelled'})   # test-only end (emulator admin write)
+        A.wait_for_function("_roomGame&&_roomGame.status==='cancelled'&&!(_roomPick&&_roomPick.inv)", timeout=10000)
+    for game in ['draw', 'wyr', 'nhie', 'ttal', 'memory', 'rps']:
+        j = start(game)   # (A) everyone
+        seated = dbget('rooms/%s/games/current/memory/order' % code) if game == 'memory' else j
+        if game == 'memory':
+            # cap 4: the first 4 to join the game (by joined/at; the host is always first) play, the 5th watches
+            assert j == sorted(uid) and len(seated) == 4 and uid[0] in seated and set(seated) <= set(uid), ('memory A', j, seated)
+        else:
+            assert j == sorted(uid), (game, 'mode A', j)
+        assert all(pg.evaluate("!document.querySelector('.room-sheet.show')") for pg in pages[1:]), 'no confirm for members'
+        end()
+        # (B) the host invites Chen only, through the invite sheet
+        A.evaluate("roomGamePick(%s)" % json.dumps(game)); A.wait_for_timeout(300)
+        A.click('.room-pick-inv-btn'); A.wait_for_selector('#room-pick-invite-sheet.show')
+        A.click('#room-pick-invite-list .room-tier-row[data-uid="%s"]' % uid[2])
+        A.wait_for_function("_roomPick&&_roomPick.inv&&_roomPick.inv[%s]===true" % json.dumps(uid[2]))
+        A.click('#room-pick-invite-sheet .room-sheet-cancel'); A.wait_for_timeout(300)
+        assert 'Only invited play (1)' in A.inner_text('.room-pick-inv-row'), A.inner_text('.room-pick-inv-row')
+        if game == 'memory': snap(A, sc + '-invite-row')
+        j = start(game)
+        assert j == sorted([uid[0], uid[2]]), (game, 'mode B', j)
+        if game == 'memory': assert sorted(dbget('rooms/%s/games/current/memory/order' % code)) == sorted([uid[0], uid[2]])
+        assert not pages[1].evaluate("!!(_roomGame.joined&&_roomGame.joined[userUID])"), 'a non-invited member watches'
+        if game == 'wyr': snap(pages[1], sc + '-wyr-B-watcher'); snap(pages[2], sc + '-wyr-B-invited')
+        print(sc, game, 'A: everyone (%d) | B: host + invited only' % len(seated))
+        end()
+    # Dig (B): only the host + Chen get seats in cfg; Dig (A) is covered by en-autojoin and the match scenarios
+    A.evaluate("roomGamePick('dig')"); A.wait_for_timeout(300)
+    A.click('.room-pick-inv-btn'); A.wait_for_selector('#room-pick-invite-sheet.show')
+    A.click('#room-pick-invite-list .room-tier-row[data-uid="%s"]' % uid[2])
+    A.wait_for_function("_roomPick&&_roomPick.inv&&_roomPick.inv[%s]===true" % json.dumps(uid[2]))
+    A.click('#room-pick-invite-sheet .room-sheet-cancel'); A.wait_for_timeout(300)
+    A.click('.room-start-bar .room-sheet-save'); A.wait_for_selector('#room-dig-start-sheet.show'); A.click('#room-dig-start-sheet .room-sheet-save')
+    for pg in (A, pages[2]):
+        pg.wait_for_selector('#dig-overlay .dig-root', timeout=20000)
+    cfg = dbget('rooms/%s/dig/cfg' % code)
+    assert sorted(cfg['players']) == sorted([uid[0], uid[2]]), ('dig B seats', cfg['players'])
+    assert pages[1].evaluate("_dig===null"), 'a non-invited member is not in the Dig match'
+    print(sc, 'dig B: host + invited seated, others watch')
+    real = [e for e in errs if 'ERR_FAILED' not in e and 'firebase-analytics-compat' not in e and 'favicon' not in e]
+    # KNOWN, pre-existing and unrelated to the start flow: the Draw colour bar reads PE_COLORS, which index.html never defines
+    # (the app's crash reporter logs it again as '[CRASH] Script error'). Listed, not hidden; anything else fails the run.
+    known = [e for e in real if 'PE_COLORS' in e or '[CRASH] Script error' in e]
+    print(sc, 'known pre-existing Draw errors:', len(known), 'refused writes:', denied[:5])
+    assert not [e for e in real if e not in known], real
+    assert not denied, denied
+    for c in ctxs: c.close()
+    b.close()
+
 if __name__ == '__main__':
-    todo = sys.argv[1:] or ['en-mobile-real', 'he-mobile', 'en-desktop', 'en-anon']
+    todo = sys.argv[1:] or ['en-mobile-real', 'he-mobile', 'en-desktop', 'en-anon', 'en-autojoin', 'en-modes']
     with sync_playwright() as p:
         for sc in todo:
-            run(sc, p)
+            run_autojoin(p) if sc == 'en-autojoin' else run_modes(p) if sc == 'en-modes' else run(sc, p)

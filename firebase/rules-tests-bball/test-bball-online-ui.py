@@ -123,12 +123,10 @@ def run(sc):
         snap(A, sc + '-0-picker')
         A.click('.room-game-card:has-text("%s")' % name)
         A.click('.room-start-bar .room-sheet-save')
-        for pg in pages[1:]:
-            pg.wait_for_selector('#room-game-invite.show', timeout=15000)
-        snap(pages[1], sc + '-1-invite-guest')
-        for pg in pages[1:]:
-            pg.click('#room-game-invite .room-sheet-save')
-        A.wait_for_function("_roomGame&&_roomGame.joined&&Object.keys(_roomGame.joined).length===%d" % len(pages)); A.wait_for_timeout(300)
+        # no join step: every member's client seats itself (no popup to confirm); the gate-off client never joins
+        A.wait_for_function("_roomGame&&_roomGame.joined&&Object.keys(_roomGame.joined).length===%d" % len(pages), timeout=15000); A.wait_for_timeout(300)
+        assert all(pg.evaluate("!document.getElementById('room-game-invite')") for pg in pages), 'the join popup must be gone'
+        snap(pages[1], sc + '-1-autojoin-guest')
         snap(A, sc + '-2-lobby-host')
         for pg in pages:
             pg.wait_for_selector('#bball-overlay .bb-root', timeout=40000)
@@ -187,11 +185,14 @@ def run(sc):
             snap(last, sc + '-8-room-result')
         if sc in ('en-real', 'he-real'):
             A.click('.dig-ov-btns button:first-child')
-            A.wait_for_function("_roomGame&&_roomGame.type==='bball'&&_roomGame.status==='inviting'", timeout=15000); A.wait_for_timeout(500)
+            # Play again: everyone still in the room (incl. a player who left the last match through the exit) is seated automatically
+            A.wait_for_selector('#bball-overlay .bb-root', timeout=40000)
             snap(A, sc + '-9-play-again-host')
             if last is not None:
-                last.wait_for_selector('#room-game-invite.show', timeout=10000); snap(last, sc + '-9-play-again-invite')
-                print(sc, 'Play again: new invite reached the guest')
+                last.wait_for_selector('#bball-overlay .bb-root', timeout=40000); snap(last, sc + '-9-play-again-guest')
+            cfg2 = dbget('rooms/%s/bball/cfg' % code)
+            assert cfg2 and cfg2['n'] == len(nicks), ('play again seats', cfg2 and cfg2.get('players'))
+            print(sc, 'Play again: the new match started for all %d, no confirm' % cfg2['n'])
         bad = real_errs(errs)
         print(sc, 'errors:', bad[:6])
         if D is not None:
