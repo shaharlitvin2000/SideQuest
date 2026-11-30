@@ -48,7 +48,6 @@
       "admin-dashboard.html",
       "*-DRAFT.html",
       "*-proto.html",
-      "games/bball*.js",
       "color-review/**",
       "archive/**",
       "screenshot-*.jpg",

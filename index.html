@@ -1203,7 +1203,7 @@ img,video{max-width:100%}
   <div class="home-panel active" id="home-panel-play">
     <div id="home-featured"></div>
     <div class="home-acts">
-      <button class="home-card home-card--open" onclick="landingCreateRoom()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="home-card-txt"><b data-i="roomCreate">Open a room</b><span data-i="homeOpenSub">Pick any game inside</span></span></button>
+      <button class="home-card home-card--open" onclick="homeGameOpen(null)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="home-card-txt"><b data-i="roomCreate">Open a room</b><span data-i="homeOpenSub">Pick any game inside</span></span></button>
       <button class="home-card home-card--join" onclick="homeGoJoin()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg><span class="home-card-txt"><b data-i="homeJoinTitle">Join with code</b><span data-i="homeJoinSub">Got a code from a friend?</span></span></button>
     </div>
     <div class="home-sect"><h2 data-i="homeGamesTitle">Games in every room</h2><span id="home-games-count"></span></div>
@@ -3085,13 +3085,16 @@ function homeNickRender(){
   if(av) av.textContent=n?Array.from(n)[0].toUpperCase():'?';
   if(mv) mv.textContent=n;
 }
+// home tiles / featured card: remember which game was tapped so the new room opens with it picked (null = plain "Open a room")
+var _homeWantGame=null;
+function homeGameOpen(id){ _homeWantGame=id||null; landingCreateRoom(); }
 function landingCreateRoom(){
   var nick=nickRequired(landingCreateRoom);
   if(!nick) return;
   userName=nick;
   try{localStorage.setItem('sq_nickname',nick);}catch(e){}
   if(window._directRoomCode){
-    var code=window._directRoomCode; window._directRoomCode=null;
+    var code=window._directRoomCode; window._directRoomCode=null; _homeWantGame=null;
     try{localStorage.setItem('sq_tutorial_done','1');}catch(e){}
     roomJoinByCode(code);
     return;
@@ -3115,7 +3118,9 @@ function landingQuickCreateRoom(nick,name,ic,priv,retried){
     return db.ref().update(u).then(function(){
       logEv('room_create');
       _rcBusy=false; roomCreateSheetClose();
+      var wg=_homeWantGame; _homeWantGame=null;
       roomOpen(code,true);
+      if(wg) roomGamePick(wg);
     },function(e){
       if(!(e&&(e.code==='PERMISSION_DENIED'||/permission_denied/i.test(e.message||'')))){ _rcFail('roomCreateFail',true); return; }
       // denied = code collision, taken name, or the 15 s create throttle: the throttle is the only one we can read back
@@ -3306,7 +3311,7 @@ function homeGoJoin(){
 // phase 4: newest released ROOM_GAMES entry (rel/released)
 // per-game release number (higher = newer) and released flag; the featured card is the newest released game with a glyph.
 // bball (Hoops) stays hidden until released:true here AND it has an entry in ROOM_GAMES
-var HOME_GAME_META={rps:{ver:1},wyr:{ver:2},nhie:{ver:3},ttal:{ver:4},draw:{ver:5},memory:{ver:6},dig:{ver:7},bball:{ver:8,released:false}};
+var HOME_GAME_META={rps:{ver:1},wyr:{ver:2},nhie:{ver:3},ttal:{ver:4},draw:{ver:5},memory:{ver:6},dig:{ver:7},bball:{ver:8,released:true}};
 function _homeReleased(id){ var m=HOME_GAME_META[id]; return !!(m&&m.released!==false&&HOME_GAME_GLYPHS[id]); }
 function homeFeaturedId(){
   var best=null;
@@ -3329,7 +3334,7 @@ var HOME_GAME_GLYPHS={
 function renderHomeFeatured(){
   var el=document.getElementById('home-featured'); if(!el) return;
   var id=homeFeaturedId(); if(!id){ el.innerHTML=''; return; }
-  el.innerHTML='<button class="home-feat gsq--'+id+'" onclick="landingCreateRoom()">'
+  el.innerHTML='<button class="home-feat gsq--'+id+'" onclick="homeGameOpen(\''+id+'\')">'
     +'<span class="home-feat-tag">'+escHtml(_t('homeFeatNew'))+'</span>'
     +HOME_GAME_GLYPHS[id].replace('<svg ','<svg class="home-feat-art" ')
     +'<h2>'+escHtml(_roomGameLabel(id))+'</h2>'
@@ -3343,7 +3348,7 @@ function renderHomeGames(){
   ROOM_GAMES.forEach(function(g){
     if(!_homeReleased(g.id)) return;
     var nm=escHtml(_roomGameLabel(g.id)), r=roomGamePlayerRange(g.id);
-    html+='<button class="gsq" onclick="landingCreateRoom()" aria-label="'+nm+'">'
+    html+='<button class="gsq" onclick="homeGameOpen(\''+g.id+'\')" aria-label="'+nm+'">'
       +'<span class="gsq-sq gsq--'+g.id+'">'+HOME_GAME_GLYPHS[g.id]+'<span class="gsq-pl" dir="ltr">'+r[0]+'–'+r[1]+'</span></span>'
       +'<span class="gsq-nm">'+nm+'</span></button>';
     n++;
@@ -4683,10 +4688,10 @@ var ROOM_GAMES=[
   {id:'ttal', icon:_rgIc('<svg viewBox="0 0 32 32" width="26" height="26" fill="none"><circle cx="16" cy="14" r="8" fill="#74B9FF" opacity=".15" stroke="#74B9FF" stroke-width="1.2"/><circle cx="12.5" cy="12.5" r="1.5" fill="#0984E3"/><circle cx="19.5" cy="12.5" r="1.5" fill="#0984E3"/><path d="M12 17.5c1 1.5 2.5 2 4 2s3-.5 4-2" stroke="#0984E3" stroke-width="1.2" stroke-linecap="round"/><path d="M8 10l-2-3M24 10l2-3" stroke="#74B9FF" stroke-width="1" stroke-linecap="round"/><text x="16" y="27" text-anchor="middle" font-size="5.5" font-weight="700" fill="#74B9FF" font-family="sans-serif">2T1L</text></svg>'), nameKey:'roomGameTtalName', start:function(){ roomTtalStart(); }},
   {id:'rps', icon:_rgIc('<svg viewBox="0 0 32 32" width="26" height="26" fill="none"><circle cx="10" cy="10" r="5.5" fill="#636E72" opacity=".25" stroke="#B2BEC3" stroke-width="1"/><circle cx="22" cy="10" r="5.5" fill="#636E72" opacity=".25" stroke="#B2BEC3" stroke-width="1"/><circle cx="16" cy="22" r="5.5" fill="#636E72" opacity=".25" stroke="#B2BEC3" stroke-width="1"/><rect x="8" y="8" rx="1.5" width="4" height="4" fill="#B2BEC3"/><path d="M20 8v4h4V8z" fill="none" stroke="#B2BEC3" stroke-width="1.2"/><path d="M14.5 20.5l3 3 0-1.5-1.5-1.5 1.5-1.5 0-1.5-3 3z" fill="#B2BEC3"/><path d="M7 16h18" stroke="#636E72" stroke-width=".6" stroke-dasharray="2 2" opacity=".4"/></svg>'), nameKey:'roomGameRpsName', start:function(){ roomRpsStart(); }},
 ];
-// Hoops (bball) online: hidden and inert unless the gate is on. BBALL_ENABLED is the release switch; until then ?hoops=1 turns it on for this
-// browser (kept in localStorage) and ?hoops=0 turns it off again. With the gate off nothing below loads, requests or renders anything.
-var BBALL_ENABLED=false;
-var BBALL_ON=BBALL_ENABLED||(function(){try{var q=new URLSearchParams(location.search).get('hoops');if(q==='1')localStorage.setItem('sq_hoops','1');if(q==='0')localStorage.removeItem('sq_hoops');return localStorage.getItem('sq_hoops')==='1';}catch(e){return false;}})();
+// Hoops (bball) online: hidden and inert unless the gate is on. BBALL_ENABLED is the release switch; while it is false ?hoops=1 turns it on for this
+// browser (kept in localStorage); ?hoops=0 is the local kill switch even when released (?hoops=1 undoes it). With the gate off nothing below loads, requests or renders anything.
+var BBALL_ENABLED=true;
+var BBALL_ON=(function(){try{var q=new URLSearchParams(location.search).get('hoops');if(q==='1'||q==='0')localStorage.setItem('sq_hoops',q);var v=localStorage.getItem('sq_hoops');return v==='0'?false:(BBALL_ENABLED||v==='1');}catch(e){return BBALL_ENABLED;}})();
 if(BBALL_ON) ROOM_GAMES.push({id:'bball', icon:_rgIc('<svg viewBox="0 0 32 32" width="26" height="26" fill="none"><circle cx="16" cy="16" r="10" fill="#E17055" opacity=".2" stroke="#E17055" stroke-width="1.2"/><path d="M6 16h20M16 6v20M9 9.5c3 3 3 10 0 13M23 9.5c-3 3-3 10 0 13" stroke="#E17055" stroke-width="1" stroke-linecap="round" opacity=".8"/></svg>'), nameKey:'roomGameBballName', start:function(){ roomBballStartConfirm(); }});
 // game types that no longer exist; old rooms may still hold a record of one of these
 var ROOM_GAMES_REMOVED={potato:1,trivia:1,carlly:1,wchain:1};

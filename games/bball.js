@@ -43,6 +43,7 @@ var PI = Math.PI, TAU = Math.PI * 2;
 
 var SEAT_COL = ['#FF4F6D', '#19B5FE', '#A6E22E', '#B388FF'];
 var HOOP_COL = ['#F4F7FB', '#FF9F1C', '#00E0BD', '#E040FB'];      // T1 white (big, static), T2 orange, T3 teal drone, T4 magenta drone; gold is kept for the golden hoop
+var NET_WHITE = 'rgba(255,255,255,.7)', NET_GOLD = 'rgba(255,236,150,.9)';
 var GOLD_COL = '#FFD60A', FADE_S = 0.25, IMPACT_MIN = 1.4;      // a ball that ended fades out over 0.25 s; a velocity change above 1.4 units/tick is a hit
 var TIER_LABEL = TIERS.map(function (T) { return '+' + T.pts; });
 var PAL = [
@@ -271,6 +272,26 @@ function attachNet(sim, net, myUid, mySeat) {
 }
 
 // ── Fx: particles, floating texts, hoop pops, camera punch, vignette (spawned from world.log events or renderer-side impact detection) ──
+// ── the basket net: a small analytic mesh (5 strands x 3 rows) deformed by damped sines. Visual only: nothing here ever reads back into the sim. ──
+var NET_C = 5, NET_R = 3, netPts = new Float32Array((NET_R + 1) * NET_C * 2);
+// (x, y) = rim centre. sa/st: swish amplitude and age in seconds (ball through the net: it stretches down and swings back); ja/jt: rim-hit jiggle in px and age (sways sideways)
+function netBuild(x, y, half, sa, st, ja, jt) {
+  var ln = half * 0.95, es = sa > 0.01 ? sa * Math.exp(-st * 3.6) : 0, ej = ja !== 0 ? ja * Math.exp(-jt * 5.5) : 0, r, c, u, os, dx, dy, sc, k = 0, f, hw = half - 2;
+  for (r = 0; r <= NET_R; r++) {
+    u = r / NET_R; dx = 0; dy = 0; sc = 1;
+    if (es > 0.004) { os = Math.sin(st * 15 - u * 1.1) * es; dy = ln * u * 0.6 * os; sc = 1 + 0.45 * u * os; dx = es * 3 * u * Math.sin(st * 9); }
+    if (ej > 0.05 || ej < -0.05) dx += ej * u * Math.sin(jt * 26 - u * 1.3);
+    for (c = 0; c < NET_C; c++) { f = c / (NET_C - 1) * 2 - 1; netPts[k++] = x + f * hw * (1 - 0.45 * u) * sc + dx; netPts[k++] = y + 2 + ln * u + dy; }
+  }
+}
+function netStroke(ctx) {                                                    // one path, one stroke: the strands from the rim down, then the rows
+  var c, r;
+  ctx.beginPath();
+  for (c = 0; c < NET_C; c++) { ctx.moveTo(netPts[c * 2], netPts[c * 2 + 1]); for (r = 1; r <= NET_R; r++) ctx.lineTo(netPts[(r * NET_C + c) * 2], netPts[(r * NET_C + c) * 2 + 1]); }
+  for (r = 1; r <= NET_R; r++) { ctx.moveTo(netPts[r * NET_C * 2], netPts[r * NET_C * 2 + 1]); for (c = 1; c < NET_C; c++) ctx.lineTo(netPts[(r * NET_C + c) * 2], netPts[(r * NET_C + c) * 2 + 1]); }
+  ctx.stroke();
+}
+
 function createFx() {
   var P = [], T = [], HF = [], i, shakeAmp = 0, shakeL = 0, shakeM = 1, freezeL = 0;
   var cam = { z: 0, l: 0, m: 1, x: 200, y: 360 }, vig = { a: 0, l: 0, m: 1, col: '#fff' };
@@ -349,17 +370,15 @@ function createFx() {
       var j, p, q, f, h, sz;
       for (j = 0; j < HF.length; j++) {
         h = HF[j]; if (!h.on) continue;
-        q = 1 - h.l / h.m;                                                      // basket: the rim pops out (grows + fades), the net swishes
-        var a = clamp(1 - q * 2.4, 0, 1), sc = 1 + q * 0.8, half = h.half;
+        q = 1 - h.l / h.m; var ts = q * h.m, rq = ts / 0.55;                    // basket: the rim pops out (grows + fades) while the net swishes
+        var a = clamp(1 - rq * 2.4, 0, 1), sc = 1 + rq * 0.8, half = h.half;
         if (a > 0) {
           ctx.globalAlpha = a; ctx.lineCap = 'round';
           ctx.strokeStyle = 'rgba(8,16,40,.9)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(h.x - half * sc, h.y); ctx.lineTo(h.x + half * sc, h.y); ctx.stroke();
           ctx.strokeStyle = h.col; ctx.lineWidth = 3.5; ctx.stroke();
         }
-        var sway = Math.sin(q * 22) * (1 - q) * 10, ln = half * (0.9 + 0.6 * Math.sin(clamp(q * 3, 0, 1) * PI));
-        ctx.globalAlpha = clamp(1.4 - q * 1.4, 0, 1); ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.moveTo(h.x - half + 2, h.y); ctx.lineTo(h.x - half * 0.55 + sway, h.y + ln); ctx.lineTo(h.x + half * 0.55 + sway, h.y + ln); ctx.lineTo(h.x + half - 2, h.y); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(h.x - half * 0.25, h.y); ctx.lineTo(h.x - half * 0.18 + sway, h.y + ln); ctx.moveTo(h.x + half * 0.25, h.y); ctx.lineTo(h.x + half * 0.18 + sway, h.y + ln); ctx.stroke();
+        ctx.globalAlpha = clamp((1 - q) * 3, 0, 1); ctx.strokeStyle = h.col === GOLD_COL ? NET_GOLD : NET_WHITE; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        netBuild(h.x, h.y, half, 1, ts, 0, 0); netStroke(ctx);
       }
       ctx.globalAlpha = 1;
       for (j = 0; j < PARTICLES; j++) {
@@ -486,7 +505,12 @@ function createRenderer(canvas) {
     ctx.beginPath(); ctx.moveTo(3, -11); ctx.lineTo(-6, 2); ctx.lineTo(-1, 2); ctx.lineTo(-4, 11); ctx.lineTo(7, -3); ctx.lineTo(1, -3); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
-  var slotNet = new Float32Array(12);
+  var slotNet = new Float32Array(12), nets = [];
+  for (var ni = 0; ni < 4; ni++) nets.push({ sa: 0, st: 0, ja: 0, jt: 0 });
+  R.netSwish = function (slot, amp) { var n = nets[slot]; n.sa = amp; n.st = 0; };      // renderer-only impulses (fed from sim events / ball impacts); the sim never sees them
+  R.netJig = function (slot, px) { var n = nets[slot]; n.ja = px; n.jt = 0; };
+  R.netReset = function (slot) { var n = nets[slot]; n.sa = 0; n.ja = 0; };
+  R.netStep = function (dt) { for (var q = 0; q < 4; q++) { var n = nets[q]; n.st += dt; n.jt += dt; if (n.st > 1.8) n.sa = 0; if (n.jt > 1.5) n.ja = 0; } };
   function drawHoop(slot, h, rt, tickF, G) {
     var T = TIERS[h.tier], half = T.half, a = 1, ghost = false, gs = G.sim.world.st.gold, isGold = gs.slot === slot && gs.c === h.c, col = isGold ? GOLD_COL : HOOP_COL[h.tier];
     C.hoopPos(C.MAPS[R.mapIdx], slot, h, rt, tmp);
@@ -534,14 +558,13 @@ function createRenderer(canvas) {
       ctx.strokeStyle = GOLD_COL; ctx.lineWidth = 3; ctx.setLineDash([6, 5]); ctx.globalAlpha = 0.35 + 0.6 * pulse;
       ctx.beginPath(); ctx.arc(x, y + 2, half + 16 + 6 * pulse, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
     }
-    if (!ghost && a > 0.01) { slotNet[slot * 3] = 1; slotNet[slot * 3 + 1] = x; slotNet[slot * 3 + 2] = y; } else slotNet[slot * 3] = 0;
+    if (!ghost && a > 0.01) { slotNet[slot * 3] = isGold ? 2 : 1; slotNet[slot * 3 + 1] = x; slotNet[slot * 3 + 2] = y; } else slotNet[slot * 3] = 0;
   }
   function drawNet(slot, h) {                                                // in front of the balls so a ball drops "into" it
     if (!slotNet[slot * 3]) return;
-    var x = slotNet[slot * 3 + 1], y = slotNet[slot * 3 + 2], half = TIERS[h.tier].half, ln = half * 0.95;
-    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(x - half + 2, y + 2); ctx.lineTo(x - half * 0.55, y + ln); ctx.lineTo(x + half * 0.55, y + ln); ctx.lineTo(x + half - 2, y + 2); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x - half * 0.3, y + 2); ctx.lineTo(x - half * 0.2, y + ln); ctx.moveTo(x, y + 2); ctx.lineTo(x, y + ln); ctx.moveTo(x + half * 0.3, y + 2); ctx.lineTo(x + half * 0.2, y + ln); ctx.stroke();
+    var n = nets[slot];
+    ctx.strokeStyle = slotNet[slot * 3] === 2 ? NET_GOLD : NET_WHITE; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+    netBuild(slotNet[slot * 3 + 1], slotNet[slot * 3 + 2], TIERS[h.tier].half, n.sa, n.st, n.ja, n.jt); netStroke(ctx);
   }
 
   // G = {sim, fx, mySeat, aim, warnSlot, warnAt, recoil[], fade[], last[]}
@@ -836,14 +859,15 @@ function mount(container, opts) {
         x = tmp.x; y = tmp.y;
         var gold = ev.gold === 1, big = gold || ev.tier >= 2, hc = gold ? GOLD_COL : HOOP_COL[ev.tier], plain = !ev.light && !gold;
         fx.floater(x, y - 24, gold ? GOLD_COL : col, '+' + (plain ? T.pts : ev.pts), gold ? 'x' + C.GOLD_MULT : plain && ev.bonus > 0 ? '+' + ev.bonus : '', clamp(0.9 + ev.pts * 0.07, 0.9, 2.3));
-        fx.hoopFx(x, y, T.half, hc, 0.55); fx.fragments(x, y, T.half, hc); fx.ring(x, y, col, 150, 0.4);
+        fx.hoopFx(x, y, T.half, hc, 0.85); fx.fragments(x, y, T.half, hc); fx.ring(x, y, col, 150, 0.4);
         fx.confetti(x, y, col, gold ? 100 : CONF_T[ev.tier]);
         fx.shake(gold ? 8 : SHAKE_T[ev.tier]); fx.vignette(gold ? GOLD_COL : col, gold ? 0.42 : 0.26, gold ? 0.5 : 0.32);
         if (big) { fx.punch(gold || ev.tier === 3 ? 0.075 : 0.05, x, y, 0.2); fx.hitStop(60); }
         if (ev.seat === cfg.mySeat) vib(gold ? [30, 40, 30, 40, 60] : 30 + ev.tier * 10);
         break;
       }
-      case 'hoop': appear[ev.slot] = ev.appear; cc[ev.slot] = ev.c; break;
+      case 'hoop': appear[ev.slot] = ev.appear; cc[ev.slot] = ev.c; R.netReset(ev.slot); break;
+      case 'blocked': R.netSwish(ev.slot, 0.5); break;                          // a ball passing back through a hoop it already crossed still stirs the net
       case 'nudge':
         var p = w.st.balls[ev.a], q = w.st.balls[ev.b]; fx.flash((p.x + q.x) / 2, (p.y + q.y) / 2, 8, 0.14); fx.ring((p.x + q.x) / 2, (p.y + q.y) / 2, '#fff', 60, 0.22); break;
       case 'near':                                                            // only my own near-miss is shown, nobody else's
@@ -880,6 +904,11 @@ function mount(container, opts) {
           fx.spark(b.x, b.y, Math.atan2(dy, dx), 1.5, 2 + Math.min(6, Math.round(dv * 1.4)), 110 + dv * 28, '#FFF3C4');
           fx.ring(b.x, b.y, '#FFFFFF', 40 + dv * 10, 0.18); fx.flash(b.x, b.y, 4 + dv * 1.2, 0.1);
           if (dv > 4) fx.shake(1.5);
+          for (var hs = 0; hs < 4; hs++) {                                           // a rim hit (read-only): the ball is at a rim end of a live hoop
+            if (w.hOn[hs] !== 2) continue;
+            var hh = TIERS[st.hoops[hs].tier].half, ry = b.y - w.hy[hs], rd = BALL_R + C.RIM_R + 5, rx1 = b.x - (w.hx[hs] - hh), rx2 = b.x - (w.hx[hs] + hh);
+            if (ry * ry + rx1 * rx1 < rd * rd || ry * ry + rx2 * rx2 < rd * rd) R.netJig(hs, (dx > 0 ? -1 : 1) * Math.min(7, 2.5 + dv * 0.9));
+          }
         }
       }
       pon[i] = 1; pborn[i] = b.born; plu[i] = b.lightUntil; pvx[i] = b.vx; pvy[i] = b.vy;
@@ -901,6 +930,7 @@ function mount(container, opts) {
     var t2 = nowMs();
     fx.update(dt > 100 ? 0.1 : dt / 1000);
     for (var ri = 0; ri < cfg.n; ri++) { G.recoil[ri].age += fx.dtEff; if (G.fade[ri].l > 0) G.fade[ri].l -= fx.dtEff; }
+    R.netStep(fx.dtEff);
     input.refresh(); hud.update(sim); R.draw(G);
     var t3 = nowMs();
     if (!ended && sim.done()) finish();
