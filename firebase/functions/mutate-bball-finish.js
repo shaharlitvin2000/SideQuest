@@ -20,7 +20,9 @@ const NOCONSUME = "  let consumed = true;\n  if (false) await db.ref(`${SUB}/cfg
 // [label, from, to] (or [label, [[from, to], ...]] for several at once): exact substring replacements in index.js (each must occur exactly once)
 const M = [
   ['timing: the "not over yet" check removed',
-    "  if (Date.now() < G.endAt(cfg) + G.finishGraceMs) throw matchErr('failed-precondition', 'The match is not over yet');\n", ''],
+    "  if (early && allLeftAt(G, cfg, leaveSnap.val()) === null) throw matchErr('failed-precondition', 'The match is not over yet');\n", ''],
+  ['early end: allowed while a player is still in (leave records ignored)',
+    "  if (early && allLeftAt(G, cfg, leaveSnap.val()) === null) throw", "  if (early && false) throw"],
   ['timing: end = 0:00 (MATCH_TICKS) instead of the last simulated tick (END_TICK)',
     'endAt: (cfg) => cfg.t0 + BballCore.LEAD_MS + BballCore.END_TICK * BballCore.STEP_MS', 'endAt: (cfg) => cfg.t0 + BballCore.LEAD_MS + BballCore.MATCH_TICKS * BballCore.STEP_MS'],
   ['double finish: the early return on an existing result removed',
@@ -36,7 +38,7 @@ const M = [
   ['points: Hoops pays ROOM_GAME_WIN_POINTS',
     "type: 'bball', subtree: 'bball', resultField: 'bballResult', points: 0,", "type: 'bball', subtree: 'bball', resultField: 'bballResult', points: ROOM_GAME_WIN_POINTS,"],
   ['points: the unranked guard removed (winners go through the payout with +0)',
-    'const payable = G.points > 0 ? standings.winners.filter(uid => cfg.players[uid] && joined[uid]) : [];', 'const payable = standings.winners.filter(uid => cfg.players[uid] && joined[uid]);'],
+    'const payable = G.points > 0 && !noPay ? standings.winners.filter(uid => cfg.players[uid] && joined[uid]) : [];', 'const payable = standings.winners.filter(uid => cfg.players[uid] && joined[uid]);'],
   ['cfg: the ver check removed', 'return !!cfg && cfg.ver === BBALL_VER && ', 'return !!cfg && '],
   ['cfg: the n range check removed', ' && Number.isInteger(cfg.n) && cfg.n >= 2 && cfg.n <= 4 &&\n    !!cfg.players', ' &&\n    !!cfg.players'],
   ['replay: the stored inputs are not passed to the replay', 'players, in: sub.in || {}, l: sub.l || {}, hashMismatch });', 'players, in: {}, l: sub.l || {}, hashMismatch });'],

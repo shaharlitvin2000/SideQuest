@@ -547,6 +547,20 @@ img,video{max-width:100%}
 .dig-res-row b{font-weight:inherit;font-variant-numeric:tabular-nums;flex:none;min-width:3ch;text-align:right}
 .dig-res-row.win{font-weight:800}.dig-res-row.win u,.dig-res-row.win em{color:var(--green-ic);opacity:1}
 .dig-res-row.left{opacity:.45}
+/* a Dig / Hoops match in the room lobby: one card above the normal lobby (time left is the dominant element) */
+.room-live-bar{width:min(360px,100%);margin:4px auto 14px;padding:10px 14px 12px;background:rgba(255,255,255,.05);border-radius:var(--r)}
+.rlb-head{display:flex;align-items:center;gap:8px;font-size:13px}
+.rlb-head .ghb-icon{display:flex;align-items:center}
+.rlb-head b{font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rlb-head .ghb-live{display:flex;align-items:center;gap:4px;font-size:10px;font-weight:700;letter-spacing:.6px;color:var(--green-ic)}
+.rlb-head .ghb-dot{width:6px;height:6px;border-radius:50%;background:var(--green-ic);animation:ghbPulse 1.4s ease infinite}
+.rlb-time{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;min-width:3.2ch;text-align:right}
+.rlb-tag{font-size:12px;font-weight:700;opacity:.6}
+.rlb-x{width:30px;height:30px;margin:-4px -6px -4px 0;padding:0;border:0;background:none;color:inherit;opacity:.6;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.room-live-bar .rlb-rows{width:100%;margin-top:4px}
+.room-live-bar .dig-res-row{padding:7px 2px;font-size:14px}
+.room-live-bar .dig-res-row:last-child{border-bottom:0}
+.rlb-watch{width:100%;margin-top:8px;padding:10px;border:0;border-radius:var(--r);background:var(--dom);color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
 .room-panel{position:relative;width:100%;max-width:480px;margin:0 auto;height:100%;display:flex;flex-direction:column;overflow:hidden;animation:up .26s cubic-bezier(.4,0,.2,1);background:var(--bg)}
 .room-head{display:flex;align-items:center;gap:8px;padding:calc(11px + env(safe-area-inset-top, 0px)) 12px 11px;border-bottom:1px solid var(--border);flex-shrink:0;background:var(--bg)}
 .room-close,.room-head-sp{width:38px;height:38px;flex-shrink:0}
@@ -1978,6 +1992,17 @@ const israelHour = () => israelDate().getUTCHours();
     ar:{digLiveTime:'الوقت المتبقي',digLivePlaying:'يلعب',digLiveDone:'انتهى',digLiveLeft:'غادر',digLiveWait:'انتهى الوقت. نعدّ الألماس…',digLiveCheck:'ترتيب المباراة. ستظهر النتيجة المؤكدة هنا قريبًا.'},
     fr:{digLiveTime:'Temps restant',digLivePlaying:'En jeu',digLiveDone:'Terminé',digLiveLeft:'Parti',digLiveWait:'Temps écoulé. On compte les diamants…',digLiveCheck:'Classement de la partie. Le résultat confirmé arrive ici bientôt.'},
     pt:{digLiveTime:'Tempo restante',digLivePlaying:'Jogando',digLiveDone:'Terminou',digLiveLeft:'Saiu',digLiveWait:'Acabou o tempo. Contando os diamantes…',digLiveCheck:'Classificação da partida. O resultado confirmado aparece aqui em breve.'}
+  };
+  Object.keys(add).forEach(function(lang){
+    if(T[lang]) Object.assign(T[lang],add[lang]);
+  });
+})();
+
+// the live bar of a Dig / Hoops match in the room lobby (time left, scores, Watch); the rest fall back to English through _t()
+(function(){
+  var add={
+    en:{roomLiveWatch:'Watch',roomLiveFinal:'Final',roomLiveBusy:'A match is still running. Start the next game when it ends.',roomLiveWatching:'Watching',roomLiveOver:'Time is up'},
+    he:{roomLiveWatch:'צפייה',roomLiveFinal:'תוצאה',roomLiveBusy:'משחק עדיין רץ. אפשר להתחיל משחק חדש כשהוא ייגמר.',roomLiveWatching:'צופים',roomLiveOver:'הזמן נגמר'}
   };
   Object.keys(add).forEach(function(lang){
     if(T[lang]) Object.assign(T[lang],add[lang]);
@@ -4706,6 +4731,49 @@ function _roomGameHeaderBar(g){
   if(!g) return '';
   return '<div class="game-header-bar"><span class="ghb-icon">'+_roomGameIcon16(g.type)+'</span><span class="ghb-name">'+escHtml(_roomGameLabel(g.type))+'</span><span class="ghb-live"><span class="ghb-dot"></span>LIVE</span></div>';
 }
+// ── Dig / Hoops match in the room lobby: one bar above the normal lobby (no screen of its own). While it runs: game, LIVE, time left,
+// every seated player with live score (or 'left'), and Watch. Once finished: the server's final standings, closable (roomGameExitResult).
+// Filled by digLiveRender / bballLiveRender (live) or here from digResult / bballResult (final).
+function roomLiveBarHtml(g){
+  var fin=g.status==='finished';
+  return '<div class="room-live-bar"><div class="rlb-head"><span class="ghb-icon">'+_roomGameIcon16(g.type)+'</span><b>'+escHtml(_roomGameLabel(g.type))+'</b>'
+    +(fin?'<span class="rlb-tag">'+escHtml(_t('roomLiveFinal'))+'</span><button type="button" class="rlb-x" onclick="roomGameExitResult()" aria-label="'+escHtml(_t('roomGameBackToRoom'))+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'
+         :'<span class="ghb-live"><span class="ghb-dot"></span>LIVE</span><span class="rlb-time" id="rlb-time" dir="ltr"></span>')
+    +'</div><div class="dig-res rlb-rows" id="rlb-rows">'+(fin?roomLiveRowsHtml(roomLiveFinalRows(g)):'')+'</div>'
+    +(fin?'':'<button type="button" class="rlb-watch" onclick="roomLiveWatch()">'+_ic(_icEye,16)+' '+escHtml(_t('roomLiveWatch'))+'</button>')+'</div>';
+}
+// rows [{name, score (number or null), left, win}] in display order
+function roomLiveRowsHtml(rows){
+  return rows.map(function(r,i){
+    return '<div class="dig-res-row'+(r.win?' win':'')+(r.left?' left':'')+'"><em>'+((r.rank|0)||i+1)+'</em><span dir="auto">'+escHtml(r.name||_t('playerFallback'))+'</span>'
+      +(r.left?'<u>'+escHtml(_t('digLiveLeft'))+'</u>':r.win?'<u>'+escHtml(_t('digWinner'))+'</u>':'')+'<b>'+(r.score===null?'':(r.score|0))+'</b></div>';
+  }).join('');
+}
+function roomLiveFinalRows(g){
+  var r=(g.type==='dig'?g.digResult:g.bballResult)||{}, win=r.winners||[];
+  return (r.ranking||[]).map(function(x){ return {name:x.name,score:x.score,left:!!x.left,win:win.indexOf(x.uid)>=0,rank:x.rank}; });
+}
+// live: time left (ms, clamped at 0), seats ordered by score (then seat), 'left' from the leave records
+function roomLiveBarFill(cfg,msLeft,l,scores){
+  var te=document.getElementById('rlb-time'), re=document.getElementById('rlb-rows'); if(!te||!re) return;
+  var s=Math.ceil(Math.max(0,msLeft)/1000), t=msLeft>0?Math.floor(s/60)+':'+('0'+s%60).slice(-2):_t('roomLiveOver');
+  if(te.textContent!==t) te.textContent=t;
+  var rows=Object.keys(cfg.players).map(function(u){ return {uid:u,i:cfg.players[u].i,name:cfg.players[u].name||'',left:!!(l&&l[u]),score:scores&&typeof scores[u]==='number'?scores[u]:null}; })
+    .sort(function(a,b){ return (b.score||0)-(a.score||0)||a.i-b.i; });
+  var h=roomLiveRowsHtml(rows);
+  if(re._v!==h){ re._v=h; re.innerHTML=h; }
+}
+// pure: every seated player of this cfg has a leave record (nobody is left in the match)
+function roomLiveAllLeft(cfg,l){
+  var u=Object.keys((cfg&&cfg.players)||{});
+  return u.length>0&&u.every(function(x){ return !!(l&&l[x]); });
+}
+function roomLiveWatch(){
+  var g=_roomGame; if(!g||g.status!=='active') return;
+  if(g.type==='bball') bballWatch(g); else if(g.type==='dig') digWatch(g);
+}
+// the lobby shows a running Dig / Hoops match (or its final standings until closed) as the live bar
+function roomLiveMatch(g){ return !!g&&(g.type==='dig'||g.type==='bball')&&(g.status==='active'||(g.status==='finished'&&!_roomGameResultDismissed)); }
 var _roomGameSel='dig';
 // player range shown in every start sheet: mirrors what the code enforces -- the 2-player floor (roomGameHasPlayers at Start,
 // roomGameHostTransition after the auto-join), the join caps in roomGameAutoJoin, DIG_MAX_PLAYERS, and the RPS bracket limit
@@ -4762,6 +4830,7 @@ function roomGameHasPlayers(){
 }
 function roomGameStartSelected(){
   if(!_roomIsHost||!roomGameHasPlayers()) return;
+  if(_roomGame&&_roomGame.status==='active'&&(_roomGame.type==='dig'||_roomGame.type==='bball')){ toast(_t('roomLiveBusy')); return; }   // a new start would end the running match for its players
   var g=ROOM_GAMES.find(function(x){return x.id===_roomGameSel;});
   // RPS has its own player list: pre-tick the same people the other games would seat (everyone, or the host + invited), max 10
   if(_roomGameSel==='rps'){ _rpsSelectedPlayers={}; roomGameExpected(_roomPick,'rps',_roomMembersList,userUID).slice(0,10).forEach(function(m){ _rpsSelectedPlayers[m.uid]=true; }); }
@@ -5376,8 +5445,7 @@ var _roomGameRevealSeen=null,_roomGameRevealTimer=null;
 var ROOM_GAME_REVEAL_MS=9000;
 function roomGameMaybeReveal(g){
   if(!g||g.status!=='finished'||!g.finishedAt) return;
-  if(g.type==='dig'){ digMaybeReveal(g); return; }
-  if(g.type==='bball'){ bballMaybeReveal(g); return; }
+  if(g.type==='dig'||g.type==='bball') return;   // their final standings show in the lobby's live bar (roomLiveBarHtml)
   if(!g.winnerUid) return;
   if(g.type==='memory'){
     if(_roomGameRevealSeen===g.finishedAt) return;
@@ -8381,7 +8449,7 @@ function rpsRenderActive(g){
 // The result is the Cloud Function's (finishDigGame): it re-judges the stored events, writes games/current/digResult and pays every winner.
 var DIG_MAX_PLAYERS=8;
 var _digStartP=null;   // the host's cfg write: until the server has acknowledged it, the host's own copy of cfg.t0 is only a local estimate of the server time
-var _digLoadP=null,_dig=null,_digLaunching=null,_digDone=null,_digFin=null,_digFinTimer=0,_digStartBusy=false,_digRetries=0,_digSeat={key:null,ok:true};
+var _digLoadP=null,_dig=null,_digLaunching=null,_digDone=null,_digFin=null,_digFinTimer=0,_digStartBusy=false,_digRetries=0;
 function digLoad(){
   if(_digLoadP) return _digLoadP;
   var files=['/games/net-core.js','/games/dig-core.js','/games/dig.js','/games/dig-net.js'];
@@ -8472,6 +8540,7 @@ function digOnUpdate(g){
   if(g.status==='inviting'){ if(g.joined&&g.joined[userUID]) digWarm(); return; }   // a player still on the results screen is moved to the new match by roomGameAutoJoin
   if(g.status==='cancelled'){ if(_dig) digTeardown(); return; }
   if(g.status==='finished'){
+    if(_dig&&_dig.watch&&_dig.dn.clock()<_dig.cfg.t0+DigCore.LEAD_MS+DigCore.MATCH_SEC*1000){ digBackToRoom(); return; }   // ended early (everyone left): nothing left to watch
     if(_dig&&_dig.game&&g.digResult){ _dig.result=g.digResult; if(!_dig.official){ _dig.official=true; _dig.game.setOfficialResult(g.digResult); } else digRenderEnd(); }
     return;
   }
@@ -8488,7 +8557,7 @@ function digLaunch(g){
     var cfg=r[1].val();
     if(!cfg||!cfg.players) throw new Error('no cfg');
     _digRetries=0;
-    if(!cfg.players[userUID]){ _digDone=key; _digSeat={key:key,ok:false}; _roomGameLastRenderKey=''; roomGameRenderTab(); return; }   // joined, but past the 8 seats: watches
+    if(!cfg.players[userUID]){ _digDone=key; _roomGameLastRenderKey=''; roomGameRenderTab(); return; }   // joined, but past the 8 seats: the lobby's live bar (Watch)
     if(r[2].exists()){ _digDone=key; return; }   // I already left this match
     if(cfg.ver!==DigNet.VER){ _digDone=key; toast(_t('digUpdateApp')); return; }
     digBegin(g,cfg);
@@ -8522,8 +8591,33 @@ function digBegin(g,cfg){
 function digOverlay(run){
   var old=document.getElementById('dig-overlay'); if(old) old.remove();
   var el=document.createElement('div'); el.id='dig-overlay'; el.className='show';
-  el.innerHTML='<div id="dig-mount"></div><div class="dig-ov-end"><div class="dig-ov-pts"></div><div class="dig-ov-btns"></div></div>';
+  el.innerHTML='<div id="dig-mount"></div>'+(run.watch?'<button type="button" class="bball-exit" style="top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 8px)" onclick="digBackToRoom()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>':'')
+    +'<div class="dig-ov-end"><div class="dig-ov-pts"></div><div class="dig-ov-btns"></div></div>';
+  if(run.watch) el.querySelector('.bball-exit').setAttribute('aria-label',_t('roomGameBackToRoom'));
   document.body.appendChild(el); run.el=el;
+}
+// ── Watch: the match on screen without a seat (DigGame watch mode: every drill is remote, no input, no writes) ──
+function digWatch(g){
+  if(_dig||!_roomCode) return;
+  var code=_roomCode, key=g.startedAt;
+  Promise.all([digLoad(),db.ref('rooms/'+code+'/dig/cfg').once('value')]).then(function(r){
+    var cfg=r[1].val();
+    if(_dig||_roomCode!==code||!_roomGame||_roomGame.startedAt!==key||_roomGame.status!=='active'||!cfg||!cfg.players) return;
+    var players=Object.keys(cfg.players).map(function(u){ return {uid:u,idx:cfg.players[u].i,name:cfg.players[u].name||''}; }).sort(function(a,b){ return a.idx-b.idx; });
+    var dn=DigNet.create({db:db,ts:firebase.database.ServerValue.TIMESTAMP,roomCode:code,uid:userUID,t0:cfg.t0});
+    var run={key:key,code:code,cfg:cfg,dn:dn,game:null,result:null,official:false,el:null,dead:false,watch:true};
+    _dig=run;
+    return dn.ready(2500).then(function(){
+      if(run.dead) return;
+      digOverlay(run);
+      run.game=DigGame.start({
+        mode:'online',watch:true,net:dn.net,players:players,seed:cfg.seed,n:cfg.n,clock:dn.clock,t0:cfg.t0,
+        mount:run.el.querySelector('#dig-mount'),strings:Object.assign(digStrings(),{watching:_t('roomLiveWatching')}),
+        onNeedResult:function(){ digRequestFinish(code,key); },
+        onEnd:function(res){ run.result=res; run.official=true; digRenderEnd(); }
+      });
+    });
+  }).catch(function(e){ console.error('[Dig] watch failed',e); if(_dig&&_dig.watch) digDispose(_dig); toast(_t('digLoadFail')); });
 }
 function digDispose(run){
   if(!run) return;
@@ -8595,23 +8689,16 @@ function digRenderEnd(){
   end.classList.add('show');
 }
 function digBackToRoom(){
-  var run=_dig; if(run){ _digDone=run.key; digDispose(run); }
+  var run=_dig; if(run){ if(!run.watch) _digDone=run.key; digDispose(run); }
   _roomGameLastRenderKey=''; roomGameRenderTab();
 }
 function roomDigPlayAgain(){ if(!roomGameHasPlayers()) return; digBackToRoom(); roomDigStartConfirm(); }
-// ── the room panel: while the match runs, and the finished result ──
-// Live status for everyone in the room (left the match, finished, watching, never joined): the time left, who is still in
-// (rooms/<code>/dig/cfg players minus the dig/l leave records), then standings. finishDigGame turns down guest callers, so
-// games/current can stay 'active' until the server's 5-minute sweep: after the end this panel shows the standings judged
-// here by DigCore.resolveMatch on the stored match data (the same resolver and inputs the server uses), marked unconfirmed;
-// the server's digResult (status 'finished', mode 'result') replaces it.
-var _digLive=null;
-function digActiveHtml(g){
-  var watch=_digSeat.key===g.startedAt&&!_digSeat.ok;
-  return _roomGameHeaderBar(g)+'<div class="empty-sheet" id="dig-live-top"><div id="dig-live-main" dir="ltr" style="font-size:44px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums"></div>'
-    +'<div id="dig-live-sub" style="font-size:13px;opacity:.6;margin-top:4px"></div>'
-    +(watch?'<div style="font-size:13px;opacity:.8;margin-top:8px">'+escHtml(_t('digWatching'))+'</div>':'')+'</div><div id="dig-live-body"></div>';
-}
+// ── the room lobby while the match runs: the live bar (roomLiveBarHtml) ──
+// For everyone in the room who is not on the match screen (left the match, never seated, waiting): the time left, and the live
+// scores judged here every few seconds by DigCore.resolveMatch on the stored match data (the same resolver and inputs the server
+// uses); 'left' is the dig/l leave record. When every seated player has a leave record the match is over: ask finishDigGame at once
+// (it ends a match early when nobody is left in it). The server's digResult (status 'finished') then shows as the final standings.
+var _digLive=null, DIG_LIVE_SCORE_MS=3000;
 function digLiveStop(){
   var L=_digLive; if(!L) return; _digLive=null;
   clearInterval(L.tick); if(L.lRef) try{ L.lRef.off('value',L.lCb); }catch(e){}   // only this callback: the match itself listens there too
@@ -8620,31 +8707,23 @@ function digLiveStart(g){
   var code=_roomCode, key=g.startedAt;
   if(_digLive&&_digLive.key===key&&_digLive.code===code) return;
   digLiveStop();
-  var L=_digLive={key:key,code:code,cfg:null,endAt:0,l:{},off:0,tick:0,lRef:null,lCb:null,loading:false,res:null,busy:false,retryAt:0};
+  var L=_digLive={key:key,code:code,cfg:null,endAt:0,l:{},off:0,tick:0,lRef:null,lCb:null,loading:false,scores:null,scoreAt:0,busy:false,retryAt:0};
   L.tick=setInterval(function(){ if(_digLive!==L) return; if(_roomCode!==code){ digLiveStop(); return; } digLiveRender(); },1000);
   digLiveLoad(L);
 }
 function digLiveLoad(L){
   if(L.loading||L.cfg||Date.now()<L.retryAt) return;
   L.loading=true;
-  var base='rooms/'+L.code+'/dig/';
-  Promise.all([digLoad(),db.ref(base+'cfg').once('value'),db.ref('.info/serverTimeOffset').once('value')]).then(function(r){
+  var base='rooms/'+L.code+'/dig/', acked=(_roomIsHost&&_digStartP)?_digStartP.catch(function(){}):Promise.resolve();   // the host's own cfg.t0 is a local estimate until the server's is in
+  acked.then(function(){ return Promise.all([digLoad(),db.ref(base+'cfg').once('value'),db.ref('.info/serverTimeOffset').once('value')]); }).then(function(r){
     if(_digLive!==L) return;
     var cfg=r[1].val(); L.off=r[2].val()||0;
     if(!cfg||!cfg.players||typeof cfg.t0!=='number'){ L.retryAt=Date.now()+5000; return; }
     L.cfg=cfg; L.endAt=cfg.t0+DigCore.LEAD_MS+DigCore.MATCH_SEC*1000;
-    L.lRef=db.ref(base+'l'); L.lCb=function(s){ if(_digLive!==L) return; L.l=s.val()||{}; digLiveRender(); };
+    L.lRef=db.ref(base+'l'); L.lCb=function(s){ if(_digLive!==L) return; L.l=s.val()||{}; if(roomLiveAllLeft(L.cfg,L.l)) digRequestFinish(L.code,L.key); digLiveRender(); };
     L.lRef.on('value',L.lCb);
     digLiveRender();
   }).catch(function(e){ console.error('[Dig] live status failed',e); L.retryAt=Date.now()+5000; }).then(function(){ L.loading=false; });
-}
-// pure: what the panel shows at server time `now`. players = cfg seats (or the joined list before cfg is known)
-function digLiveState(cfg,endAt,l,joined,now,res){
-  var rows=[], over=!!cfg&&now>=endAt;
-  if(cfg) Object.keys(cfg.players).map(function(u){ return {uid:u,i:cfg.players[u].i,name:cfg.players[u].name||''}; })
-    .sort(function(a,b){ return a.i-b.i; }).forEach(function(p){ rows.push({uid:p.uid,name:p.name,out:!!(l&&l[p.uid])}); });
-  else Object.keys(joined||{}).forEach(function(u){ rows.push({uid:u,name:(joined[u]&&joined[u].name)||'',out:false}); });
-  return {known:!!cfg,over:over,msLeft:cfg?Math.max(0,Math.min(endAt-now,DigCore.MATCH_SEC*1000)):null,rows:rows,res:over?res:null};
 }
 // pure: the standings from the stored match data, judged exactly as finishDigGame does (one seat per index, lowest uid wins a duplicate)
 function digLiveResolve(d){
@@ -8654,66 +8733,25 @@ function digLiveResolve(d){
   var r=DigCore.resolveMatch({seed:cfg.seed,n:cfg.n,t0:cfg.t0,leadMs:DigCore.LEAD_MS,players:Object.keys(byIdx).map(function(i){ return {uid:byIdx[i],idx:+i}; }),c:d.c||{},o:d.o||{},e:d.e||{},l:d.l||{},p:p});
   return {ranking:r.ranking.map(function(x){ return {uid:x.uid,name:(cfg.players[x.uid]&&cfg.players[x.uid].name)||'',score:x.score,left:!!x.left,rank:x.rank}; }),winners:r.winners.slice(),unofficial:true};
 }
-function digLiveProvisional(L){
-  if(L.busy||L.res||Date.now()<L.retryAt) return;
-  if(_dig&&_dig.key===L.key) return;   // still on the match screen, which shows its own standings
-  L.busy=true;
+// the live scores: the stored match data judged by the resolver every DIG_LIVE_SCORE_MS (uid -> diamonds)
+function digLiveScores(L){
+  if(L.busy||Date.now()<L.retryAt||Date.now()-L.scoreAt<DIG_LIVE_SCORE_MS) return;
+  L.busy=true; L.scoreAt=Date.now();
   db.ref('rooms/'+L.code+'/dig').once('value').then(function(s){
     if(_digLive!==L) return;
     var d=s.val();
     if(!d||!d.cfg||d.cfg.t0!==L.cfg.t0||d.cfg.seed!==L.cfg.seed){ L.retryAt=Date.now()+5000; return; }   // already judged (status 'finished' follows) or cleared
-    L.res=digLiveResolve(d); digLiveRender();
-  }).catch(function(e){ console.error('[Dig] standings failed',e); L.retryAt=Date.now()+5000; }).then(function(){ L.busy=false; });
+    var sc={}; digLiveResolve(d).ranking.forEach(function(r){ sc[r.uid]=r.score; });
+    L.scores=sc; digLiveRender();
+  }).catch(function(e){ console.error('[Dig] live scores failed',e); L.retryAt=Date.now()+5000; }).then(function(){ L.busy=false; });
 }
-function digLiveSet(el,h){ if(el&&el._v!==h){ el._v=h; el.innerHTML=h; } }
 function digLiveRender(){
   var L=_digLive, g=_roomGame; if(!L||!g||g.startedAt!==L.key) return;
-  var top=document.getElementById('dig-live-top'), main=document.getElementById('dig-live-main'), sub=document.getElementById('dig-live-sub'), body=document.getElementById('dig-live-body');
-  if(!top||!main||!sub||!body) return;
-  if(!L.cfg) digLiveLoad(L);
+  if(!document.getElementById('rlb-rows')) return;
+  if(!L.cfg){ digLiveLoad(L); return; }
   var now=Date.now()+L.off;
-  if(L.cfg&&now>=L.endAt+DigCore.END_GRACE_MS+500) digLiveProvisional(L);   // the rules take match writes until end + 1.5 s
-  var st=digLiveState(L.cfg,L.endAt,L.l,g.joined,now,L.res);
-  if(st.res){
-    top.style.display='none';
-    digLiveSet(body,digResultHtml({digResult:st.res})+'<div style="font-size:13px;opacity:.6;text-align:center;margin-top:10px">'+escHtml(_t('digLiveCheck'))+'</div>'
-      +(_roomIsHost?'<div class="room-draw-submit-row" style="margin-top:12px"><button class="room-sheet-save" onclick="roomDigStartConfirm()">'+escHtml(_t('digAgain'))+'</button></div>':''));
-    return;
-  }
-  top.style.display='';
-  var s=st.msLeft===null?0:Math.ceil(st.msLeft/1000);
-  digLiveSet(main,st.known?Math.floor(s/60)+':'+('0'+s%60).slice(-2):'');
-  digLiveSet(sub,st.known?escHtml(_t(st.over?'digLiveWait':'digLiveTime')):'');
-  digLiveSet(body,'<div class="dig-res">'+st.rows.map(function(r){
-    return '<div class="dig-res-row'+(r.out?' left':'')+'"><span dir="auto">'+escHtml(r.name||_t('playerFallback'))+'</span>'+(st.known?'<u>'+escHtml(_t(r.out?'digLiveLeft':st.over?'digLiveDone':'digLivePlaying'))+'</u>':'')+'</div>';
-  }).join('')+'</div>');
-}
-// the result card of a server-judged room match (r = digResult / bballResult); the three keys are the game's own name, "winner" and "left" labels
-function roomMatchResultHtml(r,nameKey,winKey,leftKey){
-  r=r||{}; var rows=r.ranking||[], win=r.winners||[], byU={};
-  rows.forEach(function(x){ byU[x.uid]=x; });
-  var h='<div class="potato-arena"><div class="game-result-trophy">'+_ic(_icTrophy,44)+'</div>';
-  h+=win.length?'<div class="potato-status" style="background:rgba(46,204,113,.15);color:var(--green-ic)">'+win.map(function(u){ return escHtml((byU[u]&&byU[u].name)||_t('playerFallback')); }).join(', ')+'</div>'
-    :'<div class="potato-status">'+escHtml(_t(nameKey))+'</div>';
-  h+='<div class="dig-res">'+rows.map(function(x,i){
-    var w=win.indexOf(x.uid)>=0;
-    return '<div class="dig-res-row'+(w?' win':'')+(x.left?' left':'')+'"><em>'+(x.rank||i+1)+'</em><span dir="auto">'+escHtml(x.name||_t('playerFallback'))+'</span>'+(w?'<u>'+escHtml(_t(winKey))+'</u>':x.left?'<u>'+escHtml(_t(leftKey))+'</u>':'')+'<b>'+(x.score|0)+'</b></div>';
-  }).join('')+'</div></div>';
-  return h;
-}
-function digResultHtml(g){ return roomMatchResultHtml(g.digResult,'roomGameDigName','digWinner','digLeft'); }
-function digMaybeReveal(g){
-  var r=g.digResult; if(!r||!r.winners||!r.winners.length) return;
-  if(_roomGameRevealSeen===g.finishedAt) return;
-  _roomGameRevealSeen=g.finishedAt;
-  if(Date.now()-g.finishedAt>60000) return;
-  var byU={}; (r.ranking||[]).forEach(function(x){ byU[x.uid]=x; });
-  var img=document.getElementById('room-game-reveal-img'); if(img) img.style.display='none';
-  var nm=document.getElementById('room-game-reveal-name'); if(nm) nm.innerHTML=_ic(_icTrophy,16)+' '+escHtml(r.winners.map(function(u){ return (byU[u]&&byU[u].name)||_t('playerFallback'); }).join(', '));
-  var sc=document.getElementById('room-game-reveal-score'); if(sc) sc.textContent=byU[r.winners[0]]?String(byU[r.winners[0]].score):'';
-  var tp=document.getElementById('room-game-reveal-topic'); if(tp) tp.textContent=_t('roomGameDigName');
-  var el=document.getElementById('room-game-reveal'); if(el) el.classList.add('show');
-  clearTimeout(_roomGameRevealTimer); _roomGameRevealTimer=setTimeout(function(){ roomGameHideReveal(); },ROOM_GAME_REVEAL_MS);
+  if(!(_dig&&_dig.key===L.key&&!_dig.watch)) digLiveScores(L);   // a player on the match screen sees its own scoreboard
+  roomLiveBarFill(L.cfg,Math.min(L.endAt-now,DigCore.MATCH_SEC*1000),L.l,L.scores);
 }
 // ═══════════════════════════ END DIG (online) ═════════════════════════════
 
@@ -8724,7 +8762,7 @@ function digMaybeReveal(g){
 // launches, writes games/current/bballResult and deletes rooms/<code>/bball and games/current/joined. Hoops is unranked: no points.
 var BBALL_MAX_PLAYERS=4;
 var _bballStartP=null;   // the host's cfg write: until the server has acknowledged it, the host's own copy of cfg.t0 is only a local estimate of the server time (a few ms off), and t0 seeds the match
-var _bballLoadP=null,_bball=null,_bballLaunching=null,_bballDone=null,_bballStartBusy=false,_bballRetries=0,_bballSeat={key:null,ok:true};
+var _bballLoadP=null,_bball=null,_bballLaunching=null,_bballDone=null,_bballStartBusy=false,_bballRetries=0;
 function bballLoad(){
   if(!BBALL_ON) return Promise.reject(new Error('hoops off'));
   if(_bballLoadP) return _bballLoadP;
@@ -8812,6 +8850,7 @@ function bballOnUpdate(g){
   if(g.status==='inviting'){ if(g.joined&&g.joined[userUID]) bballWarm(); return; }   // a player still on the results screen is moved to the new match by roomGameAutoJoin
   if(g.status==='cancelled'){ if(_bball) bballTeardown(); return; }
   if(g.status==='finished'){
+    if(_bball&&_bball.watch&&_bball.bn.clock()<_bball.cfg.t0+BballCore.LEAD_MS+BballCore.MATCH_TICKS*BballCore.STEP_MS){ bballBackToRoom(); return; }   // ended early (everyone left): nothing left to watch
     if(_bball&&g.bballResult){ _bball.result=g.bballResult; if(_bball.ended) bballRenderEnd(); }
     return;
   }
@@ -8828,7 +8867,7 @@ function bballLaunch(g){
     var cfg=r[1].val();
     if(!cfg||!cfg.players) throw new Error('no cfg');
     _bballRetries=0;
-    if(!cfg.players[userUID]){ _bballDone=key; _bballSeat={key:key,ok:false}; _roomGameLastRenderKey=''; roomGameRenderTab(); return; }   // joined, but past the 4 seats: watches
+    if(!cfg.players[userUID]){ _bballDone=key; _roomGameLastRenderKey=''; roomGameRenderTab(); return; }   // joined, but past the 4 seats: the lobby's live bar (Watch)
     if(r[2].exists()){ _bballDone=key; return; }   // I already left this match
     if(cfg.ver!==BballNet.VER){ _bballDone=key; toast(_t('bballUpdateApp')); return; }
     bballBegin(g,cfg);
@@ -8868,7 +8907,7 @@ function bballOverlay(run){
   el.querySelector('.bball-exit').setAttribute('aria-label',_t('bballLeave'));
   document.body.appendChild(el); run.el=el;
 }
-function bballExitClick(){ showConfirm({title:_t('bballLeaveQ'),confirmLabel:_t('bballLeave'),danger:true,onConfirm:bballBackToRoom}); }
+function bballExitClick(){ if(_bball&&_bball.watch){ bballBackToRoom(); return; } showConfirm({title:_t('bballLeaveQ'),confirmLabel:_t('bballLeave'),danger:true,onConfirm:bballBackToRoom}); }
 function bballDispose(run){
   if(!run) return;
   run.dead=true; clearTimeout(run.againT);
@@ -8895,22 +8934,34 @@ function bballRenderEnd(){
   end.classList.add('show');
 }
 function bballBackToRoom(){
-  var run=_bball; if(run){ _bballDone=run.key; bballDispose(run); }
+  var run=_bball; if(run){ if(!run.watch) _bballDone=run.key; bballDispose(run); }
   _roomGameLastRenderKey=''; roomGameRenderTab();
 }
 function roomBballPlayAgain(){ if(!roomGameHasPlayers()) return; bballBackToRoom(); roomBballStartConfirm(); }
-// ── the room panel while the match runs (for everyone who is not on the match screen): time left and who is still in. The result is the server's
-// bballResult (status 'finished'); there is no provisional standings here.
+// ── the room lobby while the match runs: the live bar (roomLiveBarHtml) for everyone who is not on the match screen. The time left, and the
+// live scores of a headless replay: the same simulation (Bball.createSim + attachNet, no seat, no drawing) every phone runs, fed by the stored
+// launches. When every seated player has a leave record, ask finishBballGame at once (it ends a match early when nobody is left in it).
 var _bballLive=null;
-function bballActiveHtml(g){
-  var watch=_bballSeat.key===g.startedAt&&!_bballSeat.ok;
-  return _roomGameHeaderBar(g)+'<div class="empty-sheet" id="bball-live-top"><div id="bball-live-main" dir="ltr" style="font-size:44px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums"></div>'
-    +'<div id="bball-live-sub" style="font-size:13px;opacity:.6;margin-top:4px"></div>'
-    +(watch?'<div style="font-size:13px;opacity:.8;margin-top:8px">'+escHtml(_t('bballWatching'))+'</div>':'')+'</div><div id="bball-live-body"></div>';
-}
 function bballLiveStop(){
   var L=_bballLive; if(!L) return; _bballLive=null;
   clearInterval(L.tick); if(L.lRef) try{ L.lRef.off('value',L.lCb); }catch(e){}   // only this callback: the match itself listens there too
+  if(L.link) L.link.detach(); if(L.bn) try{ L.bn.close(); }catch(e){}
+  if(L.finReq) L.finReq.cancel();
+}
+// the headless replay, advanced to the server clock (catch-up included); scores by seat
+function bballLiveStep(L){
+  if(!L.cfg||_bballLive!==L) return;
+  if(!L.sim){
+    var cfg=L.cfg, pl=Object.keys(cfg.players).map(function(u){ return {uid:u,idx:cfg.players[u].i}; });
+    L.bn=BballNet.create({db:db,ts:firebase.database.ServerValue.TIMESTAMP,roomCode:L.code,uid:userUID,t0:cfg.t0});
+    L.sim=Bball.createSim({n:cfg.n,t0:cfg.t0,seed:cfg.seed,players:pl,clock:L.bn.clock});
+    L.link=Bball.attachNet(L.sim,L.bn.net,userUID,-1);
+    // catch up only once the stored launches are in: the sim keeps 60 s of rollback snapshots, so a launch delivered after a catch-up past it would be lost
+    var b='rooms/'+L.code+'/bball/';
+    Promise.all([db.ref(b+'in').once('value'),db.ref(b+'l').once('value')]).catch(function(){}).then(function(){ L.inReady=true; });
+  }
+  if(!L.inReady) return;
+  for(var i=0;i<300&&!L.sim.done()&&(L.sim.world.st.tick+1)*BballCore.STEP_MS<=L.bn.clock()-L.sim.base;i++) L.sim.advance(0);   // advance() runs at most 64 ticks a call
 }
 function bballLiveStart(g){
   var code=_roomCode, key=g.startedAt;
@@ -8923,48 +8974,54 @@ function bballLiveStart(g){
 function bballLiveLoad(L){
   if(L.loading||L.cfg||Date.now()<L.retryAt) return;
   L.loading=true;
-  var base='rooms/'+L.code+'/bball/';
-  Promise.all([bballLoad(),db.ref(base+'cfg').once('value'),db.ref('.info/serverTimeOffset').once('value')]).then(function(r){
+  var base='rooms/'+L.code+'/bball/', acked=(_roomIsHost&&_bballStartP)?_bballStartP.catch(function(){}):Promise.resolve();   // the host's own cfg.t0 is a local estimate until the server's is in
+  acked.then(function(){ return Promise.all([bballLoad(),db.ref(base+'cfg').once('value'),db.ref('.info/serverTimeOffset').once('value')]); }).then(function(r){
     if(_bballLive!==L) return;
     var cfg=r[1].val(); L.off=r[2].val()||0;
     if(!cfg||!cfg.players||typeof cfg.t0!=='number'){ L.retryAt=Date.now()+5000; return; }
     L.cfg=cfg; L.endAt=cfg.t0+BballCore.LEAD_MS+BballCore.MATCH_TICKS*BballCore.STEP_MS;   // 0:00 on the match clock (the buzzer tail is not shown)
-    L.lRef=db.ref(base+'l'); L.lCb=function(s){ if(_bballLive!==L) return; L.l=s.val()||{}; bballLiveRender(); };
+    L.lRef=db.ref(base+'l'); L.lCb=function(s){
+      if(_bballLive!==L) return; L.l=s.val()||{};
+      if(!L.finReq&&roomLiveAllLeft(L.cfg,L.l)) L.finReq=BballNet.requestFinish({call:bballFinishCall(),roomCode:L.code,onResult:function(){},onFail:function(){}});   // nobody left in the match
+      bballLiveRender();
+    };
     L.lRef.on('value',L.lCb);
     bballLiveRender();
   }).catch(function(e){ console.error('[Hoops] live status failed',e); L.retryAt=Date.now()+5000; }).then(function(){ L.loading=false; });
 }
-function bballLiveSet(el,h){ if(el&&el._v!==h){ el._v=h; el.innerHTML=h; } }
 function bballLiveRender(){
   var L=_bballLive, g=_roomGame; if(!L||!g||g.startedAt!==L.key) return;
-  var main=document.getElementById('bball-live-main'), sub=document.getElementById('bball-live-sub'), body=document.getElementById('bball-live-body');
-  if(!main||!sub||!body) return;
-  if(!L.cfg) bballLiveLoad(L);
-  var cfg=L.cfg, now=Date.now()+L.off, rows=[], over=false, msLeft=0;
-  if(cfg){
-    over=now>=L.endAt; msLeft=Math.max(0,Math.min(L.endAt-now,BballCore.MATCH_TICKS*BballCore.STEP_MS));
-    Object.keys(cfg.players).map(function(u){ return {uid:u,i:cfg.players[u].i,name:cfg.players[u].name||''}; })
-      .sort(function(a,b){ return a.i-b.i; }).forEach(function(p){ rows.push({name:p.name,out:!!(L.l&&L.l[p.uid])}); });
-  } else Object.keys(g.joined||{}).forEach(function(u){ rows.push({name:(g.joined[u]&&g.joined[u].name)||'',out:false}); });
-  var s=Math.ceil(msLeft/1000);
-  bballLiveSet(main,cfg?Math.floor(s/60)+':'+('0'+s%60).slice(-2):'');
-  bballLiveSet(sub,cfg?escHtml(_t(over?'bballLiveWait':'bballLiveTime')):'');
-  bballLiveSet(body,'<div class="dig-res">'+rows.map(function(r){
-    return '<div class="dig-res-row'+(r.out?' left':'')+'"><span dir="auto">'+escHtml(r.name||_t('playerFallback'))+'</span>'+(cfg&&(r.out||!over)?'<u>'+escHtml(_t(r.out?'bballLiveLeft':'bballLivePlaying'))+'</u>':'')+'</div>';
-  }).join('')+'</div>');
+  if(!document.getElementById('rlb-rows')) return;
+  if(!L.cfg){ bballLiveLoad(L); return; }
+  var sc=null;
+  if(!(_bball&&_bball.key===L.key&&!_bball.watch)){   // a player on the match screen sees its own scoreboard
+    try{ bballLiveStep(L); }catch(e){ console.error('[Hoops] live replay failed',e); }
+    if(L.sim){ sc={}; Object.keys(L.cfg.players).forEach(function(u){ var p=L.sim.world.st.pl[L.cfg.players[u].i]; sc[u]=p?p.score:0; }); }
+  }
+  roomLiveBarFill(L.cfg,Math.min(L.endAt-(Date.now()+L.off),BballCore.MATCH_TICKS*BballCore.STEP_MS),L.l,sc);
 }
-function bballMaybeReveal(g){
-  var r=g.bballResult; if(!r||!r.winners||!r.winners.length) return;
-  if(_roomGameRevealSeen===g.finishedAt) return;
-  _roomGameRevealSeen=g.finishedAt;
-  if(Date.now()-g.finishedAt>60000) return;
-  var byU={}; (r.ranking||[]).forEach(function(x){ byU[x.uid]=x; });
-  var img=document.getElementById('room-game-reveal-img'); if(img) img.style.display='none';
-  var nm=document.getElementById('room-game-reveal-name'); if(nm) nm.innerHTML=_ic(_icTrophy,16)+' '+escHtml(r.winners.map(function(u){ return (byU[u]&&byU[u].name)||_t('playerFallback'); }).join(', '));
-  var sc=document.getElementById('room-game-reveal-score'); if(sc) sc.textContent=byU[r.winners[0]]?String(byU[r.winners[0]].score):'';
-  var tp=document.getElementById('room-game-reveal-topic'); if(tp) tp.textContent=_t('roomGameBballName');
-  var el=document.getElementById('room-game-reveal'); if(el) el.classList.add('show');
-  clearTimeout(_roomGameRevealTimer); _roomGameRevealTimer=setTimeout(function(){ roomGameHideReveal(); },ROOM_GAME_REVEAL_MS);
+// ── Watch: the match on screen without a seat (Bball.mount with no seat of mine: no aiming, no writes) ──
+function bballWatch(g){
+  if(_bball||!_roomCode) return;
+  var code=_roomCode, key=g.startedAt;
+  Promise.all([bballLoad(),db.ref('rooms/'+code+'/bball/cfg').once('value')]).then(function(r){
+    var cfg=r[1].val();
+    if(_bball||_roomCode!==code||!_roomGame||_roomGame.startedAt!==key||_roomGame.status!=='active'||!cfg||!cfg.players) return;
+    var players=Object.keys(cfg.players).map(function(u){ return {uid:u,idx:cfg.players[u].i,name:cfg.players[u].name||''}; });
+    var bn=BballNet.create({db:db,ts:firebase.database.ServerValue.TIMESTAMP,roomCode:code,uid:userUID,t0:cfg.t0});
+    var run={key:key,code:code,cfg:cfg,bn:bn,h:null,result:null,ended:false,el:null,dead:false,watch:true};
+    _bball=run;
+    return bn.ready(2500).then(function(){
+      if(run.dead) return;
+      bballOverlay(run);
+      run.h=Bball.mount(run.el.querySelector('#bball-mount'),{
+        online:{net:bn.net,clock:bn.clock,myUid:'watch',players:players,roomCode:code,finish:bballFinishCall()},   // a uid no seat has: mySeat -1
+        seed:cfg.seed,t0:cfg.t0,n:cfg.n,strings:bballStrings(),
+        onEnd:function(){ run.ended=true; bballRenderEnd(); },
+        onOfficial:function(res){ run.result=res; bballRenderEnd(); }
+      });
+    });
+  }).catch(function(e){ console.error('[Hoops] watch failed',e); if(_bball&&_bball.watch) bballDispose(_bball); toast(_t('bballLoadFail')); });
 }
 // ═══════════════════════════ END HOOPS (online) ═════════════════════════════
 
@@ -8975,13 +9032,12 @@ function roomGameRenderTab(){
   var iRemoved=!!(g&&g.removed&&userUID&&g.removed[userUID]);
   var iSubmitted=!!(g&&g.drawings&&userUID&&g.drawings[userUID]);
   var mode,key;
-  if(!g||g.status==='cancelled'||_roomGameResultDismissed||(g.status==='finished'&&!g.winnerUid&&!g.memory&&g.type!=='wyr'&&g.type!=='nhie'&&g.type!=='ttal'&&g.type!=='rps'&&g.type!=='dig'&&g.type!=='bball')){ mode='idle'; key='idle:'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
+  if(roomLiveMatch(g)){ mode='match-live'; key='live:'+g.type+':'+g.status+':'+g.startedAt+':'+(g.finishedAt||'')+':'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
+  else if(!g||g.status==='cancelled'||_roomGameResultDismissed||(g.status==='finished'&&!g.winnerUid&&!g.memory&&g.type!=='wyr'&&g.type!=='nhie'&&g.type!=='ttal'&&g.type!=='rps'&&g.type!=='dig'&&g.type!=='bball')){ mode='idle'; key='idle:'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
   // The reveal overlay is a few seconds; this keeps the result on the Games tab itself until the
   // host starts the next game, so anyone arriving late can still see who won and what they drew.
   else if(g.status==='finished'){ mode='result'; key='result:'+g.finishedAt+':'+(g.winnerUid||'')+':'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
   else if(g.status==='inviting'){ mode='inviting'; key='inviting:'+g.startedAt+':'+Object.keys(g.joined||{}).length+':'+_roomMembersN; }
-  else if(g.status==='active'&&g.type==='dig'){ mode='dig-active'; key='dig:'+g.startedAt+':'+Object.keys(g.joined||{}).length; }
-  else if(g.status==='active'&&g.type==='bball'){ mode='bball-active'; key='bball:'+g.startedAt+':'+Object.keys(g.joined||{}).length; }
   else if(g.status==='active'&&g.type==='memory'){
     var _mem=g.memory||{};
     mode='memory-active'; key='memory:'+g.startedAt+':'+(_mem.v===1?1:0);
@@ -9014,8 +9070,7 @@ function roomGameRenderTab(){
     else if(mode==='nhie-active'){}
     else if(mode==='ttal-active'){}
     else if(mode==='rps-active'){}
-    else if(mode==='dig-active'){}
-    else if(mode==='bball-active'){}
+    else if(mode==='match-live'){}
     else roomGamePlayersRefresh(g);
     return;
   }
@@ -9023,8 +9078,9 @@ function roomGameRenderTab(){
   if(mode!=='result') _gameResultSounded=false;
   if(mode!=='memory-active') memoryStop();
   if(mode!=='rps-active') rpsStopTimer();
-  if(mode!=='dig-active') digLiveStop();
-  if(mode!=='bball-active') bballLiveStop();
+  var liveOn=mode==='match-live'&&g.status==='active';
+  if(!(liveOn&&g.type==='dig')) digLiveStop();
+  if(!(liveOn&&g.type==='bball')) bballLiveStop();
   var _gameFs=mode==='drawing'||mode==='memory-active'||mode==='wyr-active'||mode==='nhie-active'||mode==='ttal-active'||mode==='rps-active'||mode==='scoring-host'||mode==='scoring-wait'||mode==='result';
   panel.classList.toggle('game-active',_gameFs);
   panel.classList.toggle('game-drawing',mode==='drawing');
@@ -9042,12 +9098,17 @@ function roomGameRenderTab(){
   var activePlayers=joinedArr.filter(function(p){return !removed[p.uid];});
   var namesStr=activePlayers.map(function(p){return escHtml(p.name||_t('playerFallback'));}).join(', ');
 
+  var idleHtml=function(){
+    return _roomIsHost
+      ?'<div class="room-game-select"><div class="room-game-select-title">'+_t('roomGameChoose')+'</div>'+roomGameGridHtml()+'<div class="room-game-select-sub">'+_t('roomGameIdleSub')+'</div></div>'+roomGamePrevTableHtml()
+      :'<div class="room-game-select"><div class="room-game-select-title">'+_ic(_icGamepad,16)+' '+_t('roomGameWaitingHost')+'</div>'+roomGameGridHtml()+'</div>'+roomGamePrevTableHtml();
+  };
   if(mode==='idle'){
-    if(_roomIsHost){
-      panel.innerHTML='<div class="room-game-select"><div class="room-game-select-title">'+_t('roomGameChoose')+'</div>'+roomGameGridHtml()+'<div class="room-game-select-sub">'+_t('roomGameIdleSub')+'</div></div>'+roomGamePrevTableHtml();
-    } else {
-      panel.innerHTML='<div class="room-game-select"><div class="room-game-select-title">'+_ic(_icGamepad,16)+' '+_t('roomGameWaitingHost')+'</div>'+roomGameGridHtml()+'</div>'+roomGamePrevTableHtml();
-    }
+    panel.innerHTML=idleHtml();
+  } else if(mode==='match-live'){   // the normal lobby with the match's live bar (or final standings) on top
+    panel.innerHTML=roomLiveBarHtml(g)+idleHtml();
+    if(liveOn&&g.type==='dig'){ digLiveStart(g); digLiveRender(); }
+    else if(liveOn){ bballLiveStart(g); bballLiveRender(); }
   } else if(mode==='result'){
     if(!_gameResultSounded){ _gameResultSounded=true; _roomGameResultShownAt=Date.now(); if(g.winnerUid){ sfx('win'); haptic('win'); juiceConfetti(); } }
     var resultHtml='';
@@ -9069,10 +9130,6 @@ function roomGameRenderTab(){
       resultHtml='<div class="potato-arena"><div style="font-size:40px;text-align:center;margin:12px 0 6px">🤥</div>'
         +'<div class="potato-status" style="background:rgba(255,255,255,.08);color:var(--muted)">'+_t('roomGameTtalName')+'</div>'
         +'<div class="potato-status" style="font-size:14px;opacity:.55">'+(_t('roomGamePartyDone')||'Good game!')+'</div></div>';
-    } else if(g.type==='dig'){
-      resultHtml=digResultHtml(g);
-    } else if(g.type==='bball'){
-      resultHtml=roomMatchResultHtml(g.bballResult,'roomGameBballName','bballWinner','bballLiveLeft');
     } else if(g.type==='rps'){
       rpsStopTimer();
       if(g.winnerUid){
@@ -9157,12 +9214,6 @@ function roomGameRenderTab(){
   } else if(mode==='ttal-active'){
     panel.innerHTML=_roomGameHeaderBar(g)+voiceBarHtml()+ttalRenderPhase(g)
       +(_roomIsHost?'<div class="room-draw-submit-row"><button class="room-sheet-cancel is-danger" onclick="roomGameEndGame(this)">'+_t('roomGameEndGame')+'</button></div>':'');
-  } else if(mode==='dig-active'){
-    panel.innerHTML=digActiveHtml(g);
-    digLiveStart(g); digLiveRender();
-  } else if(mode==='bball-active'){
-    panel.innerHTML=bballActiveHtml(g);
-    bballLiveStart(g); bballLiveRender();
   } else if(mode==='rps-active'){
     panel.innerHTML=_roomGameHeaderBar(g)+voiceBarHtml()+rpsRenderActive(g)
       +(_roomIsHost?'<div class="room-draw-submit-row"><button class="room-sheet-cancel is-danger" onclick="rpsStopTimer();roomGameEndGame(this)">'+_t('roomGameEndGame')+'</button></div>':'');

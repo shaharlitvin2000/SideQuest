@@ -9,11 +9,12 @@ The page is served by the hosting emulator and its firebase.initializeApp is rew
 production: every URL is 127.0.0.1 and the analytics / Sentry hosts are blocked. Matches are REAL TIME (about 2.5 minutes each).
 Checks: identical final hash on every client, parity true, official result (points 0, unranked), rooms/<code>/bball gone, no points, no console errors.
 """
-import json, re, sys, time, urllib.request
+import json, os, re, sys, time, urllib.request
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 
-OUT = 'C:/Users/blitv/AppData/Local/Temp/claude/5aa073e86c03d2ef/467c9bff-d7ce-482f-b4db-66d5d3e4d213/scratchpad/shots/'
+OUT = os.environ.get('UI_SHOTS', 'C:/Users/blitv/AppData/Local/Temp/claude/5aa073e86c03d2ef/467c9bff-d7ce-482f-b4db-66d5d3e4d213/scratchpad/shots/')   # screenshots; the folder is created if missing
+os.makedirs(OUT, exist_ok=True)
 HOST, DB, AUTH, FN = 'http://127.0.0.1:5170', 'http://127.0.0.1:9170', 'http://127.0.0.1:9270', 'http://127.0.0.1:5177'
 NS = 'demo-bball-ui'
 

@@ -3981,8 +3981,26 @@ exports.finishRoomGame = functions.https.onCall(async (data, context) => {
 //   3. The result is written and the subtree wiped BEFORE any payout, so a crash can only under-pay, never pay twice.
 const MATCH_TS = { '.sv': 'timestamp' };             // = ServerValue.TIMESTAMP (the emulator's admin proxy has no admin.database.ServerValue)
 const MATCH_RECOVER_AFTER_MS = 2 * 60 * 1000;        // the sweep takes over a finish whose lock holder died this long ago
+// Everyone left: a match whose every cfg player has an explicit leave record (<subtree>/l/<uid>, written with the server time) is final at once:
+// the rules refuse every input, pose and hash of a player after its own leave record, so nothing can change any more and the match is judged
+// right away instead of at the clock's end. Such an early-ended match pays NOBODY when the last leave came less than this long after
+// the match clock's 0:00 (G.playStartAt): two accounts could otherwise farm "won alone" every few seconds instead of once per full match.
+const MATCH_EARLY_MIN_PAY_MS = 60 * 1000;
 
 function matchErr(code, msg) { return new functions.https.HttpsError(code, msg); }
+
+// Pure: has every cfg player an explicit leave record? Returns the latest leave time (server ms), or null when somebody is still in.
+function allLeftAt(G, cfg, l) {
+  const players = G.players(cfg);
+  if (!players.length) return null;
+  let last = -Infinity;
+  for (const { uid } of players) {
+    const r = l && l[uid];
+    if (!r || !Number.isFinite(r.at)) return null;
+    if (r.at > last) last = r.at;
+  }
+  return last;
+}
 
 // Pure: subtree snapshot -> { ranking, winners, outsiderEvents, expectedHash } (no I/O). Hash check, the game's resolver, audit counts.
 function judgeRoomMatch(G, sub) {
@@ -4057,10 +4075,11 @@ async function awardRoomMatchWin(uid, points) {
 async function finishRoomMatchCore(G, roomCode, callerUid, opts) {
   opts = opts || {};
   const R = `rooms/${roomCode}`, base = `${R}/games/current`, SUB = `${R}/${G.subtree}`;
-  const [gameSnap, cfgSnap, memberSnap] = await Promise.all([
+  const [gameSnap, cfgSnap, memberSnap, leaveSnap] = await Promise.all([
     db.ref(base).once('value'),
     db.ref(`${SUB}/cfg`).once('value'),
-    callerUid ? db.ref(`${R}/members/${callerUid}`).once('value') : Promise.resolve(null)
+    callerUid ? db.ref(`${R}/members/${callerUid}`).once('value') : Promise.resolve(null),
+    db.ref(`${SUB}/l`).once('value')
   ]);
   const game = gameSnap.val();
   if (!game) throw matchErr('not-found', 'No game running');
@@ -4074,7 +4093,8 @@ async function finishRoomMatchCore(G, roomCode, callerUid, opts) {
     if (game.pointsAwarded) return { success: true, alreadyFinished: true, [G.resultField]: null };
     throw matchErr('failed-precondition', 'No ' + G.type + ' match to finish');
   }
-  if (Date.now() < G.endAt(cfg) + G.finishGraceMs) throw matchErr('failed-precondition', 'The match is not over yet');
+  const early = Date.now() < G.endAt(cfg) + G.finishGraceMs;   // before the clock's end: only when every player has left
+  if (early && allLeftAt(G, cfg, leaveSnap.val()) === null) throw matchErr('failed-precondition', 'The match is not over yet');
   if (game.status !== 'active' && game.status !== 'finished') throw matchErr('failed-precondition', G.type + ' game is not active');
 
   // (1) the payout lock
@@ -4093,6 +4113,9 @@ async function finishRoomMatchCore(G, roomCode, callerUid, opts) {
   if (!G.cfgValid(sub.cfg) || !G.sameMatch(sub.cfg, cfg)) {
     return { success: true, alreadyFinished: true, [G.resultField]: null };
   }
+  // early: the leave records are write-once, so this read still has them all; pay nobody if the last one came too soon after 0:00
+  const lastLeave = early ? allLeftAt(G, cfg, sub.l) : null;
+  const noPay = early && (lastLeave === null || lastLeave - G.playStartAt(cfg) < MATCH_EARLY_MIN_PAY_MS);
   const standings = judgeRoomMatch(G, sub);
 
   // (2) consume this match's cfg; only the caller whose transaction removes it may write the result and pay
@@ -4107,10 +4130,11 @@ async function finishRoomMatchCore(G, roomCode, callerUid, opts) {
   // only match players who were in joined (both checked by the rules when cfg was written) can be paid.
   // An unranked game (points 0, e.g. Hoops) pays nobody: no users/ or leaderboard/ write at all, not even a +0.
   const joined = game.joined || {};
-  const payable = G.points > 0 ? standings.winners.filter(uid => cfg.players[uid] && joined[uid]) : [];
-  const result = Object.assign({ ranking: standings.ranking, winners: standings.winners, points: G.points, at: MATCH_TS }, G.resultExtra(cfg));
+  const payable = G.points > 0 && !noPay ? standings.winners.filter(uid => cfg.players[uid] && joined[uid]) : [];
+  const result = Object.assign({ ranking: standings.ranking, winners: standings.winners, points: noPay ? 0 : G.points, at: MATCH_TS }, G.resultExtra(cfg));
+  if (early) result.endedEarly = true;
   if (standings.outsiderEvents) result.outsiderEvents = standings.outsiderEvents;
-  if (G.points > 0 && payable.length !== standings.winners.length) result.unpayable = standings.winners.filter(u => payable.indexOf(u) < 0);
+  if (G.points > 0 && !noPay && payable.length !== standings.winners.length) result.unpayable = standings.winners.filter(u => payable.indexOf(u) < 0);
 
   // (3) result first, then the payouts
   const updates = {};
@@ -4142,7 +4166,7 @@ function roomMatchSweepAction(G, room, now) {
   if (!game || game.type !== G.type || game[G.resultField] || !G.cfgValid(cfg)) return null;
   if (game.status !== 'active' && game.status !== 'finished') return null;
   const endAt = G.endAt(cfg);
-  if (!game.pointsAwarded) return now >= endAt + G.finishGraceMs ? 'finish' : null;
+  if (!game.pointsAwarded) return now >= endAt + G.finishGraceMs || allLeftAt(G, cfg, room[G.subtree].l) !== null ? 'finish' : null;
   return now >= endAt + G.finishGraceMs + MATCH_RECOVER_AFTER_MS ? 'recover' : null;
 }
 async function sweepRoomMatches(G, roomsVal, now) {
@@ -4193,6 +4217,7 @@ const DIG_MATCH = {
   cfgValid: digCfgValid,
   sameMatch: (a, b) => a.t0 === b.t0 && a.seed === b.seed,
   endAt: (cfg) => cfg.t0 + DigCore.LEAD_MS + DigCore.MATCH_SEC * 1000,
+  playStartAt: (cfg) => cfg.t0 + DigCore.LEAD_MS,
   players: digPlayersFromCfg,
   playerName: (cfg, uid) => String((cfg.players[uid] && cfg.players[uid].name) || '').slice(0, 40),
   expectedHash: (cfg) => DigCore.matchHash(DigCore.genWorld(cfg.seed), cfg.seed, cfg.n),
@@ -4215,8 +4240,8 @@ const BballCore = require('./bball-core.js');
 // Must equal VER in games/bball-net.js (the rules pin cfg.ver to it too: firebase/rules-tests-bball/bball-rules-gen.js checks both agree).
 const BBALL_VER = 1;
 // The finish is allowed once the last simulated tick (END_TICK, buzzer included: match clock 123 s) has passed in server time. Launch
-// writes close at match clock 120 s (k <= MATCH_TICKS, rules window [now, now + 1.5 s]), and a leave written after 120 s changes nothing
-// (left = leave before 0:00), so the stored data is final 3 s before this point: no extra grace is needed for clock skew.
+// writes close at match clock 121 s (k <= MATCH_TICKS, rules window [now - 1 s, now + 1.5 s]), and a leave written after 120 s changes nothing
+// (left = leave before 0:00), so the stored data is final 2 s before this point: no extra grace is needed for clock skew.
 const BBALL_FINISH_GRACE_MS = 0;
 function bballCfgValid(cfg) {
   return !!cfg && cfg.ver === BBALL_VER && Number.isFinite(cfg.seed) && Number.isFinite(cfg.t0) && Number.isInteger(cfg.n) && cfg.n >= 2 && cfg.n <= 4 &&
@@ -4228,6 +4253,7 @@ const BBALL_MATCH = {
   cfgValid: bballCfgValid,
   sameMatch: (a, b) => a.t0 === b.t0 && a.seed === b.seed,
   endAt: (cfg) => cfg.t0 + BballCore.LEAD_MS + BballCore.END_TICK * BballCore.STEP_MS,
+  playStartAt: (cfg) => cfg.t0 + BballCore.LEAD_MS,
   players: (cfg) => BballCore.normPlayers(cfg.players, cfg.n).filter(p => isValidDbKey(p.uid)),
   playerName: (cfg, uid) => String((cfg.players[uid] && cfg.players[uid].name) || '').slice(0, 40),
   expectedHash: () => null,                          // Hoops writes no world hash (`h`); every row's hash state is 'missing' and nobody is excluded

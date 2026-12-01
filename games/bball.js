@@ -959,6 +959,17 @@ function mount(container, opts) {
     hud.showEnd(finished, restart);
     if (opts.onEnd) opts.onEnd(finished.res, finished.info);
   }
+  if (ON && cfg.mySeat < 0) {   // a viewer joining mid-match: replay to the server clock at once, without the effects of everything that already happened
+    var aft = sim.afterStep; sim.afterStep = null;
+    for (var ci = 0; ci < 300 && !sim.done() && (sim.world.st.tick + 1) * STEP <= ON.clock() - sim.base; ci++) sim.advance(0);
+    sim.afterStep = aft;
+    for (var LL = sim.world.log; logIdx < LL.length; logIdx++) {   // only the state the drawing keeps (hoop instances, the gold warning), no effects
+      var e0 = LL[logIdx];
+      if (e0.e === 'hoop') { appear[e0.slot] = e0.appear; cc[e0.slot] = e0.c; }
+      else if (e0.e === 'goldwarn') { G.warnSlot = e0.slot; G.warnAt = e0.at; }
+      else if (e0.e === 'gold' || e0.e === 'goldend') G.warnSlot = -1;
+    }
+  }
   resize();
   raf = requestAnimationFrame(frame);
   return {

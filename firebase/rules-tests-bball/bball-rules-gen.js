@@ -10,7 +10,7 @@
 // Data layout of rooms/$code/bball (every timestamp is ServerValue.TIMESTAMP, checked === now):
 //   cfg            {seed, t0, n, ver, players:{uid:{i,name}}}   host, once, together with games/current/{type:'bball', status:'active'}
 //   in/$uid/$s     {k, x, y, at}                                 one launch, write-once, in the SAME multi-path update as q/$uid
-//                                                                k window: t0 + LEAD_MS + STEP_MS*k in [now, now + WINDOW_MS], 0 <= k <= MATCH_TICKS
+//                                                                k window: t0 + LEAD_MS + STEP_MS*k in [now - LATE_MS, now + WINDOW_MS], 0 <= k <= MATCH_TICKS
 //                                                                gap: k >= k of my previous stored launch (named by the old q/$uid/i) + MIN_GAP_TICKS
 //                                                                pull: integers, -MAXP <= x <= MAXP, 0 <= y <= MAXP, x*x + y*y <= MAXP^2
 //   q/$uid         {n, at, k:'l', i}                             n = old n + 1 (first 1), n <= Q_BURST + (now - t0)/Q_EVERY_MS, i = the launch's s,
@@ -32,12 +32,15 @@ const NET = {
   Q_BURST: 6, Q_EVERY_MS: 1000,   // per-player launch counter cap: n <= 6 + (now - t0)/1000 (the k gap below binds first; this is defence in depth)
   S_MAX_DIGITS: 3,                // $s is '0'..'999' (BballCore.parseS accepts exactly this)
   END_GRACE_MS: 10000,            // the host may wipe bball/ only after the last simulated tick + this (= t0 + 139 s; 10 s like Dig)
+  LATE_MS: 1000,                  // a launch may reach the server up to this late for its tick (k window [now - LATE_MS, now + WINDOW_MS]): a phone schedules
+                                  // k only WINDUP (~350 ms) ahead of its clock, which already lags the server by its downlink, so any RTT above ~350 ms used to
+                                  // refuse every launch. Late launches reach the other phones through rollback. Must stay <= core AT_SLACK_MS (--check).
   NAME_MAX: 40, N_MIN: 2, N_MAX: 4,
   BBALL_VER: 1                    // cfg.ver: must equal VER in games/bball-net.js (--check verifies)
 };
 
 function derived(K, B) {
-  const inputEndMs = K.LEAD_MS + K.MATCH_TICKS * K.STEP_MS;          // 126000: the last moment any launch can be written (k = MATCH_TICKS, window 0)
+  const inputEndMs = K.LEAD_MS + K.MATCH_TICKS * K.STEP_MS + B.LATE_MS;   // 127000: the last moment any launch can be written (k = MATCH_TICKS, LATE_MS late)
   const simEndMs = K.LEAD_MS + K.END_TICK * K.STEP_MS;               // 129000: the last simulated tick
   return { inputEndMs, simEndMs, wipeAfterMs: simEndMs + B.END_GRACE_MS, maxp2: K.MAXP * K.MAXP };
 }
@@ -97,7 +100,7 @@ function build(K, B) {
             ' && (!' + QOLD + ".exists() || newData.child('k').val() >= " + PREVK + ' + ' + K.MIN_GAP_TICKS + ')' +
             ' && ' + nx + ' * ' + nx + ' + ' + ny + ' * ' + ny + ' <= ' + X.maxp2,
           k: { '.validate': "newData.isNumber() && (newData.val() + '').matches(/^(0|[1-9][0-9]{0," + (kDigits - 1) + '})$/) && newData.val() <= ' + K.MATCH_TICKS +
-            ' && ' + TK + ' >= now && ' + TK + ' <= now + ' + K.WINDOW_MS },
+            ' && ' + TK + ' >= now - ' + B.LATE_MS + ' && ' + TK + ' <= now + ' + K.WINDOW_MS },
           x: { '.validate': "newData.isNumber() && (newData.val() + '').matches(" + intRe(true) + ') && newData.val() >= -' + K.MAXP + ' && newData.val() <= ' + K.MAXP },
           y: { '.validate': "newData.isNumber() && (newData.val() + '').matches(" + intRe(false) + ') && newData.val() <= ' + K.MAXP },
           at: { '.validate': isNow },
@@ -148,7 +151,7 @@ function check() {
   const K = CORE;
   // the rules use k*STEP_MS as integer ms and assume the core's own window / gap / pull definitions
   if (!Number.isInteger(K.STEP_MS) || !Number.isInteger(K.LEAD_MS)) problems.push('STEP_MS / LEAD_MS are no longer integers');
-  if (!(K.AT_SLACK_MS >= 0)) problems.push('core at-slack [at - AT_SLACK_MS, at + WINDOW_MS + AT_SLACK_MS] no longer contains the rules window [at, at + WINDOW_MS]');
+  if (!(K.AT_SLACK_MS >= NET.LATE_MS)) problems.push('core at-slack [at - AT_SLACK_MS, at + WINDOW_MS + AT_SLACK_MS] no longer contains the rules window [at - LATE_MS, at + WINDOW_MS]');
   if (K.parseS('999') !== 999 || K.parseS('1000') !== null || K.parseS('01') !== null) problems.push('BballCore.parseS no longer matches the rules $s pattern (0..999, no leading zero)');
   const net = fs.readFileSync(NET_FILE, 'utf8');
   const ver = /^var VER = ([0-9]+);/m.exec(net);

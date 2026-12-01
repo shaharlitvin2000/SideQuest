@@ -15,7 +15,7 @@ const TMP = path.join(os.tmpdir(), 'bball-rules-mutant.json');
 // [label, path under rules.rooms.$code, key, from, to]: one exact substring replacement in that rule string (must occur exactly once)
 const B = ['bball'], IN = ['bball', 'in', '$uid', '$s'], Q = ['bball', 'q', '$uid'], CFG = ['bball', 'cfg'];
 const M = [
-  ['k window: lower bound (k in the past) dropped', IN.concat('k'), '.validate', ' >= now && ', ' >= 0 && '],
+  ['k window: lower bound (k in the past) dropped', IN.concat('k'), '.validate', ' >= now - 1000 && ', ' >= 0 && '],
   ['k window: upper bound 1.5 s -> 15 s', IN.concat('k'), '.validate', '<= now + 1500', '<= now + 15000'],
   ['k <= MATCH_TICKS dropped', IN.concat('k'), '.validate', 'newData.val() <= 15000 && ', ''],
   ['k integer pattern dropped', IN.concat('k'), '.validate', "(newData.val() + '').matches(/^(0|[1-9][0-9]{0,4})$/) && ", ''],
@@ -60,7 +60,7 @@ const M = [
   ['leave: own uid dropped', ['bball', 'l', '$uid'], '.write', '$uid === auth.uid && ', ''],
   ['leave: cfg player dropped', ['bball', 'l', '$uid'], '.write', " && root.child('rooms').child($code).child('bball').child('cfg').child('players').child(auth.uid).exists()", ''],
   ['leave: extra fields allowed', ['bball', 'l', '$uid', '$other'], '.validate', false, true],
-  ['fh: lower time bound dropped', ['bball', 'fh', '$uid'], '.validate', "now >= root.child('rooms').child($code).child('bball').child('cfg').child('t0').val() + 126000 && ", ''],
+  ['fh: lower time bound dropped', ['bball', 'fh', '$uid'], '.validate', "now >= root.child('rooms').child($code).child('bball').child('cfg').child('t0').val() + 127000 && ", ''],
   ['fh: upper time bound dropped', ['bball', 'fh', '$uid'], '.validate', " && now <= root.child('rooms').child($code).child('bball').child('cfg').child('t0').val() + 139000", ''],
   ['fh: hex pattern loosened', ['bball', 'fh', '$uid'], '.validate', '/^[0-9a-f]{8}$/', '/^.{1,9}$/'],
   ['fh: own uid dropped', ['bball', 'fh', '$uid'], '.write', '$uid === auth.uid && ', ''],

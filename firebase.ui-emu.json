@@ -1,7 +1,7 @@
 {
-  "database": {
-    "rules": "FIREBASE_RULES_PRODUCTION.json"
-  },
+  "database": [
+    { "instance": "demo-bball-ui", "rules": "FIREBASE_RULES_PRODUCTION.json" }
+  ],
   "hosting": {
     "public": ".",
     "ignore": [

@@ -213,7 +213,7 @@ async function main() {
   await expect(S, 'signed-in outsider reads bball/ (room read scope is auth != null, as for dig/)', true, () => db[O].ref(D).once('value'));
   await expect(S, 'unauthenticated read of bball/', false, () => unauth.ref(D).once('value'));
 
-  // ── k window: t0 + 6000 + 8k must be in [now, now + 1500] ──
+  // ── k window: t0 + 6000 + 8k must be in [now - 1000, now + 1500] (a slow phone's launch may arrive up to 1 s late) ──
   S = 'k-window';
   await seed({ t: 30 });
   await expect(S, 'k 700 ms ahead', true, () => go(A, 0, 700));
@@ -222,7 +222,11 @@ async function main() {
   await seed({ t: 30 });
   await expect(S, 'k 1200 ms ahead', true, () => go(A, 0, 1200));
   await seed({ t: 30 });
-  await expect(S, 'k 300 ms in the past', false, () => go(A, 0, -300));
+  await expect(S, 'k 300 ms in the past (RTT ~650 ms phone)', true, () => go(A, 0, -300));
+  await seed({ t: 30 });
+  await expect(S, 'k 850 ms in the past', true, () => go(A, 0, -850));
+  await seed({ t: 30 });
+  await expect(S, 'k 1200 ms in the past', false, () => go(A, 0, -1200));
   await expect(S, 'k 2 s in the past', false, () => go(A, 0, -2000));
   await expect(S, 'k 1800 ms ahead', false, () => go(A, 0, 1800));
   await expect(S, 'k 10 s ahead', false, () => go(A, 0, 10000));
@@ -240,7 +244,9 @@ async function main() {
   await seed({ t: 119.5 });
   await expect(S, 't = 119.5 s: k = 15001 (inside the window, past MATCH_TICKS)', false, () => launch(A, 0, rec(K.MATCH_TICKS + 1, 0, 300)));
   await seed({ t: 120.4 });
-  await expect(S, 't = 120.4 s: k = 15000 (0.4 s in the past: no launch after 0:00)', false, () => launch(A, 0, rec(K.MATCH_TICKS, 0, 300)));
+  await expect(S, 't = 120.4 s: k = 15000 (0.4 s late, a slow phone\'s last launch)', true, () => launch(A, 0, rec(K.MATCH_TICKS, 0, 300)));
+  await seed({ t: 121.3 });
+  await expect(S, 't = 121.3 s: k = 15000 (1.3 s late: no launch after 0:01)', false, () => launch(A, 0, rec(K.MATCH_TICKS, 0, 300)));
 
   // ── pull (x, y): integers, |x| <= 480, 0 <= y <= 480, x^2 + y^2 <= 480^2 ──
   S = 'pull';

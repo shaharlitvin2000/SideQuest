@@ -264,6 +264,28 @@ async function main() {
   ok(S, g42 && g42.status === 'finished' && sameStandings(g42.bballResult, m.local) && !(await val('rooms/BBF42/bball')), 'cleanupEmptyRooms finishes a stuck Hoops match with the replay result');
   ok(S, (await outsideRooms()) === OUTSIDE0, 'nothing outside rooms changed by cleanupEmptyRooms either');
 
+  // ── early end: every seated player has a leave record -> finished before the clock ends, endedEarly, still unranked ──
+  S = 'early';
+  const leaveAt = (mm, sec) => ({ at: Math.round(mm.t0 + B.LEAD_MS + sec * 1000) });
+  m = await seedRoom('BBF50', [G1, R1], { tNow: 70 });
+  await db.ref('rooms/BBF50/bball/l').set({ [G1]: leaveAt(m, 30) });
+  r = await fin('BBF50', G1);
+  ok(S, r.error === 'failed-precondition' && /not over/.test(r.msg || '') && await untouched('BBF50'), "one player still in -> 'not over yet', untouched", r.error + ' ' + r.msg);
+  ok(S, fns.bballSweepAction(await val('rooms/BBF50'), Date.now()) === null, 'sweep: one player still in -> no action');
+  await db.ref('rooms/BBF50/bball/l/' + R1).set(leaveAt(m, 65));
+  ok(S, fns.bballSweepAction(await val('rooms/BBF50'), Date.now()) === 'finish', "sweep: everyone left -> 'finish'");
+  r = await fin('BBF50', R1, 'password');
+  const g50 = (await val('rooms/BBF50/games/current')) || {};
+  ok(S, r.result && r.result.success && !r.result.alreadyFinished && g50.status === 'finished' && g50.bballResult && g50.bballResult.endedEarly === true &&
+    g50.bballResult.points === 0 && g50.bballResult.unranked === true && !(await val('rooms/BBF50/bball')), 'everyone left at 1:05 -> finished at once: endedEarly, points 0, unranked, bball/ cleared', r.error || r.msg);
+  ok(S, (await outsideRooms()) === OUTSIDE0, 'nothing outside rooms changed by the early end');
+  m = await seedRoom('BBF51', [G1, G2], { tNow: 12 });
+  await db.ref('rooms/BBF51/bball/l').set({ [G1]: leaveAt(m, 5), [G2]: leaveAt(m, 8) });
+  const sw51 = await fns.sweepBballGames({ BBF51: await val('rooms/BBF51') }, Date.now());
+  const g51 = (await val('rooms/BBF51/games/current')) || {};
+  ok(S, sw51 === 1 && g51.status === 'finished' && g51.bballResult && g51.bballResult.endedEarly === true && g51.bballResult.points === 0, 'the sweep ends an all-left match at 0:12 early', String(sw51));
+  ok(S, (await outsideRooms()) === OUTSIDE0, 'nothing outside rooms changed by the early sweep');
+
   // ── final explicit check over the whole run ──
   S = 'unranked';
   ok(S, (await outsideRooms()) === OUTSIDE0, 'END: users/ (pts, seasonPts, stats), leaderboard/, stats/ and every other non-room path byte-for-byte identical to the start');

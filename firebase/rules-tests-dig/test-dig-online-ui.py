@@ -5,10 +5,11 @@ The page is served by the hosting emulator and its firebase.initializeApp is rew
 password accounts (finishDigGame refuses anonymous callers). Nothing here can reach production: every URL is 127.0.0.1.
 'scaled' scenarios start the match through an admin write that back-dates cfg/t0 (the rules force t0 = now for the host), so the match ends in ~40 s.
 """
-import json, re, sys, time, urllib.request
+import json, os, re, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 
-OUT = 'C:/Users/blitv/AppData/Local/Temp/claude/5aa073e86c03d2ef/467c9bff-d7ce-482f-b4db-66d5d3e4d213/scratchpad/shots/p5/'
+OUT = os.environ.get('UI_SHOTS', 'C:/Users/blitv/AppData/Local/Temp/claude/5aa073e86c03d2ef/467c9bff-d7ce-482f-b4db-66d5d3e4d213/scratchpad/shots/p5/')   # screenshots; the folder is created if missing
+os.makedirs(OUT, exist_ok=True)
 HOST, DB, AUTH, FN = 'http://127.0.0.1:5150', 'http://127.0.0.1:9150', 'http://127.0.0.1:9250', 'http://127.0.0.1:5151'
 NS = 'demo-dig-p5'
 

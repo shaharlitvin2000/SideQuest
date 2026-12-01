@@ -34,7 +34,7 @@ var STRINGS = {
   biome2: 'Stone depths', biome3: 'The deep', goldRush: 'Gold Rush!', powerSurge: 'Power Surge!', jackpot: 'Jackpot!', finalSeconds: 'Final 20 seconds', youAlone: "You're alone", youAloneExit: "You're alone — exit and win!",
   leaveQ: 'Leave match?', leave: 'Leave', stay: 'Stay', exitLabel: 'Leave match', left: 'left',
   waiting: 'Waiting for results', checking: 'checking', youWon: 'You won!', youWonTie: 'You won! Tied for first', winner: 'Winner',
-  hintTouch: 'Drag to steer. Tap the button to use a power-up.', hintKeys: 'Arrows or WASD to steer. Space uses a power-up.'
+  watching: 'Watching', hintTouch: 'Drag to steer. Tap the button to use a power-up.', hintKeys: 'Arrows or WASD to steer. Space uses a power-up.'
 };
 
 var PAD_TOP = 64, PAD_BOTTOM = 190;                                         // CSS px kept clear for the HUD above and the phone's controls below (landscape = desktop: bottom pad 40)
@@ -125,7 +125,9 @@ var CSS = '.dig-root{position:absolute;inset:0;overflow:hidden;background:#0a080
   '.dig-hint .dig-keys{display:none}' +
   '@media (hover:hover) and (pointer:fine){.dig-stick{display:none}.dig-power kbd{display:block}.dig-hint .dig-touch{display:none}.dig-hint .dig-keys{display:inline-block}.dig-hint{bottom:40px}}' +
   // desktop only: a bigger own score (2x) and a bigger, roomier leaderboard (1.4x); phones keep the sizes above
-  '@media (hover:hover) and (pointer:fine) and (min-width:900px){.dig-me{font-size:44px;gap:12px}.dig-me svg{width:34px;height:34px}.dig-board{font-size:17px;line-height:1.9;min-width:130px;padding:10px 8px 10px 44px}.dig-board.dense{line-height:1.5}.dig-board li{gap:10px}.dig-board i{width:4px;height:16px}.dig-board span{max-width:110px}.dig-exit svg{width:24px;height:24px}}';
+  '@media (hover:hover) and (pointer:fine) and (min-width:900px){.dig-me{font-size:44px;gap:12px}.dig-me svg{width:34px;height:34px}.dig-board{font-size:17px;line-height:1.9;min-width:130px;padding:10px 8px 10px 44px}.dig-board.dense{line-height:1.5}.dig-board li{gap:10px}.dig-board i{width:4px;height:16px}.dig-board span{max-width:110px}.dig-exit svg{width:24px;height:24px}}' +
+  // watch mode: no controls, the score widget becomes a small "Watching · name" label
+  '.dig-root.dig-watch .dig-exit,.dig-root.dig-watch .dig-alone,.dig-root.dig-watch .dig-stick,.dig-root.dig-watch .dig-power,.dig-root.dig-watch .dig-hint,.dig-root.dig-watch .dig-me svg,.dig-root.dig-watch .dig-me small{display:none}.dig-root.dig-watch .dig-me{font-size:14px;font-weight:700;opacity:.85;max-width:44vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}';
 var GEM_SVG = '<svg viewBox="0 0 24 24"><path d="M12 2 20 7v10l-8 5-8-5V7z" fill="#17998A"/><path d="M12 2 20 7 12 12 4 7z" fill="#7CF0DC"/><path d="M4 7 12 12v10L4 17z" fill="#46D7C0"/><path d="M20 7 12 12 12 22l8-5z" fill="#0E7E71"/><path d="M12 8 16 10.5 12 13 8 10.5z" fill="#C9FFF6"/></svg>';
 var POWER_SVG = {
   none: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/></svg>',
@@ -220,6 +222,7 @@ function start(opts) {
     '<div class="dig-leave"><p dir="auto"></p><div><button type="button" class="stay" dir="auto"></button><button type="button" class="out" dir="auto"></button></div></div>' +
     '<div class="dig-end"><h2 dir="auto"></h2><ol></ol><button type="button" dir="auto"></button></div>';
   mount.appendChild(root);
+  if (opts.mode === 'online' && opts.watch) root.classList.add('dig-watch');
   var $ = function (s) { return root.querySelector(s); };
   var canvas = $('.dig-canvas'), ctx = canvas.getContext('2d');
   var elScore = $('.dig-me span'), elChk = $('.dig-chk'), elTimer = $('.dig-timer'), elBoard = $('.dig-board'), elStick = $('.dig-stick'), elKnob = $('.dig-knob');
@@ -235,7 +238,7 @@ function start(opts) {
   var chunks = new Map(), CH = 16, CHPX = CH * CELL;
   var input = { x: 0, y: 0 }, keys = {}, stick = null, hintTimer = 0;
   var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);   // no flashes, rays, ring, shards or shake: only the slow wash
-  var online = opts.mode === 'online', net = online ? opts.net : null, clock = opts.clock || Date.now, t0Ms = opts.t0 || 0, resolveFn = opts.resolve || C.resolveMatch;
+  var online = opts.mode === 'online', watch = online && !!opts.watch, fol = null, folPin = null, net = online ? opts.net : null, clock = opts.clock || Date.now, t0Ms = opts.t0 || 0, resolveFn = opts.resolve || C.resolveMatch;
   var catching = false, matchN = 1, byUid = {}, waveCache = {}, offs = [], L, tried, acked, useQ, lostSeen, claimsMap, lastRes, dirty, lastResolve, resolveCost, checkUntil, official, claimsCount, hashMismatch, lastPoseSent, lastPoseV, lastStale, handlers;
 
   function newMatch(seed) {
@@ -252,9 +255,9 @@ function start(opts) {
         x: W * (ix + 1) / (n + 1), y: SPAWN_Y, fx: 0, fy: 1, score: 0, power: null, gotAt: -9, boostT: 0, shieldT: 0, stunT: 0, magnetT: 0, magnetNext: 0, magnetRush: 0, left: false, push: 0, face: 0, digging: false,
         ai: { think: 0, target: null, lastX: 0, lastY: 0, stuck: 0, stuckN: 0, side: 0, sideT: 0, backT: 0, skip: null }
       });
-      if (online) { var q0 = players[i]; q0.uid = pi.uid; q0.idx = ix; q0.remote = pi.uid !== opts.me.uid; q0.buf = []; q0.cAt = -1; q0.lastAt = 0; q0.lag = 0; q0.lagWin = []; q0.stale = false; q0.xleft = false; q0.shU = q0.boU = q0.maU = q0.stU = 0; byUid[pi.uid] = q0; }
+      if (online) { var q0 = players[i]; q0.uid = pi.uid; q0.idx = ix; q0.remote = watch || pi.uid !== opts.me.uid; q0.buf = []; q0.cAt = -1; q0.lastAt = 0; q0.lag = 0; q0.delay = 150; q0.dAt = 0; q0.shown = false; q0.easing = false; q0.lagWin = []; q0.stale = false; q0.xleft = false; q0.shU = q0.boU = q0.maU = q0.stU = 0; byUid[pi.uid] = q0; }
     }
-    me = online ? byUid[opts.me.uid] : players[0]; parts = []; bombs = []; t = 0; phase = 'countdown'; countdown = COUNTDOWN_SEC; shake = 0; lastBoard = -1; warned = false; biomeSeen = 0; elAnn.classList.remove('show'); elAlone.classList.remove('show'); elLeave.classList.remove('show');
+    me = watch ? { id: -1, uid: null, name: '', x: W / 2, y: SPAWN_Y, fx: 0, fy: 1, score: 0, power: null, boostT: 0, shieldT: 0, stunT: 0, magnetT: 0, left: false } : online ? byUid[opts.me.uid] : players[0]; fol = null; folPin = null; parts = []; bombs = []; t = 0; phase = 'countdown'; countdown = COUNTDOWN_SEC; shake = 0; lastBoard = -1; warned = false; biomeSeen = 0; elAnn.classList.remove('show'); elAlone.classList.remove('show'); elLeave.classList.remove('show');
     elEnd.classList.remove('show'); elHint.style.opacity = '1'; elWarn.classList.remove('show');
     renderHud(true);
     if (online) initOnline();
@@ -288,7 +291,7 @@ function start(opts) {
 
   // ── powers ──
   function usePower(p) {
-    if (phase !== 'play' || !p.power || p.stunT > 0) return;
+    if (watch || phase !== 'play' || !p.power || p.stunT > 0) return;
     var kind = p.power; p.power = null;
     if (online) { useOnline(p, kind); return; }
     if (kind === 'boost') p.boostT = BOOST_SEC;
@@ -467,8 +470,9 @@ function start(opts) {
     checkAlone();
     if (shake > 0) shake *= 0.86;
     var gap = me.y - ceilY(t);
+    if (watch) gap = 999;   // a watcher has no drill: no cave-in warning, no biome line
     if (gap < 73 && !warned) { warned = true; elWarn.textContent = T.caveIn; elWarn.classList.add('show'); } else if (gap > 110 && warned) { warned = false; elWarn.classList.remove('show'); }
-    var bi = me.y / CELL >= BIOME_ROW[1] ? 2 : me.y / CELL >= BIOME_ROW[0] ? 1 : 0;   // the first time this drill reaches the middle of a new biome's blend band
+    var bi = watch ? 0 : me.y / CELL >= BIOME_ROW[1] ? 2 : me.y / CELL >= BIOME_ROW[0] ? 1 : 0;   // the first time this drill reaches the middle of a new biome's blend band
     if (bi > biomeSeen) { biomeSeen = bi; announce(T['biome' + (bi + 1)], { tone: 'sub', ms: 2600, priority: 1 }); }
     if (!finalSaid && t >= MATCH_SEC - 20) { finalSaid = true; announce(T.finalSeconds, { tone: 'warn', ms: 2200, priority: 2 }); }
     if (t >= MATCH_SEC) finish();
@@ -537,13 +541,13 @@ function start(opts) {
   // when every other player has gone the match goes on; a plain button offers the way out (tapping it leaves like the exit control)
   function checkAlone() {
     var n = 0; players.forEach(function (p) { if (!p.left) n++; });
-    var a = anyLeft && !me.left && n === 1 && phase !== 'over';
+    var a = !watch && anyLeft && !me.left && n === 1 && phase !== 'over';
     if (a === alone) return;
     alone = a; elAlone.classList.toggle('show', a); if (a) announce(T.youAlone, { ms: 2200, priority: 3 });
   }
   function setLeave(on) { leaveOpen = on; elLeave.classList.toggle('show', on); }
   function doLeave() {
-    if (!running) return;
+    if (!running || watch) return;
     var won = alone;   // leaving while alone counts as winning the match
     me.left = true; anyLeft = true;
     if (online) { try { net.leave(won); } catch (e) {} }
@@ -598,12 +602,12 @@ function start(opts) {
     elTimer.classList.toggle('late', left <= 20);
     if (!force && tick === lastBoard) return;
     lastBoard = tick;
-    elScore.textContent = me.score; elChk.textContent = online && checkUntil > clock() ? T.checking : '';
+    elScore.textContent = watch ? T.watching + (fol ? ' · ' + fol.name : '') : me.score; elChk.textContent = online && checkUntil > clock() ? T.checking : '';
     // at most 5 rows: with many players the top 4 and, when you are not among them, you (so the board covers little of the play area and never changes height)
-    var all = ranking(), mi = all.indexOf(me), rows = all.length > 5 ? (mi < 4 ? all.slice(0, 5) : all.slice(0, 4).concat(me)) : all;
+    var all = ranking(), mi = all.indexOf(watch ? fol : me), rows = all.length > 5 ? (mi < 4 ? all.slice(0, 5) : all.slice(0, 4).concat(all[mi])) : all;
     elBoard.classList.toggle('dense', all.length > 5);
     if (elBoard.children.length !== rows.length) { elBoard.innerHTML = rows.map(function () { return '<li><i></i><span dir="auto"></span><b></b></li>'; }).join(''); boardH = elBoard.offsetHeight || 0; }
-    rows.forEach(function (p, i) { var li = elBoard.children[i]; li.className = (p === me ? 'me' : '') + (p.left ? ' left' : '') + (i === 4 && mi > 4 ? ' gap' : ''); li.children[0].style.background = p.color; li.children[1].textContent = p.name; li.children[2].textContent = p.score; });
+    rows.forEach(function (p, i) { var li = elBoard.children[i]; li.className = (p === (watch ? fol : me) ? 'me' : '') + (p.left ? ' left' : '') + (i === 4 && mi > 4 ? ' gap' : ''); li.children[0].style.background = p.color; li.children[1].textContent = p.name; li.children[2].textContent = p.score; });
     elPowerIcon.innerHTML = POWER_SVG[me.power || 'none']; elPower.classList.toggle('full', !!me.power); elPower.style.color = me.power ? POWER_COLOR[me.power] : '';
   }
 
@@ -836,6 +840,7 @@ function start(opts) {
       ctx.strokeStyle = 'rgba(229,107,217,' + ma + ')'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(p.x, p.y, MAGNET_R, 0, 6.2832); ctx.stroke();
     }
     if (p !== me) {
+      if (watch && p === fol) { ctx.strokeStyle = 'rgba(239,236,231,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, R_BODY + 6, 0, 6.2832); ctx.stroke(); }   // the drill being followed
       ctx.font = '600 10px Assistant,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,8,7,.75)'; ctx.fillStyle = 'rgba(239,236,231,.92)';
       ctx.strokeText(p.name, p.x, p.y - R_BODY - 11); ctx.fillText(p.name, p.x, p.y - R_BODY - 11);
     } else { ctx.fillStyle = '#EFECE7'; ctx.strokeStyle = 'rgba(10,8,7,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p.x - 4.5, p.y - R_BODY - 15); ctx.lineTo(p.x + 4.5, p.y - R_BODY - 15); ctx.lineTo(p.x, p.y - R_BODY - 9); ctx.closePath(); ctx.stroke(); ctx.fill(); }
@@ -997,6 +1002,7 @@ function start(opts) {
   // ── input ──
   var STICK_R = 40, STICK_EDGE = 24, STICK_MIN = 16, STICK_DEAD = 0.18;
   function onDown(e) {
+    if (watch) { if (phase !== 'over' && !elEnd.contains(e.target)) { cycleFol(); e.preventDefault(); } return; }   // a watcher only taps to switch drills
     if (e.target === elPower || elPower.contains(e.target)) { usePower(me); e.preventDefault(); return; }
     if (elExit.contains(e.target) || elAlone.contains(e.target) || elLeave.contains(e.target)) return;
     if (e.pointerType === 'mouse' || stick || phase === 'over' || elEnd.contains(e.target)) return;
@@ -1022,7 +1028,7 @@ function start(opts) {
   }
   var MOVE_KEYS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1 };
   function onKey(e) {
-    if (!running) return;
+    if (!running || watch) return;
     if (e.code === 'Escape') { if (e.type === 'keydown' && !e.repeat && phase !== 'over') setLeave(!leaveOpen); e.preventDefault(); return; }
     if (e.code === 'Space') { if (e.type === 'keydown' && !e.repeat) usePower(me); e.preventDefault(); return; }
     if (!MOVE_KEYS[e.code]) return;
@@ -1066,7 +1072,7 @@ function start(opts) {
     unacked = [];
     Object.keys(handlers).forEach(function (k) { var off = net.on(k, handlers[k]); if (typeof off === 'function') offs.push(off); });
     myHash = C.matchHash(world, matchSeed, matchN);
-    try { net.hash(myHash); } catch (e) {}
+    if (!watch) try { net.hash(myHash); } catch (e) {}
   }
   // an item by id, whether or not it has spawned in my sim yet (waves and events are pure functions of the seed)
   function itemOf(id) {
@@ -1080,11 +1086,12 @@ function start(opts) {
   // ── poses ──
   function poseFlags() { return (me.boostT > 0 ? 1 : 0) | (me.shieldT > 0 ? 2 : 0) | (me.magnetT > 0 ? 4 : 0) | (me.stunT > 0 ? 8 : 0) | (me.digging ? 16 : 0) | ((me.power ? POWERS.indexOf(me.power) + 1 : 0) << 5); }
   function sendPoseNow() {
+    if (watch) return;
     var f = poseFlags(); lastPoseV = { x: me.x, y: me.y, f: f, fx: me.fx, fy: me.fy }; lastPoseSent = clock(); L.p[me.uid] = { at: lastPoseSent };
     net.sendPose({ x: r1(me.x), y: r1(me.y), fx: r2(me.fx), fy: r2(me.fy), f: f });
   }
   function poseTick(nowMs) {   // ~8 Hz while moving or when a flag changes, a 1 Hz keep-alive otherwise
-    if (me.left || nowMs - lastPoseSent < 125) return;
+    if (watch || me.left || nowMs - lastPoseSent < 125) return;
     var f = poseFlags(), moved = !lastPoseV || hyp(me.x - lastPoseV.x, me.y - lastPoseV.y) > 0.5 || f !== lastPoseV.f || Math.abs(me.fx - lastPoseV.fx) + Math.abs(me.fy - lastPoseV.fy) > 0.05;
     if (moved || nowMs - lastPoseSent >= 1000) sendPoseNow();
   }
@@ -1102,8 +1109,8 @@ function start(opts) {
     if (prev) { var dtm = ev.at - prev.at; if (Math.abs(ev.x - prev.x) > 0.55 * dtm + 60 || Math.abs(ev.y - prev.y) > 0.55 * dtm + 60) return; }   // an absurd jump is not drawn
     b.splice(i, 0, { x: ev.x, y: ev.y, fx: ev.fx, fy: ev.fy, f: ev.f | 0, at: ev.at });
   }
-  // where remote drill `p` was at server time `ms`: linear between its two poses; a long gap between poses (it stood still) holds the old one and moves over the last 125 ms; past the newest pose it carries on
-  // along its last velocity for at most 150 ms
+  // where remote drill `p` was at server time `ms`: linear between its two poses; across a long gap between poses (a stall or it stood still) it holds the old one and then moves over the
+  // last max(125 ms, distance / normal dig speed) of the gap, so it never teleports; past the newest pose it carries on along its last velocity for at most 150 ms
   function posAt(p, ms) {
     var b = p.buf, n = b.length, i, a, c, gap, s0, k, d, pv;
     if (!n) return null;
@@ -1115,7 +1122,7 @@ function start(opts) {
       if (pv && gap > 0 && gap <= 300) return { x: clamp(a.x + (a.x - pv.x) / gap * d, R_BODY, W - R_BODY), y: a.y + (a.y - pv.y) / gap * d, fx: a.fx, fy: a.fy, f: a.f };
       return a;
     }
-    c = b[i + 1]; gap = c.at - a.at; s0 = gap > 300 ? c.at - 125 : a.at;
+    c = b[i + 1]; gap = c.at - a.at; s0 = gap > 300 ? c.at - Math.min(gap, Math.max(125, hyp(c.x - a.x, c.y - a.y) / (SPEED[0] / 1000))) : a.at;
     if (ms <= s0) return a;
     k = (ms - s0) / (c.at - s0);
     return { x: a.x + (c.x - a.x) * k, y: a.y + (c.y - a.y) * k, fx: c.fx, fy: c.fy, f: c.f };
@@ -1139,19 +1146,42 @@ function start(opts) {
     if (keep > 0) b.splice(0, keep);
   }
   function stepRemotes(nowMs) {
-    var i, p, rt, pos, w, lag, age, st, j, conn = connected();
+    var i, p, rt, pos, w, lag, age, st, j, conn = connected(), dtm, tg, dd, k;
     for (i = 0; i < players.length; i++) {
       p = players[i]; if (!p.remote || p.xleft) continue;
-      w = p.lagWin; while (w.length && nowMs - w[0].a > 2000) w.shift();
-      for (lag = 0, j = 0; j < w.length; j++) if (w[j].v > lag) lag = w[j].v;
-      rt = nowMs - clamp(lag + 50, 120, 450); p.lag = lag;
+      // playout delay: a high percentile of the recent arrival lag (+80 ms), eased toward so the render clock never jumps (it may slow to 0.4x when the delay grows, speed up to 1.25x when it shrinks)
+      dtm = p.dAt ? clamp(nowMs - p.dAt, 0, 100) : 16; p.dAt = nowMs;
+      w = p.lagWin; while (w.length && nowMs - w[0].a > 3000) w.shift();
+      if (w.length) { lag = w.map(function (e) { return e.v; }).sort(function (a, b) { return a - b; })[Math.floor((w.length - 1) * 0.9)]; p.lag = lag; } else lag = p.lag;
+      tg = clamp(lag + 80, 100, 1000); dd = (tg - p.delay) * (1 - Math.exp(-dtm / (tg > p.delay ? 100 : 700)));
+      p.delay += clamp(dd, -0.25 * dtm, 0.6 * dtm);
+      rt = nowMs - p.delay;
       pos = posAt(p, rt);
-      if (pos) { p.x = pos.x; p.y = pos.y; p.fx = pos.fx; p.fy = pos.fy; p.digging = !!(pos.f & 16); }
+      if (pos) {   // the drawn position follows the true path, except that a jump of more than 25 px is eased in over ~150 ms
+        p.fx = pos.fx; p.fy = pos.fy; p.digging = !!(pos.f & 16);
+        if (!p.shown) { p.shown = true; p.x = pos.x; p.y = pos.y; }
+        else {
+          if (hyp(pos.x - p.x, pos.y - p.y) > 25) p.easing = true;
+          if (p.easing) { k = 1 - Math.exp(-dtm / 50); p.x += (pos.x - p.x) * k; p.y += (pos.y - p.y) * k; if (hyp(pos.x - p.x, pos.y - p.y) < 3) p.easing = false; }
+          else { p.x = pos.x; p.y = pos.y; }
+        }
+      }
       carveRemote(p, rt);
       age = nowMs - Math.max(p.lastAt, t0Ms + LEAD_MS); st = conn && phase !== 'over' && age > 20000;
       p.away = conn && phase !== 'over' && age > 8000;
       if (st !== p.stale) { p.stale = st; p.left = st; if (st) { p.power = null; anyLeft = true; } checkAlone(); lastBoard = -1; }
     }
+  }
+  // watch mode: `me` is only a camera stand-in sitting on the followed drill (the pinned one, else the leader: highest score, ties lowest id)
+  function follow() {
+    var c = folPin && !folPin.left ? folPin : null, r = ranking(), i;
+    if (!c) { folPin = null; for (i = 0; i < r.length; i++) if (!r[i].left) { c = r[i]; break; } }
+    if (c !== fol) { fol = c; lastBoard = -1; }
+    if (fol) { me.x = fol.x; me.y = fol.y; }
+  }
+  function cycleFol() {
+    var live = players.filter(function (p) { return !p.left; });
+    if (live.length) { folPin = live[(live.indexOf(fol) + 1) % live.length]; follow(); }
   }
   function remoteTimers(p) {
     p.shieldT = Math.max(0, p.shU - t); p.boostT = Math.max(0, p.boU - t); p.magnetT = Math.max(0, p.maU - t); p.stunT = Math.max(0, (p.stU || 0) - t);
@@ -1351,7 +1381,7 @@ function start(opts) {
   function onlineFrame(now) {
     var nowMs = clock(), tgt = (nowMs - t0Ms - LEAD_MS) / 1000, behind, n = 0, cd;
     var dtf = clamp((now - last) / 1000, 0, 0.1); last = now;
-    stepRemotes(nowMs);
+    stepRemotes(nowMs); if (watch) follow();
     if (phase === 'countdown') {
       aclk += dtf; tickAnn();
       if (tgt < 0 && tgt >= -COUNTDOWN_SEC) { cd = Math.ceil(-tgt); if (cd > 0 && cd !== cdShown) { cdShown = cd; announce(String(cd), { ms: 900, priority: 5 }); } }
@@ -1399,7 +1429,7 @@ function start(opts) {
       var cy = ceilY(t), fy = floorY(t), gems = 0, r, i, list;
       for (r = clamp(Math.floor(cy / CELL), 0, ROWS - 1); r <= clamp(Math.floor(fy / CELL), 0, ROWS - 1); r++) { list = world.byRow[r]; for (i = 0; i < list.length; i++) if (list[i].value && !list[i].taken && list[i].y > cy && list[i].y < fy) gems++; }
       return { phase: phase, t: t, ceil: cy, floor: fy, scale: scale, scroll: ceilSpeed(t), tiles: chunks.size, particles: parts.length, bombs: bombs.map(function (b) { return { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, t0: b.t0, fuse: b.fuse, owner: b.owner }; }), gemsInZone: gems,
-        players: players.map(function (p) { return { id: p.id, uid: p.uid, remote: !!p.remote, away: !!p.away, name: p.name, x: p.x, y: p.y, score: p.score, power: p.power, stun: p.stunT > 0, push: p.push, face: p.face, shield: p.shieldT > 0, boost: p.boostT > 0, magnet: p.magnetT > 0, left: !!p.left, bot: p.bot }; }),
+        players: players.map(function (p) { return { id: p.id, uid: p.uid, remote: !!p.remote, away: !!p.away, name: p.name, x: p.x, y: p.y, score: p.score, power: p.power, stun: p.stunT > 0, push: p.push, face: p.face, shield: p.shieldT > 0, boost: p.boostT > 0, magnet: p.magnetT > 0, left: !!p.left, bot: p.bot, lag: p.lag, delay: p.delay }; }),
         view: { top: viewTop(), h: vh / scale, w: W, ox: ox },
         events: evs.map(function (ev) { var n = 0, deadY = cy + R_BODY + PUSH_BAND; ev.items.forEach(function (it) { if (!it.taken && it.y > deadY) n++; }); return { k: ev.k, kind: ev.kind, titleAt: ev.t0, arriveAt: ev.ta, live: ev.live, x: ev.x, y: ev.y, spawned: ev.spawned, remaining: n, total: ev.items.length }; }),
         announce: ann ? { text: ann.text, tone: ann.tone, until: ann.until } : null, announceLog: annLog.map(function (a) { return { text: a.text, start: a.start, end: a.end, t: a.t, pri: a.pri }; }), alone: alone,

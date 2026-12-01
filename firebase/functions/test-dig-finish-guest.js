@@ -61,14 +61,17 @@ async function seedRoom(code, players, scoresBy, opts) {
   const at = (t) => Math.round(t0 + D.LEAD_MS + t * 1000);
   const cfgPlayers = {}, joined = {}, members = {}, p = {}, h = {}, good = D.matchHash(W, SEED, n);
   players.forEach((u, i) => { cfgPlayers[u] = { i, name: 'P' + i }; joined[u] = { name: 'P' + i, at: now }; members[u] = { name: 'P' + i, at: now };
-    p[u] = { x: 100, y: 9000, fx: 0, fy: 1, f: 0, at: at(179) }; h[u] = good; });
+    p[u] = { x: 100, y: 9000, fx: 0, fy: 1, f: 0, at: at(opts.poseT === undefined ? 179 : opts.poseT) }; h[u] = good; });
+  Object.assign(cfgPlayers, opts.cfgExtra || {});
   (opts.extraMembers || []).forEach(u => { members[u] = { name: 'M', at: now }; });
   (opts.dropMembers || []).forEach(u => { delete members[u]; });
+  // opts.leaves: uid -> match clock (s) of its explicit leave record
+  const l = {}; Object.keys(opts.leaves || {}).forEach(u => { l[u] = { at: at(opts.leaves[u]), won: false }; });
   await db.ref('rooms/' + code).set({
     meta: { host: players[0], hostName: 'P0', mission: 'test', createdAt: now },
     members,
-    games: { current: { type: 'dig', status: 'active', hostUid: players[0], startedAt: now - 200000, maxPlayers: 8, joined } },
-    dig: { cfg: { seed: SEED, t0, n, ver: 2, players: cfgPlayers }, p, h, c: claimsFor(scoresBy, at) }
+    games: { current: Object.assign({ type: 'dig', status: 'active', hostUid: players[0], startedAt: now - 200000, maxPlayers: 8, joined }, opts.game || {}) },
+    dig: { cfg: { seed: SEED, t0, n, ver: 2, players: cfgPlayers }, p, h, c: claimsFor(scoresBy, at), l }
   });
 }
 const untouched = async (code) => (await val('rooms/' + code + '/games/current/pointsAwarded')) === null &&
@@ -163,6 +166,50 @@ async function main() {
   r = await fin('DGG8', R2, 'password');
   ok(S, r.result && r.result.digResult && r.result.digResult.winners[0] === G2 && (await pts(G2)) === b8 && (await lb(G2)) === lb8 && Object.keys(r.result.paid || {}).length === 0,
     'a guest sole winner is not paid even when a real account calls', r.error);
+
+  // ── early end: every judged player has an explicit leave record -> the match is final before the clock ends ──
+  S = 'early';
+  // one player still in (no leave record): refused exactly like any too-early call
+  await seedRoom('DGE1', [R1, R2], {}, { tNow: 70, poseT: 69, leaves: { [R1]: 50 } });
+  r = await fin('DGE1', R1, 'password');
+  ok(S, r.error === 'failed-precondition' && /not over/.test(r.msg || ''), "one player still in -> 'not over yet'", r.error + ' ' + r.msg);
+  ok(S, await untouched('DGE1'), 'no lock, no result, dig/cfg kept');
+  ok(S, fns.digSweepAction(await val('rooms/DGE1'), Date.now()) === null, 'sweep: one player still in -> no action');
+  // everyone left, the last leave < 60 s after 0:00: finished at once, endedEarly, points 0, the alone-winner (a real account) NOT paid
+  await seedRoom('DGE2', [R1, R2], {}, { tNow: 30, poseT: 9, leaves: { [R1]: 10, [R2]: 20 } });
+  const bE2 = await Promise.all([R1, R2].map(pts)), lbE2 = await lb(R2);
+  r = await fin('DGE2', R1, 'password');
+  const gE2 = (await val('rooms/DGE2/games/current')) || {}, rE2 = gE2.digResult || {};
+  ok(S, r.result && r.result.success && !r.result.alreadyFinished && gE2.status === 'finished' && !(await val('rooms/DGE2/dig')), 'all left at 0:20 -> finished at once, dig/ cleared', r.error || r.msg);
+  ok(S, rE2.endedEarly === true && rE2.points === 0 && JSON.stringify(rE2.winners) === JSON.stringify([R2]), 'result: endedEarly, points 0, winner = the one who left alone', JSON.stringify({ e: rE2.endedEarly, p: rE2.points, w: rE2.winners }));
+  ok(S, (await pts(R1)) === bE2[0] && (await pts(R2)) === bE2[1] && (await lb(R2)) === lbE2 && !rE2.paid && !rE2.unpayable && Object.keys(r.result.paid || {}).length === 0,
+    'nobody paid (pts, leaderboard, paid, unpayable)');
+  // everyone left, the last leave >= 60 s after 0:00: finished at once and the real alone-winner IS paid 100, once
+  await seedRoom('DGE3', [R1, R2], { [R1]: 2 }, { tNow: 70, poseT: 49, leaves: { [R1]: 50, [R2]: 65 } });
+  const bE3 = await Promise.all([R1, R2].map(pts));
+  const rsE3 = await Promise.all([R1, R2, R1].map(u => fin('DGE3', u, 'password')));
+  const rE3 = (await val('rooms/DGE3/games/current/digResult')) || {};
+  ok(S, rsE3.every(x => x.result && x.result.success) && rsE3.filter(x => !x.result.alreadyFinished).length === 1, '3 concurrent early calls: one does the work', rsE3.map(x => x.error || (x.result.alreadyFinished ? 'again' : 'did')).join(','));
+  ok(S, rE3.endedEarly === true && rE3.points === 100 && JSON.stringify(rE3.winners) === JSON.stringify([R2]) && rE3.paid && rE3.paid[R2] === 100, 'last leave at 1:05 -> endedEarly, points 100, alone-winner paid', JSON.stringify({ e: rE3.endedEarly, p: rE3.points, w: rE3.winners, paid: rE3.paid }));
+  ok(S, (await pts(R2)) - bE3[1] === 100 && (await pts(R1)) === bE3[0], 'exactly +100 to the winner, 0 to the other leaver');
+  // the boundary: last leave at 59.5 s pays nobody
+  await seedRoom('DGE4', [R1, R2], {}, { tNow: 65, poseT: 30, leaves: { [R1]: 40, [R2]: 59.5 } });
+  const bE4 = await pts(R2);
+  r = await fin('DGE4', R2, 'password');
+  ok(S, r.result && r.result.digResult && r.result.digResult.points === 0 && (await pts(R2)) === bE4, 'last leave at 0:59.5 -> points 0, not paid', r.error);
+  // a cfg entry that is not a judged seat (index out of range) needs no leave record: it can never score anyway
+  await seedRoom('DGE5', [G1, G2], {}, { tNow: 70, poseT: 49, leaves: { [G1]: 50, [G2]: 62 }, cfgExtra: { [G3]: { i: 9, name: 'X' } } });
+  r = await fin('DGE5', G1);
+  ok(S, r.result && r.result.digResult && r.result.digResult.endedEarly === true && !r.result.digResult.ranking.some(x => x.uid === G3), 'an out-of-range cfg seat does not block the early end and is not ranked', r.error);
+  // the sweep finishes an all-left match before the clock ends; a held lock is NOT recovered before end + 2 min
+  await seedRoom('DGE6', [R1, R2], {}, { tNow: 70, poseT: 49, leaves: { [R1]: 50, [R2]: 61 } });
+  ok(S, fns.digSweepAction(await val('rooms/DGE6'), Date.now()) === 'finish', "sweep: everyone left -> 'finish'");
+  const bE6 = await pts(R2);
+  const nE6 = await fns.sweepDigGames({ DGE6: await val('rooms/DGE6') }, Date.now());
+  const rE6 = (await val('rooms/DGE6/games/current/digResult')) || {};
+  ok(S, nE6 === 1 && rE6.endedEarly === true && (await pts(R2)) - bE6 === 100, 'sweepDigGames finished it early and paid the alone-winner once', nE6 + ' ' + JSON.stringify(rE6.paid));
+  await seedRoom('DGE7', [R1, R2], {}, { tNow: 30, poseT: 9, leaves: { [R1]: 10, [R2]: 20 }, game: { pointsAwarded: true } });
+  ok(S, fns.digSweepAction(await val('rooms/DGE7'), Date.now()) === null, 'sweep: early, lock held (finish in flight) -> no action yet');
 
   // clean up: nothing left behind, even in the emulators
   await db.ref('/').set(null);
