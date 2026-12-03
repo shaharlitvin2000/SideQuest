@@ -43,7 +43,7 @@ var PI = Math.PI, TAU = Math.PI * 2;
 
 var SEAT_COL = ['#FF4F6D', '#19B5FE', '#A6E22E', '#B388FF'];
 var HOOP_COL = ['#F4F7FB', '#FF9F1C', '#00E0BD', '#E040FB'];      // T1 white (big, static), T2 orange, T3 teal drone, T4 magenta drone; gold is kept for the golden hoop
-var NET_WHITE = 'rgba(255,255,255,.7)', NET_GOLD = 'rgba(255,236,150,.9)';
+var NET_WHITE = 'rgba(255,255,255,.92)', NET_GOLD = 'rgba(255,236,150,.95)';
 var GOLD_COL = '#FFD60A', FADE_S = 0.25, IMPACT_MIN = 1.4;      // a ball that ended fades out over 0.25 s; a velocity change above 1.4 units/tick is a hit
 var TIER_LABEL = TIERS.map(function (T) { return '+' + T.pts; });
 var PAL = [
@@ -274,13 +274,15 @@ function attachNet(sim, net, myUid, mySeat) {
 // ── Fx: particles, floating texts, hoop pops, camera punch, vignette (spawned from world.log events or renderer-side impact detection) ──
 // ── the basket net: a small analytic mesh (5 strands x 3 rows) deformed by damped sines. Visual only: nothing here ever reads back into the sim. ──
 var NET_C = 5, NET_R = 3, netPts = new Float32Array((NET_R + 1) * NET_C * 2);
-// (x, y) = rim centre. sa/st: swish amplitude and age in seconds (ball through the net: it stretches down and swings back); ja/jt: rim-hit jiggle in px and age (sways sideways)
-function netBuild(x, y, half, sa, st, ja, jt) {
-  var ln = half * 0.95, es = sa > 0.01 ? sa * Math.exp(-st * 3.6) : 0, ej = ja !== 0 ? ja * Math.exp(-jt * 5.5) : 0, r, c, u, os, dx, dy, sc, k = 0, f, hw = half - 2;
+// (x, y) = rim centre. sa/st: swish amplitude and age in seconds (ball through the net: it stretches down and swings back); ja/jt: rim-hit jiggle in px and age (sways sideways);
+// it: seconds of the idle breeze (a slow sway that never stops; 0 / undefined = none), ph: its phase per hoop
+function netBuild(x, y, half, sa, st, ja, jt, it, ph) {
+  var ln = half * 1.15, es = sa > 0.01 ? sa * Math.exp(-st * 2.6) : 0, ej = ja !== 0 ? ja * Math.exp(-jt * 3.4) : 0, r, c, u, os, dx, dy, sc, k = 0, f, hw = half - 2;
   for (r = 0; r <= NET_R; r++) {
     u = r / NET_R; dx = 0; dy = 0; sc = 1;
-    if (es > 0.004) { os = Math.sin(st * 15 - u * 1.1) * es; dy = ln * u * 0.6 * os; sc = 1 + 0.45 * u * os; dx = es * 3 * u * Math.sin(st * 9); }
-    if (ej > 0.05 || ej < -0.05) dx += ej * u * Math.sin(jt * 26 - u * 1.3);
+    if (es > 0.004) { os = Math.sin(st * 13 - u * 1.2) * es; dy = ln * u * 0.95 * os; sc = 1 + 0.6 * u * os; dx = es * 5 * u * Math.sin(st * 8); }
+    if (ej > 0.05 || ej < -0.05) dx += ej * u * Math.sin(jt * 22 - u * 1.3);
+    if (it) { dx += 1.6 * u * u * Math.sin(it * 1.9 + (ph || 0) - u * 0.8); dy += 0.8 * u * Math.sin(it * 2.6 + (ph || 0)); }
     for (c = 0; c < NET_C; c++) { f = c / (NET_C - 1) * 2 - 1; netPts[k++] = x + f * hw * (1 - 0.45 * u) * sc + dx; netPts[k++] = y + 2 + ln * u + dy; }
   }
 }
@@ -377,8 +379,8 @@ function createFx() {
           ctx.strokeStyle = 'rgba(8,16,40,.9)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(h.x - half * sc, h.y); ctx.lineTo(h.x + half * sc, h.y); ctx.stroke();
           ctx.strokeStyle = h.col; ctx.lineWidth = 3.5; ctx.stroke();
         }
-        ctx.globalAlpha = clamp((1 - q) * 3, 0, 1); ctx.strokeStyle = h.col === GOLD_COL ? NET_GOLD : NET_WHITE; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-        netBuild(h.x, h.y, half, 1, ts, 0, 0); netStroke(ctx);
+        ctx.globalAlpha = clamp((1 - q) * 2.2, 0, 1); ctx.strokeStyle = h.col === GOLD_COL ? NET_GOLD : NET_WHITE; ctx.lineWidth = 2.2; ctx.lineCap = 'round';   // the scored net: a big swish that outlives the rim
+        netBuild(h.x, h.y, half, 1.3, ts, 0, 0); netStroke(ctx);
       }
       ctx.globalAlpha = 1;
       for (j = 0; j < PARTICLES; j++) {
@@ -510,7 +512,7 @@ function createRenderer(canvas) {
   R.netSwish = function (slot, amp) { var n = nets[slot]; n.sa = amp; n.st = 0; };      // renderer-only impulses (fed from sim events / ball impacts); the sim never sees them
   R.netJig = function (slot, px) { var n = nets[slot]; n.ja = px; n.jt = 0; };
   R.netReset = function (slot) { var n = nets[slot]; n.sa = 0; n.ja = 0; };
-  R.netStep = function (dt) { for (var q = 0; q < 4; q++) { var n = nets[q]; n.st += dt; n.jt += dt; if (n.st > 1.8) n.sa = 0; if (n.jt > 1.5) n.ja = 0; } };
+  R.netStep = function (dt) { for (var q = 0; q < 4; q++) { var n = nets[q]; n.st += dt; n.jt += dt; if (n.st > 2.2) n.sa = 0; if (n.jt > 2) n.ja = 0; } };
   function drawHoop(slot, h, rt, tickF, G) {
     var T = TIERS[h.tier], half = T.half, a = 1, ghost = false, gs = G.sim.world.st.gold, isGold = gs.slot === slot && gs.c === h.c, col = isGold ? GOLD_COL : HOOP_COL[h.tier];
     C.hoopPos(C.MAPS[R.mapIdx], slot, h, rt, tmp);
@@ -563,8 +565,8 @@ function createRenderer(canvas) {
   function drawNet(slot, h) {                                                // in front of the balls so a ball drops "into" it
     if (!slotNet[slot * 3]) return;
     var n = nets[slot];
-    ctx.strokeStyle = slotNet[slot * 3] === 2 ? NET_GOLD : NET_WHITE; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
-    netBuild(slotNet[slot * 3 + 1], slotNet[slot * 3 + 2], TIERS[h.tier].half, n.sa, n.st, n.ja, n.jt); netStroke(ctx);
+    ctx.strokeStyle = slotNet[slot * 3] === 2 ? NET_GOLD : NET_WHITE; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+    netBuild(slotNet[slot * 3 + 1], slotNet[slot * 3 + 2], TIERS[h.tier].half, n.sa, n.st, n.ja, n.jt, R.fc / 60, slot * 1.7); netStroke(ctx);
   }
 
   // G = {sim, fx, mySeat, aim, warnSlot, warnAt, recoil[], fade[], last[]}
@@ -907,7 +909,7 @@ function mount(container, opts) {
           for (var hs = 0; hs < 4; hs++) {                                           // a rim hit (read-only): the ball is at a rim end of a live hoop
             if (w.hOn[hs] !== 2) continue;
             var hh = TIERS[st.hoops[hs].tier].half, ry = b.y - w.hy[hs], rd = BALL_R + C.RIM_R + 5, rx1 = b.x - (w.hx[hs] - hh), rx2 = b.x - (w.hx[hs] + hh);
-            if (ry * ry + rx1 * rx1 < rd * rd || ry * ry + rx2 * rx2 < rd * rd) R.netJig(hs, (dx > 0 ? -1 : 1) * Math.min(7, 2.5 + dv * 0.9));
+            if (ry * ry + rx1 * rx1 < rd * rd || ry * ry + rx2 * rx2 < rd * rd) R.netJig(hs, (dx > 0 ? -1 : 1) * Math.min(12, 4 + dv * 1.4));
           }
         }
       }

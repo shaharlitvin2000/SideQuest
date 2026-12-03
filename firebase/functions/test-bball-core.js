@@ -767,6 +767,27 @@ const GOLD_ALL = "05c281a3", GOLD_PIN = "e2ab9c67,9fa5a3c0,50594703,09b2ebc9,58b
   ok(launches >= 4 * 118 && best < 300, 'a full 4-player replay with ~120 launches each runs well under 300 ms', launches + ' launches, ' + best + ' ms');
 }
 
+// ── 18b. a non-host scores: points go to whoever scored, not to the room's host (reported from a real 2-phone match, 2026-12-02) ──
+// The seed / t0 and the pulls of the non-host are the real match's (map 'islands', host in seat 0, the non-host in seat 1). The host
+// shooting or idle, the non-host's baskets are credited to the non-host in both the live world and the server's resolveMatch.
+{
+  const seed = 480083403, t0 = 1796201506307, base = t0 + B.LEAD_MS, PL = [{ uid: 'host', idx: 0 }, { uid: 'guest', idx: 1 }];
+  const pulls = [[19, 479], [29, 479], [29, 479], [-70, 474], [12, 479], [13, 479], [26, 479], [9, 479], [21, 479]];
+  const mk = (hostEvery) => {
+    const IN = { guest: {} }; let k = 200;
+    for (let i = 0; i < 27; i++) { const p = pulls[i % 9]; IN.guest[i] = { k, x: p[0], y: p[1], at: base + k * B.STEP_MS - 250 }; k += 300; }
+    if (hostEvery) { IN.host = {}; for (let s = 0, kk = 210; kk < 12000; s++, kk += hostEvery) IN.host[s] = { k: kk, x: ((s * 97) % 301) - 150, y: 380 + (s * 37) % 90, at: base + kk * B.STEP_MS - 250 }; }
+    return IN;
+  };
+  [0, 625, 300].forEach((every) => {
+    const IN = mk(every), res = B.resolveMatch({ seed, t0, n: 2, players: PL, in: IN, l: {} });
+    const g = res.ranking.find((r) => r.uid === 'guest');
+    const w = B.createWorld({ seed, t0, n: 2, players: PL }); B.setInputs(w, B.acceptInputs({ t0, n: 2, players: PL, in: IN, l: {} }).accepted); B.runToEnd(w);
+    ok(g && g.score > 0 && g.score === w.st.pl[1].score && g.idx === 1, 'non-host (seat 1) scores' + (every ? ' while the host shoots every ' + every + ' ticks' : ' with the host idle') + ': resolver = live world',
+      'guest ' + (g && g.score) + ', world ' + w.st.pl[1].score + ', host ' + w.st.pl[0].score);
+  });
+}
+
 // ── 19. reachability: every seat x anchor x allowed tier on every map has a scoring shot ──
 if (!QUICK) {
   const ALLX = [...new Set([].concat(B.SEAT_X[2], B.SEAT_X[3], B.SEAT_X[4]))].sort((a, b) => a - b);

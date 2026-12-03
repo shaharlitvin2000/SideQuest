@@ -3,7 +3,7 @@ Start ONE emulator first (JDK 21 on the PATH):
   firebase emulators:start --config firebase.ui-emu.json --project demo-bball-ui --only auth,database,functions,hosting
   (auth 9270, database 9170, functions 5177, hosting 5170; the config must NOT ignore games/bball*.js)
 Run:  python firebase/rules-tests-bball/test-bball-online-ui.py [scenario ...]
-  scenarios: en-real (3 real accounts + a 4th client with the gate off, Play again)   he-real (2 accounts, Hebrew/RTL, one leaves through the exit button)
+  scenarios: en-real (3 real accounts + a 4th client with the gate off that can never join -> the host presses Start; Play again with a new join step)   he-real (2 accounts, Hebrew/RTL, one leaves through the exit button)
              en-anon (1 account + 2 guests, one guest reloads mid-match)   gate-off (home and rooms with the gate off: nothing of Hoops loads)
 The page is served by the hosting emulator and its firebase.initializeApp is rewritten in flight to use the emulators; Nothing here can reach
 production: every URL is 127.0.0.1 and the analytics / Sentry hosts are blocked. Matches are REAL TIME (about 2.5 minutes each).
@@ -124,10 +124,34 @@ def run(sc):
         snap(A, sc + '-0-picker')
         A.click('.room-game-card:has-text("%s")' % name)
         A.click('.room-start-bar .room-sheet-save')
-        # no join step: every member's client seats itself (no popup to confirm); the gate-off client never joins
+        # the join step: eligible members get the popup and confirm; the host's Start waits for one other player; the gate-off client gets no popup
+        START_BTN = '#room-tab-games .room-draw-submit-row .room-sheet-save'
+        A.wait_for_selector(START_BTN); assert A.is_disabled(START_BTN), 'Start is disabled until one other player joined'
+        for pg in pages[1:]:
+            pg.wait_for_selector('#room-join-sheet.show', timeout=15000)
+        snap(pages[1], sc + '-1-join-popup-guest')
+        if D is not None:
+            D.wait_for_timeout(1500)
+            assert D.evaluate("!document.getElementById('room-join-sheet').classList.contains('show')") and D.locator('#room-tab-games .room-sheet-save').count() == 0, 'gate-off client: no popup, no Join button'
+        pages[1].click('#room-join-sheet .room-sheet-save')
+        A.wait_for_function("_roomGame&&_roomGame.joined&&Object.keys(_roomGame.joined).length===2", timeout=15000); A.wait_for_timeout(300)
+        if len(pages) > 2:
+            if D is not None:
+                assert not A.is_disabled(START_BTN), 'Start enabled once one other player joined'
+                snap(A, sc + '-1-start-enabled-host')
+            # 'Not now' keeps the Join button in the Games tab; joining from there seats the third player
+            C = pages[2]
+            C.click('#room-join-sheet .room-sheet-cancel'); C.wait_for_function("!document.getElementById('room-join-sheet').classList.contains('show')")
+            assert C.locator(START_BTN).count() == 1, 'the Join button stays in the Games tab after Not now'
+            C.click(START_BTN)
+        if D is not None:   # a 4th member (gate off) can never join: the game must NOT start by itself, the host presses Start
+            A.wait_for_function("_roomGame&&_roomGame.joined&&Object.keys(_roomGame.joined).length===3", timeout=15000); A.wait_for_timeout(1500)
+            assert A.evaluate("_roomGame.status")=='inviting', 'not full: the game waits for the host'
+            assert pages[1].locator('#room-tab-games').inner_text().find("You're in") >= 0
+            A.click(START_BTN)
         A.wait_for_function("_roomGame&&_roomGame.joined&&Object.keys(_roomGame.joined).length===%d" % len(pages), timeout=15000); A.wait_for_timeout(300)
-        assert all(pg.evaluate("!document.getElementById('room-game-invite')") for pg in pages), 'the join popup must be gone'
-        snap(pages[1], sc + '-1-autojoin-guest')
+        assert all(pg.evaluate("!document.getElementById('room-join-sheet').classList.contains('show')") for pg in pages), 'the join popup must be gone'
+        snap(pages[1], sc + '-1-joined-guest')
         snap(A, sc + '-2-lobby-host')
         for pg in pages:
             pg.wait_for_selector('#bball-overlay .bb-root', timeout=40000)
@@ -140,6 +164,7 @@ def run(sc):
         if D is not None:
             assert D.locator('.room-game-card:has-text("Hoops")').count() == 0, 'gate-off client must show no Hoops card'
             assert D.evaluate("typeof _bball!=='undefined'&&_bball===null&&typeof Bball==='undefined'")
+        allpages = list(pages)
         if sc == 'he-real':   # the guest leaves through the exit button (a leave record, ranked after the stayer)
             B = pages[1]
             snap(B, sc + '-5-exit-button')
@@ -186,14 +211,25 @@ def run(sc):
             snap(last, sc + '-8-room-result')
         if sc in ('en-real', 'he-real'):
             A.click('.dig-ov-btns button:first-child')
-            # Play again: everyone still in the room (incl. a player who left the last match through the exit) is seated automatically
+            # Play again: a new join step. Everyone still in the room (incl. a player who left the last match through the exit) gets the popup
+            # again (also on top of a results screen); the gate-off 4th member never joins, so the host presses Start
+            for pg in allpages[1:]:
+                pg.wait_for_selector('#room-join-sheet.show', timeout=15000)
+            snap(allpages[1], sc + '-9-play-again-popup')
+            for pg in allpages[1:]:
+                pg.click('#room-join-sheet .room-sheet-save')
+            if D is not None:
+                A.wait_for_function("_roomGame&&_roomGame.status==='inviting'&&Object.keys(_roomGame.joined||{}).length===%d" % len(allpages), timeout=15000); A.wait_for_timeout(1000)
+                assert A.evaluate("_roomGame.status")=='inviting', 'not full: waits for the host'
+                A.click('#room-tab-games .room-draw-submit-row .room-sheet-save')
             A.wait_for_selector('#bball-overlay .bb-root', timeout=40000)
             snap(A, sc + '-9-play-again-host')
-            if last is not None:
-                last.wait_for_selector('#bball-overlay .bb-root', timeout=40000); snap(last, sc + '-9-play-again-guest')
+            for pg in allpages[1:]:
+                pg.wait_for_selector('#bball-overlay .bb-root', timeout=40000)
+            snap(allpages[1], sc + '-9-play-again-guest')
             cfg2 = dbget('rooms/%s/bball/cfg' % code)
             assert cfg2 and cfg2['n'] == len(nicks), ('play again seats', cfg2 and cfg2.get('players'))
-            print(sc, 'Play again: the new match started for all %d, no confirm' % cfg2['n'])
+            print(sc, 'Play again: the new match started for all %d after the join step' % cfg2['n'])
         bad = real_errs(errs)
         print(sc, 'errors:', bad[:6])
         if D is not None:
