@@ -328,22 +328,26 @@ def run_modes(sync):
         pg.wait_for_selector('#home-panel-play.active'); pg.evaluate("document.getElementById('landing-code').value=%s;landingJoinRoom()" % json.dumps(code))
         pg.wait_for_selector('#room-overlay.show'); time.sleep(0.3)   # distinct member join times
     A.wait_for_function("_roomMembersN===5")
-    SHEETS = {'draw': 'room-game-start-sheet', 'memory': 'room-memory-start-sheet', 'wyr': 'room-wyr-start-sheet', 'nhie': 'room-nhie-start-sheet', 'ttal': 'room-ttal-start-sheet', 'rps': 'room-rps-start-sheet'}
+    SHEETS = {'draw': 'room-game-start-sheet', 'memory': 'room-memory-start-sheet', 'wyr': 'room-wyr-start-sheet', 'nhie': 'room-nhie-start-sheet', 'ttal': 'room-ttal-start-sheet'}
     def start(game, joiners, quiet=()):
         A.evaluate("roomGamePick(%s)" % json.dumps(game)); A.wait_for_timeout(400)
-        A.click('.room-start-bar .room-sheet-save'); A.wait_for_selector('#%s.show' % SHEETS[game])
-        if game == 'draw': A.fill('#room-game-topic-input', 'A cat')
-        A.click('#%s button[onclick*="StartConfirm"]' % SHEETS[game])
+        A.click('.room-start-bar .room-sheet-save')
+        if game != 'rps':   # RPS has no start sheet: the start bar goes straight to the join step
+            A.wait_for_selector('#%s.show' % SHEETS[game])
+            if game == 'draw': A.fill('#room-game-topic-input', 'A cat')
+            A.click('#%s button[onclick*="StartConfirm"]' % SHEETS[game])
         for pg in quiet: no_popup(pg, 800)   # not invited: no popup
         for pg in joiners: popup_join(pg); pg.wait_for_timeout(250)   # in this order (distinct join times)
         A.wait_for_function("_roomGame&&_roomGame.type===%s&&_roomGame.status==='active'" % json.dumps(game), timeout=20000)
         A.wait_for_timeout(800)
-        return sorted((dbget('rooms/%s/games/current/joined' % code) or {}).keys())
+        joined = sorted((dbget('rooms/%s/games/current/joined' % code) or {}).keys())
+        if game == 'rps': assert sorted(dbget('rooms/%s/games/current/rps/players' % code) or {}) == joined, 'rps.players == the joined set'
+        return joined
     def end():
         dbpatch('rooms/%s/games/current' % code, {'status': 'cancelled'})   # test-only end (emulator admin write)
         A.wait_for_function("_roomGame&&_roomGame.status==='cancelled'&&!(_roomPick&&_roomPick.inv)", timeout=10000)
     for game in ['draw', 'wyr', 'nhie', 'ttal', 'memory', 'rps']:
-        j = start(game, [] if game == 'rps' else pages[1:4] if game == 'memory' else pages[1:])   # (A) everyone joins (Memory: the cap of 4 is reached by the 3rd joiner; the 5th never joins). RPS has its own start (the host picks the players, status goes straight to active): no join step
+        j = start(game, pages[1:4] if game == 'memory' else pages[1:])   # (A) everyone joins (Memory: the cap of 4 is reached by the 3rd joiner; the 5th never joins; RPS cap 10, 5 members)
         seated = dbget('rooms/%s/games/current/memory/order' % code) if game == 'memory' else j
         if game == 'memory':
             # cap 4: the first 4 to join the game (by joined/at; the host is always first) play, the 5th watches
@@ -361,7 +365,7 @@ def run_modes(sync):
         A.click('#room-pick-invite-sheet .room-sheet-cancel'); A.wait_for_timeout(300)
         assert 'Only invited play (1)' in A.inner_text('.room-pick-inv-row'), A.inner_text('.room-pick-inv-row')
         if game == 'memory': snap(A, sc + '-invite-row')
-        j = start(game, [] if game == 'rps' else [pages[2]], [] if game == 'rps' else [pages[1], pages[3], pages[4]])
+        j = start(game, [pages[2]], [pages[1], pages[3], pages[4]])
         assert j == sorted([uid[0], uid[2]]), (game, 'mode B', j)
         if game == 'memory': assert sorted(dbget('rooms/%s/games/current/memory/order' % code)) == sorted([uid[0], uid[2]])
         assert not pages[1].evaluate("!!(_roomGame.joined&&_roomGame.joined[userUID])"), 'a non-invited member watches'

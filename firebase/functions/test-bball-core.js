@@ -788,6 +788,51 @@ const GOLD_ALL = "05c281a3", GOLD_PIN = "e2ab9c67,9fa5a3c0,50594703,09b2ebc9,58b
   });
 }
 
+// ── 18c. what the renderer draws vs what the core judges: the drawn hoop is C.hoopPos(st.tick - 2 + a), the drawn ball lerp(px, x, a).
+// Every pass the drawing shows CLEARLY through an opening (|rx| <= half - BALL_R/2) without a score must be one of the core's rules the
+// renderer now shows ('blocked' = up through it first, a ghost hoop, a ball that already scored) -- never a geometry miss. Plus the
+// up-then-down pass itself: 'blocked', no points ("the ball went in and nothing happened", real report 2026-12-03).
+{
+  let rr = 11; const rn = () => ((rr = Math.imul(rr ^ (rr >>> 15), 2246822519) + 12345 | 0) >>> 0) / 4294967296;
+  const tally = { drawnIn: 0, blocked: 0, ghost: 0, afterScore: 0, geometryMiss: 0 }, tmp = { x: 0, y: 0 };
+  let blockedNoPoints = 0, blockedSeen = 0;
+  for (let mm = 0; mm < 12; mm++) {
+    const n = 2 + (mm % 3), PL = P4.slice(0, n), t0 = T0 + mm * 999, IN = {};
+    PL.forEach((p, i) => { IN[p.uid] = {}; let k = 90 + i * 41;
+      for (let s = 0; k < 14800; s++) { let x = Math.round(rn() * 300 - 150), y = Math.round(200 + rn() * 280); if (rn() < 0.3) { x = Math.round(rn() * 40 - 20); y = 475; } while (x * x + y * y > 480 * 480) y--;
+        IN[p.uid][s] = { k, x, y, at: t0 + B.LEAD_MS + k * B.STEP_MS - 350 }; k += 125 + Math.floor(rn() * 200); } });
+    const w = B.createWorld({ seed: 7000 + mm * 104729, t0, n, players: PL }); w.log = [];
+    B.setInputs(w, B.acceptInputs({ t0, n, players: PL, in: IN, l: {} }).accepted);
+    while (w.st.tick <= B.END_TICK) {
+      const L0 = w.log.length, before = w.st.pl.map(p => p.score); B.step(w); const T = w.st.tick, evs = w.log.slice(L0);
+      evs.forEach(e => { if (e.e === 'blocked') { blockedSeen++; if (w.st.pl[e.seat].score === before[e.seat] || evs.some(x => x.e === 'score' && x.seat === e.seat)) blockedNoPoints++; } });
+      for (let s = 0; s < 4; s++) {
+        const h = w.st.hoops[s]; if (!w.hOn[s]) continue;
+        const half = B.TIERS[h.tier].half;
+        for (let i = 0; i < n; i++) {
+          const b = w.st.balls[i]; if (!b.on) continue;
+          let prev = null, crossed = null;
+          for (let q = 0; q <= 4; q++) {
+            const a = q / 4; B.hoopPos(w.map, s, h, T - 2 + a, tmp);
+            const ry = b.py + (b.y - b.py) * a - tmp.y, rx = b.px + (b.x - b.px) * a - tmp.x;
+            if (prev && prev.ry < 0 && ry >= 0) crossed = prev.rx + (-prev.ry / (ry - prev.ry)) * (rx - prev.rx);
+            prev = { ry, rx };
+          }
+          if (crossed === null || Math.abs(crossed) > half - B.BALL_R * 0.5) continue;
+          if (evs.some(e => e.e === 'score' && e.seat === i)) continue;
+          tally.drawnIn++;
+          if (evs.some(e => e.e === 'blocked' && e.seat === i)) tally.blocked++;
+          else if (w.hOn[s] !== 2) tally.ghost++;
+          else if (b.scored) tally.afterScore++;
+          else tally.geometryMiss++;
+        }
+      }
+    }
+  }
+  ok(tally.drawnIn > 20 && tally.geometryMiss === 0, 'renderer vs core: every drawn pass through an opening that does not score is blocked / ghost / already-scored, none is a geometry miss', JSON.stringify(tally));
+  ok(blockedSeen > 0 && blockedNoPoints === blockedSeen, 'up through a hoop, then back down through it: the core emits blocked and gives no points', blockedSeen + ' blocked passes');
+}
+
 // ── 19. reachability: every seat x anchor x allowed tier on every map has a scoring shot ──
 if (!QUICK) {
   const ALLX = [...new Set([].concat(B.SEAT_X[2], B.SEAT_X[3], B.SEAT_X[4]))].sort((a, b) => a - b);

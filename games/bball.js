@@ -27,7 +27,7 @@ if (!C) throw new Error('bball.js: load games/bball-core.js first');
 
 var STRINGS = {
   you: 'You', bots: ['Bot A', 'Bot B', 'Bot C', 'Bot D'], maps: ['Islands', 'Balloons', 'Towers'],
-  hint: 'Pull back, release to shoot', go: 'GO!', gold: 'GOLD HOOP!', close: 'Close!', final10: 'Final 10 seconds', buzzer: 'Buzzer!',
+  hint: 'Pull back, release to shoot', go: 'GO!', gold: 'GOLD HOOP!', close: 'Close!', fromBelow: 'From below: no points', notReady: 'Not live yet', final10: 'Final 10 seconds', buzzer: 'Buzzer!',
   results: 'Final result', winner: 'Winner', shared: 'Shared win', noWinner: 'No baskets', playAgain: 'Play again', pickMap: 'Next map',
   hashOk: 'verified', hashBad: 'HASH MISMATCH',
   checking: 'Checking the result…', official: 'Official result', unofficial: 'Not confirmed by the server: this result is unofficial'
@@ -43,7 +43,7 @@ var PI = Math.PI, TAU = Math.PI * 2;
 
 var SEAT_COL = ['#FF4F6D', '#19B5FE', '#A6E22E', '#B388FF'];
 var HOOP_COL = ['#F4F7FB', '#FF9F1C', '#00E0BD', '#E040FB'];      // T1 white (big, static), T2 orange, T3 teal drone, T4 magenta drone; gold is kept for the golden hoop
-var NET_WHITE = 'rgba(255,255,255,.92)', NET_GOLD = 'rgba(255,236,150,.95)';
+var NET_WHITE = 'rgba(255,255,255,.92)', NET_GOLD = 'rgba(255,236,150,.95)', NO_COL = '#FF5A5A';   // NO_COL: "this does not count" cues
 var GOLD_COL = '#FFD60A', FADE_S = 0.25, IMPACT_MIN = 1.4;      // a ball that ended fades out over 0.25 s; a velocity change above 1.4 units/tick is a hit
 var TIER_LABEL = TIERS.map(function (T) { return '+' + T.pts; });
 var PAL = [
@@ -641,11 +641,16 @@ function createRenderer(canvas) {
         }
         ctx.globalAlpha = 1;
       }
-      if (b.scored) {                                                        // it keeps its look: a soft glow and a few sparkles while it falls on
-        ctx.fillStyle = SEAT_COL[i]; ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(tmp.x, tmp.y, BALL_R + 6, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
-        if ((R.fc & 3) === 0) fx.sparkle(tmp.x, tmp.y, (R.fc & 4) ? '#FFE98A' : SEAT_COL[i]);
+      // a ball that already scored can score nothing more: it fades fast, so falling through another hoop never looks like a second basket
+      var sAge = b.scored ? st.tick - b.scoredAt : 0, sAl = b.scored ? clamp(1 - sAge / 45, 0.12, 1) * 0.88 : 1;
+      if (b.scored) {                                                        // a soft glow and a few sparkles right after the basket
+        if (sAge < 45) { ctx.fillStyle = SEAT_COL[i]; ctx.globalAlpha = 0.25 * sAl; ctx.beginPath(); ctx.arc(tmp.x, tmp.y, BALL_R + 6, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+        if (sAge < 30 && (R.fc & 3) === 0) fx.sparkle(tmp.x, tmp.y, (R.fc & 4) ? '#FFE98A' : SEAT_COL[i]);
       } else if (lightOn) { ctx.strokeStyle = '#8FD8FF'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(tmp.x, tmp.y, BALL_R + 3.5, 0, TAU); ctx.stroke(); }
-      drawBall(tmp.x, tmp.y, i, b.scored ? 0.88 : 1);
+      if (!b.scored) for (s = 0; s < 4; s++) if (b.up[s] === st.hoops[s].c && w.hOn[s] === 2) {   // went up through this live hoop: it cannot score there now (the core's taint)
+        ctx.strokeStyle = NO_COL; ctx.lineWidth = 2.2; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.arc(tmp.x, tmp.y, BALL_R + 4, 0, TAU); ctx.stroke(); ctx.setLineDash([]); break;
+      }
+      drawBall(tmp.x, tmp.y, i, sAl);
     }
     for (s = 0; s < 4; s++) drawNet(s, st.hoops[s]);
 
@@ -869,7 +874,10 @@ function mount(container, opts) {
         break;
       }
       case 'hoop': appear[ev.slot] = ev.appear; cc[ev.slot] = ev.c; R.netReset(ev.slot); break;
-      case 'blocked': R.netSwish(ev.slot, 0.5); break;                          // a ball passing back through a hoop it already crossed still stirs the net
+      case 'blocked':                                                         // fell back through a hoop it went UP through: the core gives no points, so it must not look like a basket
+        R.netJig(ev.slot, 4); x = w.hx[ev.slot]; y = w.hy[ev.slot];
+        fx.ring(x, y, NO_COL, 70, 0.3); fx.floater(x, y - 22, NO_COL, STR.fromBelow, '', 0.75);
+        break;
       case 'nudge':
         var p = w.st.balls[ev.a], q = w.st.balls[ev.b]; fx.flash((p.x + q.x) / 2, (p.y + q.y) / 2, 8, 0.14); fx.ring((p.x + q.x) / 2, (p.y + q.y) / 2, '#fff', 60, 0.22); break;
       case 'near':                                                            // only my own near-miss is shown, nobody else's
@@ -895,11 +903,25 @@ function mount(container, opts) {
   }
   // renderer-only impact detection: a sharp velocity change of a ball between two ticks is a hit (bank, platform, bumper, ceiling, rim). Never feeds the sim.
   var pon = [0, 0, 0, 0], pborn = [0, 0, 0, 0], plu = [0, 0, 0, 0], pvx = [0, 0, 0, 0], pvy = [0, 0, 0, 0];
+  var upSeen = [], ghostSeen = []; for (var ui = 0; ui < 16; ui++) { upSeen.push(0); ghostSeen.push(-1); }
   sim.afterStep = function (w) {
     var st = w.st, i, b, dx, dy, dv;
     for (i = 0; i < w.n; i++) {
       b = st.balls[i];
       if (!b.on) { pon[i] = 0; continue; }
+      // what the core decides about the hoops, shown (read-only; the same crossing test as its scoring phase):
+      // a ball going UP through a live opening is marked (it cannot score there until it leaves the hoop's area), a ball falling through
+      // a hoop that is not live yet (dashed) scores nothing
+      for (var hs0 = 0; hs0 < 4; hs0++) {
+        var hk = i * 4 + hs0, hc0 = st.hoops[hs0].c, up = b.up[hs0] === hc0 ? 1 : 0;
+        if (up && !upSeen[hk] && w.hOn[hs0] === 2) fx.ring(w.hx[hs0], w.hy[hs0], NO_COL, 55, 0.25);
+        upSeen[hk] = up;
+        if (w.hOn[hs0] !== 1 || b.scored) continue;
+        var gy0 = b.py - w.hly[hs0], gy1 = b.y - w.hy[hs0];
+        if (!(gy0 < 0 && gy1 >= 0)) continue;
+        var gf = -gy0 / (gy1 - gy0), grx = (b.px - w.hlx[hs0]) + gf * ((b.x - w.hx[hs0]) - (b.px - w.hlx[hs0]));
+        if (Math.abs(grx) <= TIERS[st.hoops[hs0].tier].half && ghostSeen[hk] !== b.born * 4096 + hc0) { ghostSeen[hk] = b.born * 4096 + hc0; fx.floater(w.hx[hs0], w.hy[hs0] - 22, '#C8D2E6', STR.notReady, '', 0.7); }
+      }
       if (pon[i] && pborn[i] === b.born && plu[i] === b.lightUntil) {
         dx = b.vx - pvx[i]; dy = b.vy - pvy[i]; dv = Math.sqrt(dx * dx + dy * dy);
         if (dv > IMPACT_MIN) {
