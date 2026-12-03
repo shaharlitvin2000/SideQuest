@@ -567,7 +567,7 @@
               "$uid": {
                 ".write": "$uid === auth.uid && root.child('rooms').child($code).child('games').child('current').child('removed').child($uid).val() !== true",
                 ".validate": "newData.hasChildren(['url','at'])",
-                "url": { ".validate": "newData.isString() && newData.val().length <= 600" },
+                "url": { ".validate": "newData.isString() && newData.val().length <= 600 && newData.val().matches(/^https:\\/\\/firebasestorage\\.googleapis\\.com\\/v0\\/b\\/[a-z0-9.-]+\\/o\\/roomdrawings%2F[A-Za-z0-9_-]+\\.png\\?alt=media(&token=[A-Za-z0-9-]+)?$/)" },
                 "at": { ".validate": "newData.isNumber()" },
                 "$other": { ".validate": false }
               }

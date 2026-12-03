@@ -44,6 +44,7 @@ async function tryWrite(fn) {
 const CODE = 'GM123';
 const hostUid = 'gHost', p1 = 'gPlayer1', p2 = 'gPlayer2', outsider = 'gOutsider';
 const BASE = 'rooms/' + CODE + '/games/current/';
+const drawUrl = (n) => 'https://firebasestorage.googleapis.com/v0/b/demo.appspot.com/o/roomdrawings%2F' + n + '_' + CODE + '_1.png?alt=media';
 
 const hostDb = asUid(hostUid, 'h');
 const p1Db = asUid(p1, 'p1');
@@ -105,11 +106,11 @@ async function run() {
   await rootDb.ref(BASE + 'drawStartedAt').set(Date.now());
 
   // ── submitting a drawing ───────────────────────────────────────────
-  assert(await tryWrite(() => p1Db.ref(BASE + 'drawings/' + p1).set({ url: 'https://x/p1.png', at: Date.now() })),
+  assert(await tryWrite(() => p1Db.ref(BASE + 'drawings/' + p1).set({ url: drawUrl('p1'), at: Date.now() })),
     'player can submit their OWN drawing');
-  assert(!(await tryWrite(() => p1Db.ref(BASE + 'drawings/' + p2).set({ url: 'https://x/fake.png', at: Date.now() }))),
+  assert(!(await tryWrite(() => p1Db.ref(BASE + 'drawings/' + p2).set({ url: drawUrl('fake'), at: Date.now() }))),
     'player REJECTED from submitting a drawing AS someone else');
-  assert(await tryWrite(() => p2Db.ref(BASE + 'drawings/' + p2).set({ url: 'https://x/p2.png', at: Date.now() })),
+  assert(await tryWrite(() => p2Db.ref(BASE + 'drawings/' + p2).set({ url: drawUrl('p2'), at: Date.now() })),
     'second player can submit their own drawing');
 
   // ── host moderation: removed-from-game ─────────────────────────────
@@ -117,7 +118,7 @@ async function run() {
     'player REJECTED from removing another player from the game');
   assert(await tryWrite(() => hostDb.ref(BASE + 'removed/' + outsider).set(true)),
     'host can remove a player from the game');
-  assert(!(await tryWrite(() => outDb.ref(BASE + 'drawings/' + outsider).set({ url: 'https://x/o.png', at: Date.now() }))),
+  assert(!(await tryWrite(() => outDb.ref(BASE + 'drawings/' + outsider).set({ url: drawUrl('o'), at: Date.now() }))),
     'a player removed from the game is REJECTED from submitting a drawing');
   assert(!(await tryWrite(() => hostDb.ref(BASE + 'removed/' + p1).set(false))),
     'removed flag must be true, false REJECTED');

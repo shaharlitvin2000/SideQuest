@@ -2408,7 +2408,7 @@ function voiceCreatePeer(peerUid, isOfferer){
       if(!_voicePeers[peerUid]||_voicePeers[peerUid].iceRestarted){
         var joined=_roomGame&&_roomGame.joined;
         var name=(joined&&joined[peerUid]&&joined[peerUid].name)||peerUid.slice(0,6);
-        toast(escHtml(name)+' '+_t('voiceDisconnected'));
+        toast(name+' '+_t('voiceDisconnected'));
         voiceClosePeer(peerUid);
         delete _voicePeers[peerUid];
       } else if(isOfferer){
@@ -2474,7 +2474,7 @@ function voiceTogglePeerMute(uid){
   _voiceMutedPeers[uid]=!_voiceMutedPeers[uid];
   var p=_voicePeers[uid];
   if(p&&p.audio) p.audio.volume=_voiceMutedPeers[uid]?0:1;
-  var chip=document.querySelector('.voice-peer[data-uid="'+uid+'"]');
+  var chip=document.querySelector('.voice-peer[data-uid="'+CSS.escape(uid)+'"]');
   if(chip) chip.classList.toggle('peer-muted',!!_voiceMutedPeers[uid]);
 }
 
@@ -2493,7 +2493,7 @@ function voiceRenderPeers(allVoice){
       if(uid===userUID) return;
       var name=(joined&&joined[uid]&&joined[uid].name)||uid.slice(0,6);
       var muted=_voiceMutedPeers[uid];
-      chips.push('<span class="voice-peer'+(muted?' peer-muted':'')+'" data-uid="'+uid+'" onclick="voiceTogglePeerMute(\''+uid+'\')">'+escHtml(name)+(muted?'<svg class="peer-mute-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><line x1="12" y1="19" x2="12" y2="22"/></svg>':'')+'</span>');
+      chips.push('<span class="voice-peer'+(muted?' peer-muted':'')+'" data-uid="'+escHtml(uid)+'" onclick="voiceTogglePeerMute(\''+escJsAttr(uid)+'\')">'+escHtml(name)+(muted?'<svg class="peer-mute-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><line x1="12" y1="19" x2="12" y2="22"/></svg>':'')+'</span>');
     });
     el.innerHTML=chips.join('');
   }
@@ -2506,7 +2506,7 @@ function voiceRenderPeers(allVoice){
       var initial=name.charAt(0).toUpperCase();
       var muted=_voiceMutedPeers[uid];
       var isMe=uid===userUID;
-      bhtml+='<div class="voice-bubble'+(isMe?' is-me':'')+(muted?' peer-muted':'')+'" data-uid="'+uid+'" onclick="voiceBubbleTap(\''+uid+'\')">'
+      bhtml+='<div class="voice-bubble'+(isMe?' is-me':'')+(muted?' peer-muted':'')+'" data-uid="'+escHtml(uid)+'" onclick="voiceBubbleTap(\''+escJsAttr(uid)+'\')">'
         +'<span class="vb-name">'+escHtml(name)+'</span>'
         +initial+'</div>';
     });
@@ -2519,7 +2519,7 @@ function voiceBubbleTap(uid){
   if(!menu) return;
   if(menu.style.display!=='none'&&menu.getAttribute('data-uid')===uid){ menu.style.display='none'; return; }
   menu.setAttribute('data-uid',uid);
-  var bubble=document.querySelector('.voice-bubble[data-uid="'+uid+'"]');
+  var bubble=document.querySelector('.voice-bubble[data-uid="'+CSS.escape(uid)+'"]');
   if(bubble){var r=bubble.getBoundingClientRect();menu.style.top=r.top+'px';menu.style.right=(window.innerWidth-r.left+4)+'px';menu.style.left='auto';}
   var joined=_roomGame&&_roomGame.joined;
   var name=(joined&&joined[uid]&&joined[uid].name)||uid.slice(0,6);
@@ -2527,11 +2527,11 @@ function voiceBubbleTap(uid){
   var muted=_voiceMutedPeers[uid];
   var h='<div style="padding:8px 16px 4px;font-weight:600;font-size:13px">'+escHtml(name)+'</div>';
   if(!isMe){
-    h+='<button onclick="voiceTogglePeerMute(\''+uid+'\');voiceBubbleClose()">'+(muted?'🔊 '+_t('voiceUnmute'):'🔇 '+_t('voiceMute'))+'</button>';
+    h+='<button onclick="voiceTogglePeerMute(\''+escJsAttr(uid)+'\');voiceBubbleClose()">'+(muted?'🔊 '+_t('voiceUnmute'):'🔇 '+_t('voiceMute'))+'</button>';
   }
-  h+='<button onclick="voiceBubbleClose();roomOpenProfile(\''+uid+'\',\''+escHtml(name)+'\')">👤 '+escHtml(name)+'</button>';
+  h+='<button onclick="voiceBubbleClose();roomOpenProfile(\''+escJsAttr(uid)+'\',\''+escJsAttr(name)+'\')">👤 '+escHtml(name)+'</button>';
   if(_roomIsHost&&!isMe){
-    h+='<button onclick="voiceBubbleKick(\''+uid+'\',\''+escHtml(name)+'\')" style="color:var(--red)">🚫 '+_t('roomGameRestrictBtn')+'</button>';
+    h+='<button onclick="voiceBubbleKick(\''+escJsAttr(uid)+'\',\''+escJsAttr(name)+'\')" style="color:var(--red)">🚫 '+_t('roomGameRestrictBtn')+'</button>';
   }
   menu.innerHTML=h;
   menu.style.display='block';
@@ -3418,7 +3418,10 @@ function closeConfirm(){
 }
 
 
-function escHtml(s){if(!s)return'';var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+function escHtml(s){if(!s)return'';var d=document.createElement('div');d.textContent=s;return d.innerHTML.replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+// For a value put inside a '...' JS string within an HTML attribute (onclick="f('x')"): the browser HTML-decodes
+// the attribute before running it, so escHtml alone would turn &#39; back into a bare quote.
+function escJsAttr(s){return escHtml(String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"));}
 
 
 // ══════════ TOP ROOMS ══════════
@@ -3781,7 +3784,7 @@ function _mvSlideHtml(p){
   // the only entry point for adding a video to the room's tier list, per how שחר described it:
   // while scrolling the room's own videos, not from some separate picker.
   var tierBtn=(_mvIsRoom&&_roomIsHost&&p.id)
-    ? '<button class="mv-tier-add-btn" onclick="event.stopPropagation();roomTierListPickSlot(\''+escHtml(p.id)+'\')" aria-label="Add to tier list" data-i-aria="roomAddToTier"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>'
+    ? '<button class="mv-tier-add-btn" onclick="event.stopPropagation();roomTierListPickSlot(\''+escJsAttr(p.id)+'\')" aria-label="Add to tier list" data-i-aria="roomAddToTier"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>'
     : '';
   return '<div class="mv-slide" data-id="'+escHtml(p.id||'')+'">'+media
     +'<div class="mv-pause"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>'
@@ -4190,7 +4193,7 @@ function renderRoomBannedList(rows){
   // untranslated until something re-triggered that pass (confirmed live: showed raw "Unban").
   list.innerHTML=rows.map(function(r){
     return '<div class="room-tier-row"><div class="room-tier-name">'+escHtml(r.name)+'</div>'
-      +'<button class="room-user-kick" onclick="roomUnban(\''+escHtml(r.uid)+'\')">'+_t('roomUnban')+'</button></div>';
+      +'<button class="room-user-kick" onclick="roomUnban(\''+escJsAttr(r.uid)+'\')">'+_t('roomUnban')+'</button></div>';
   }).join('');
 }
 function roomUnban(uid){
@@ -4993,7 +4996,7 @@ function roomInviteRender(){
   list.innerHTML=filtered.map(function(u){
     var sel=_roomInviteSelected.has(u.uid);
     var letter=(u.username||'?')[0].toUpperCase();
-    return '<div class="room-invite-row'+(sel?' selected':'')+'" onclick="roomInviteToggle(\''+escHtml(u.uid)+'\')">'
+    return '<div class="room-invite-row'+(sel?' selected':'')+'" onclick="roomInviteToggle(\''+escJsAttr(u.uid)+'\')">'
       +'<div class="room-invite-ava">'+letter+'</div>'
       +'<div class="room-invite-name">@'+escHtml(u.username)+(u.inRoom?' <span style="opacity:.4;font-size:11px">• in room</span>':'')+(u.joined?' '+_ic(_icCheck,12):'')+'</div>'
       +'<div class="room-invite-check">'+(sel?'✓':'')+'</div>'
@@ -5287,6 +5290,16 @@ function roomDrawTimerTick(){
 // failure (on success the screen re-renders and the button is gone, so no restore needed).
 function btnLoading(btn){ if(!btn) return; btn.dataset.lbl=btn.innerHTML; btn.disabled=true; btn.innerHTML='<span class="btn-spin"></span>'; }
 function btnRestore(btn){ if(!btn||btn.dataset.lbl==null) return; btn.innerHTML=btn.dataset.lbl; btn.disabled=false; delete btn.dataset.lbl; }
+// Storage upload + download URL, rejected after ms so a stalled upload can't spin forever.
+function putWithTimeout(ref,file,ms){
+  return new Promise(function(resolve,reject){
+    var done=false;
+    var timer=setTimeout(function(){ if(!done){done=true;reject({code:'timeout'});} },ms||25000);
+    ref.put(file).then(function(snap){return snap.ref.getDownloadURL();})
+      .then(function(url){ if(!done){done=true;clearTimeout(timer);resolve(url);} })
+      .catch(function(e){ if(!done){done=true;clearTimeout(timer);reject(e);} });
+  });
+}
 function roomDrawSubmit(){
   var canvas=document.getElementById('room-draw-canvas');
   if(!canvas||!_roomCode||!db||!userUID||!storage){ toast(_t('roomPostFail')); return; }
@@ -7926,7 +7939,7 @@ function ttalRenderPhase(g){
       Object.keys(joined).forEach(function(uid){
         var name=(joined[uid]&&joined[uid].name)||'';
         var wasUsed=!!used[uid];
-        html+='<button class="ttal-pick-player'+(wasUsed?' used':'')+'" onclick="ttalPickTeller(\''+uid+'\')">'+escHtml(name)+(wasUsed?' ✓':'')+'</button>';
+        html+='<button class="ttal-pick-player'+(wasUsed?' used':'')+'" onclick="ttalPickTeller(\''+escJsAttr(uid)+'\')">'+escHtml(name)+(wasUsed?' ✓':'')+'</button>';
       });
       html+='</div></div>';
     } else {
@@ -9264,7 +9277,7 @@ function roomRenderAll(){
         // c.id only exists on a real rooms/{code}/chat/$mid entry (textOnly-post-derived rows
         // pushed into msgs above never get one) -- limits deletion to actual chat messages, not
         // the text-post rows sharing this same rendering.
-        var delMsg=(roomCanMod()&&c.id)?'<button class="rcm-del" onclick="event.stopPropagation();roomChatDeleteMsg(\''+escHtml(c.id)+'\')" aria-label="Delete" data-i-aria="delete">✕</button>':'';
+        var delMsg=(roomCanMod()&&c.id)?'<button class="rcm-del" onclick="event.stopPropagation();roomChatDeleteMsg(\''+escJsAttr(c.id)+'\')" aria-label="Delete" data-i-aria="delete">✕</button>':'';
         var timeStr='';
         if(c.at){var d=new Date(c.at);timeStr='<span class="rcm-time">'+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')+'</span>';}
         return '<div class="rcm" data-uid="'+escHtml(uid)+'" data-name="'+escHtml(nm)+'"><span class="rcm-name" style="color:'+col+'">'+crown+escHtml(nm)+timeStr+'</span>'+premiumSlot(uid)+modC+'<span class="rcm-text">'+escHtml(txt)+'</span>'+delMsg+'</div>';

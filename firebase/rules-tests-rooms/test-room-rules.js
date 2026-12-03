@@ -282,6 +282,7 @@ async function main() {
   await memoryTests(P);
   await pickTests(P);
   await invAccTests(P);
+  await drawUrlTests(P);
   await wipe();   // leave the emulator namespace clean
 }
 
@@ -575,6 +576,27 @@ async function memoryTests(P) {
   await expect(S, 'host "End game" mid-game (status cancelled)', true, () => db[H].ref('rooms/' + P + '/games/current/status').set('cancelled'));
   await seedGame({ status: 'inviting' });
   await expect(S, 'old client host: status active + drawStartedAt (its transition) still passes', true, () => db[H].ref().update({ ['rooms/' + P + '/games/current/status']: 'active', ['rooms/' + P + '/games/current/drawStartedAt']: TS }));
+}
+
+// ── Draw: drawings/<uid>/url is shown as <img src> to every player, so it must be a plain Storage download URL of a
+// roomdrawings/ file (no quotes or other characters that could break out of the attribute).
+async function drawUrlTests(P) {
+  const S = 'draw url';
+  await wipe(); await seedRoom(P, { name: 'Draw Room' });
+  await rootDb.ref('rooms/' + P + '/members/' + A).set({ name: 'Alice', at: Date.now() });
+  await rootDb.ref('rooms/' + P + '/games/current').set({ type: 'draw', status: 'active', hostUid: H, startedAt: Date.now(), joined: { [A]: { name: 'Alice', at: Date.now() } } });
+  const B = 'https://firebasestorage.googleapis.com/v0/b/flasharena-f35b1.firebasestorage.app/o/roomdrawings%2F' + A + '_' + P + '_1733260000000.png?alt=media';
+  const put = (url, uid) => db[A].ref('rooms/' + P + '/games/current/drawings/' + (uid || A)).set({ url, at: TS });
+  await expect(S, 'real download URL (with token)', true, () => put(B + '&token=0b8c1d2e-3f40-4a5b-9c6d-7e8f90a1b2c3'));
+  await expect(S, 'real download URL (no token)', true, () => put(B));
+  await expect(S, 'quote breaks out of src (onerror)', false, () => put(B + '" onerror="alert(1)'));
+  await expect(S, 'single quote in the URL', false, () => put(B + "&token=a'b"));
+  await expect(S, 'javascript: URL', false, () => put('javascript:alert(1)'));
+  await expect(S, 'data: URL', false, () => put('data:image/svg+xml,<svg onload=alert(1)>'));
+  await expect(S, 'any other https host', false, () => put('https://evil.example/x.png'));
+  await expect(S, 'storage file outside roomdrawings/', false, () => put('https://firebasestorage.googleapis.com/v0/b/flasharena-f35b1.firebasestorage.app/o/avatars%2Fx.png?alt=media'));
+  await expect(S, 'path traversal in the name', false, () => put('https://firebasestorage.googleapis.com/v0/b/flasharena-f35b1.firebasestorage.app/o/roomdrawings%2F..%2Favatars%2Fx.png?alt=media'));
+  await expect(S, "valid URL into another player's slot", false, () => put(B, H));
 }
 
 main().then(() => {
