@@ -47,9 +47,9 @@ var NET_WHITE = 'rgba(255,255,255,.92)', NET_GOLD = 'rgba(255,236,150,.95)', NO_
 var GOLD_COL = '#FFD60A', FADE_S = 0.25, IMPACT_MIN = 1.4;      // a ball that ended fades out over 0.25 s; a velocity change above 1.4 units/tick is a hit
 var TIER_LABEL = TIERS.map(function (T) { return '+' + T.pts; });
 var PAL = [
-  { top: '#2B7FD8', mid: '#6DB4F0', bot: '#CFEBFF', far: 'rgba(255,255,255,.30)', rock: '#7A5C42', rockEdge: '#63C04D', bank: '#1F4A78', bankEdge: '#A9D9FF', ceil: '#FFFFFF', ceilShade: 'rgba(90,140,200,.55)' },
-  { top: '#3A2A78', mid: '#B0527F', bot: '#FFB57C', far: 'rgba(255,225,200,.22)', rock: '#4B3466', rockEdge: '#FFD08A', bank: '#2A1C52', bankEdge: '#FFB8CA', ceil: '#FFE6DA', ceilShade: 'rgba(170,90,130,.55)' },
-  { top: '#0B1838', mid: '#1E4D78', bot: '#5E9CC6', far: 'rgba(190,220,255,.14)', rock: '#3A4C60', rockEdge: '#A3CBEA', bank: '#0A1429', bankEdge: '#6FAADA', ceil: '#A9C4E4', ceilShade: 'rgba(40,80,130,.6)' }
+  { top: '#2B7FD8', mid: '#6DB4F0', bot: '#CFEBFF', far: 'rgba(255,255,255,.42)', far2: '#8CCB7A', near: '#5FAE5A', rock: '#7A5C42', rockEdge: '#63C04D', bank: '#1F4A78', bankEdge: '#A9D9FF', ceil: '#FFFFFF', ceilShade: 'rgba(90,140,200,.55)' },
+  { top: '#3A2A78', mid: '#B0527F', bot: '#FFB57C', far: 'rgba(255,225,200,.28)', far2: '#7A4A7E', near: '#55305E', rock: '#4B3466', rockEdge: '#FFD08A', bank: '#2A1C52', bankEdge: '#FFB8CA', ceil: '#FFE6DA', ceilShade: 'rgba(170,90,130,.55)' },
+  { top: '#0B1838', mid: '#1E4D78', bot: '#5E9CC6', far: 'rgba(190,220,255,.12)', far2: '#173456', near: '#0E2440', rock: '#3A4C60', rockEdge: '#A3CBEA', bank: '#0A1429', bankEdge: '#6FAADA', ceil: '#A9C4E4', ceilShade: 'rgba(40,80,130,.6)' }
 ];
 var BALLOON_COL = ['#FF5C5C', '#FFC93C', '#4DD0E1'];
 
@@ -434,13 +434,39 @@ function createRenderer(canvas) {
     var cv = document.createElement('canvas'); cv.width = pw; cv.height = ph;
     var g = cv.getContext('2d'), k = pw / W, i, j;
     g.scale(k, ph / H);
-    var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, pal.top); gr.addColorStop(0.55, pal.mid); gr.addColorStop(1, pal.bot);
-    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    // the backdrop is decoration only, so it is free to be lopsided (the play field itself stays mirrored, for fairness):
+    // flat sky bands with wobbly edges, a sun or moon off to one side, uneven hills, hand-placed lumpy clouds
     var rnd = C.rng32(4242 + mapIdx);
-    g.fillStyle = pal.far;
-    for (i = 0; i < 7; i++) {
-      var cx = 20 + rnd() * 360, cy = 50 + rnd() * 560, sz = 26 + rnd() * 40;
-      g.beginPath(); g.ellipse(cx, cy, sz * 1.5, sz * 0.5, 0, 0, TAU); g.ellipse(cx - sz * 0.8, cy + sz * 0.15, sz, sz * 0.38, 0, 0, TAU); g.ellipse(cx + sz * 0.9, cy + sz * 0.1, sz * 0.9, sz * 0.36, 0, 0, TAU); g.fill();
+    g.fillStyle = pal.top; g.fillRect(0, 0, W, H);
+    function band(y0, amp, col) {                                            // a flat band from a wobbly line down to the bottom
+      g.fillStyle = col; g.beginPath(); g.moveTo(0, H); g.lineTo(0, y0 + amp * (rnd() - 0.5));
+      for (var x = 0; x <= W + 40; x += 40) g.quadraticCurveTo(x + 20, y0 + amp * (rnd() - 0.5) * 2, x + 40, y0 + amp * (rnd() - 0.5));
+      g.lineTo(W, H); g.closePath(); g.fill();
+    }
+    band(H * 0.34, 14, pal.mid); band(H * 0.62, 10, pal.bot);
+    var sx = mapIdx === 1 ? W * 0.3 : W * 0.74 - rnd() * 30, sy = mapIdx === 1 ? H * 0.86 : H * 0.14 + rnd() * 30, sr = mapIdx === 1 ? 64 : 30;   // the sunset sun sits low, behind the hills
+    if (mapIdx === 2) {                                                      // night: a crescent moon and a few stars, scattered unevenly
+      g.fillStyle = 'rgba(255,255,255,.75)';
+      for (i = 0; i < 26; i++) { var st2 = 0.6 + rnd() * 1.6; g.fillRect(C.BANK_X + rnd() * (W - 2 * C.BANK_X), rnd() * H * 0.55, st2, st2); }
+      g.fillStyle = '#F4F1D8'; g.beginPath(); g.arc(sx, sy, sr, 0, TAU); g.fill();
+      g.fillStyle = pal.top; g.beginPath(); g.arc(sx + sr * 0.42, sy - sr * 0.22, sr * 0.86, 0, TAU); g.fill();
+    } else {
+      g.fillStyle = mapIdx === 1 ? 'rgba(255,214,140,.9)' : '#FFE27A'; g.beginPath(); g.arc(sx, sy, sr, 0, TAU); g.fill();
+      g.fillStyle = mapIdx === 1 ? 'rgba(255,230,180,.25)' : 'rgba(255,240,170,.35)'; g.beginPath(); g.arc(sx, sy, sr * 1.45, 0, TAU); g.fill();
+    }
+    function hills(base, amp, col, step) {                                   // a row of uneven humps along the bottom
+      g.fillStyle = col; g.beginPath(); g.moveTo(0, H);
+      var x = -10, y = base - rnd() * amp; g.lineTo(x, y);
+      while (x < W + 10) { var w2 = step * (0.6 + rnd() * 0.9), y2 = base - rnd() * amp; g.quadraticCurveTo(x + w2 / 2, Math.min(y, y2) - amp * (0.3 + rnd() * 0.5), x + w2, y2); x += w2; y = y2; }
+      g.lineTo(W + 10, H); g.closePath(); g.fill();
+    }
+    hills(H * 0.9, 46, pal.far2, 110); hills(H * 0.95, 28, pal.near, 80);
+    for (i = 0; i < 6; i++) {                                                // lumpy flat clouds, no two alike
+      var cx = 20 + rnd() * 360, cy = 60 + rnd() * 520, sz = 14 + rnd() * 20, lobes = 3 + Math.floor(rnd() * 3), lx2 = cx;
+      g.save(); g.beginPath(); g.rect(0, 0, W, cy + sz * 0.4); g.clip();   // a flat underside
+      g.fillStyle = pal.far; g.beginPath();
+      for (j = 0; j < lobes; j++) { var lr = sz * (0.7 + rnd() * 0.7); g.moveTo(lx2 + lr, cy - lr * 0.2); g.arc(lx2, cy - lr * 0.2, lr, 0, TAU); if (j < lobes - 1) lx2 += lr * (0.8 + rnd() * 0.4); }
+      g.fill(); g.restore();
     }
     for (i = 0; i < map.updrafts.length; i++) {                              // updrafts: a soft column with rising streaks
       var u = map.updrafts[i], uw = u.x1 - u.x0, uh = u.y1 - u.y0;
