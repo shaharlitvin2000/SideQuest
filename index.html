@@ -749,6 +749,9 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .home-feat:has(.gpv.on) .home-feat-art{opacity:0}
 .home-feat:has(.gpv--auto) .home-feat-play{display:none}
 .home-feat:has(.gpv--auto) p{max-width:calc(100% - 150px)}
+.gpv.gpv--pop{position:fixed;inset:auto;z-index:10000;border-radius:18px;box-shadow:0 14px 40px rgba(0,0,0,.55),0 0 0 2px rgba(255,255,255,.14);transform:scale(.9);transition:opacity .2s,transform .2s var(--ease)}
+.gpv.gpv--pop.on{transform:none}
+.gpv.gpv--pop .gpv-x{pointer-events:auto}
 .gpv-x{position:absolute;top:6px;inset-inline-end:6px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:18px;line-height:1;cursor:pointer}
 .home-feat-tag{position:absolute;top:16px;inset-inline-start:18px;font-size:12.5px;font-weight:800;background:rgba(0,0,0,.28);border-radius:var(--r-full);padding:5px 10px}
 .home-feat h2{position:relative;z-index:1;margin:0;font-size:30px;font-weight:800;line-height:1}
@@ -826,7 +829,7 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
   .gsq-nm{font-size:15.5px;margin-top:9px}
   .home-panel .lp-games{gap:16px}
   .lp-games .lp-game{--art-h:240px}
-  #home-panel-me>*,#home-panel-rooms>*{max-width:680px}
+  #home-panel-me>*,#home-panel-rooms>*{max-width:680px;margin-left:auto;margin-right:auto}
 }
 @media (min-width:1280px){
   .home-top,.home-panel{--w:1080px}
@@ -932,9 +935,9 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .tower-pause-btn svg{width:24px;height:24px}
 .tower-controls{position:absolute;bottom:32px;left:0;right:0;display:flex;direction:ltr;justify-content:space-between;padding:0 24px;z-index:10501;pointer-events:none;opacity:0;transition:opacity .2s}
 .tower-controls.visible{opacity:1}
-.tower-arrow{pointer-events:auto;width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.12);color:rgba(255,255,255,.5);display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.tower-arrow.active{background:rgba(var(--dom-rgb),.2);border-color:rgba(var(--dom-rgb),.55);color:var(--dom)}
-.tower-arrow svg{width:32px;height:32px}
+.tower-arrow{pointer-events:auto;width:76px;height:76px;border-radius:22px;background:#FFF6E0;border:3px solid #22163A;box-shadow:0 5px 0 #22163A;color:#22163A;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .06s,box-shadow .06s,background .06s}
+.tower-arrow.active{background:#FFC93C;transform:translateY(4px);box-shadow:0 1px 0 #22163A}
+.tower-arrow svg{width:36px;height:36px;stroke-width:3.5;pointer-events:none}
 /* the tap buttons are a touch control: with a mouse and keyboard the arrow keys steer instead */
 @media (hover:hover) and (pointer:fine){.tower-controls{display:none}}
 .tower-screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;z-index:10502;font-family:var(--font)}
@@ -1003,10 +1006,10 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .landing-create-btn:hover{filter:brightness(1.06)}
 .landing-create-btn:active{transform:scale(.98)}
 /* "private room" is a setting, so it's a switch: label at the start, switch at the end */
-.landing-private-toggle{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:var(--sp-3);padding:2px 0;font-size:13px;font-weight:600;color:rgba(var(--ink-rgb),.78);cursor:pointer;user-select:none}
+.landing-private-toggle{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:var(--sp-3);padding:2px 0;font-size:16px;font-weight:800;color:#FF4D5E;cursor:pointer;user-select:none}
 .landing-private-toggle input{-webkit-appearance:none;appearance:none;position:relative;flex-shrink:0;width:42px;height:24px;margin:0;border-radius:var(--r-full);background:var(--bg3);cursor:pointer;transition:background .2s}
 .landing-private-toggle input::before{content:'';position:absolute;top:3px;inset-inline-start:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s var(--ease)}
-.landing-private-toggle input:checked{background:var(--dom)}
+.landing-private-toggle input:checked{background:#E5303F}
 .landing-private-toggle input:checked::before{transform:translateX(18px)}
 [dir="rtl"] .landing-private-toggle input:checked::before{transform:translateX(-18px)}
 #room-create-sheet{max-width:480px;margin:0 auto}
@@ -3364,7 +3367,7 @@ function gpvSet(on){
 function gpvHost(el){ return el.querySelector('.gsq-sq,.lp-game-art')||el; }
 function gpvShow(el,auto){
   var id=el.getAttribute('data-pv'); if(!GPV_IDS[id]||!gpvOn()) return null;
-  var host=gpvHost(el), old=host.querySelector('.gpv'); if(old) return old;
+  var host=gpvHost(el), old=gpvOf(host); if(old) return old;
   var w=document.createElement('div'); w.className='gpv'+(auto?' gpv--auto':'');
   var v=document.createElement('video'); v.muted=true; v.loop=!auto; v.playsInline=true;
   v.setAttribute('playsinline',''); v.setAttribute('muted',''); v.preload='auto';
@@ -3382,11 +3385,28 @@ function gpvShow(el,auto){
     x.addEventListener('click',function(e){ e.stopPropagation(); e.preventDefault(); gpvSet(false); });
     w.appendChild(x);
   }
-  host.appendChild(w);
+  // grid and solo cards: the clip opens in a slightly bigger box floating over the card
+  if(el.classList.contains('home-feat')) host.appendChild(w);
+  else { w.classList.add('gpv--pop'); w._anchor=host; host._gpv=w; document.body.appendChild(w); gpvPlace(w); if(!_gpvLoop) _gpvLoop=requestAnimationFrame(gpvPlaceAll); }
   var pr=v.play(); if(pr&&pr.catch) pr.catch(function(){});
   return w;
 }
-function gpvHide(el){ var w=gpvHost(el).querySelector('.gpv:not(.gpv--auto)'); if(w) w.remove(); }
+function gpvOf(host){ return host.querySelector('.gpv')||(host._gpv&&host._gpv.isConnected?host._gpv:null); }
+function gpvPlace(w){
+  var r=w._anchor.getBoundingClientRect(), vw=window.innerWidth, vh=window.innerHeight;
+  if(!r.height||!w._anchor.isConnected){ w.remove(); return; }
+  var k=r.width<260?1.3:1.15, W=Math.min(r.width*k,vw-16), H=r.height*W/r.width;
+  w.style.width=W+'px'; w.style.height=H+'px';
+  w.style.left=Math.max(8,Math.min(vw-8-W,r.left+r.width/2-W/2))+'px';
+  w.style.top=Math.max(8,Math.min(vh-8-H,r.top+r.height/2-H/2))+'px';
+}
+// the floating box follows its card each frame, and goes away once the card is hidden (another page, a closed sheet)
+var _gpvLoop=0;
+function gpvPlaceAll(){
+  _gpvLoop=0; var ws=document.querySelectorAll('.gpv--pop'); if(!ws.length) return;
+  ws.forEach(gpvPlace); _gpvLoop=requestAnimationFrame(gpvPlaceAll);
+}
+function gpvHide(el){ var w=gpvOf(gpvHost(el)); if(w&&!w.classList.contains('gpv--auto')) w.remove(); }
 // phones: one clip at a time, on a card that is fully on screen. When that card scrolls out of full view
 // the clip moves to the first card that is; when a clip ends, the next fully visible card plays.
 var _gpvCur=null, _gpvRaf=0;
@@ -3399,19 +3419,20 @@ function gpvVisible(){
     var r=el.getBoundingClientRect(); return r.height>0&&r.top>=0&&r.bottom<=bottom+1;
   });
 }
-function gpvStop(){ if(_gpvCur){ var w=gpvHost(_gpvCur).querySelector('.gpv--auto'); if(w) w.remove(); } _gpvCur=null; }
+function gpvStop(){ if(_gpvCur){ var w=gpvOf(gpvHost(_gpvCur)); if(w&&w.classList.contains('gpv--auto')) w.remove(); } _gpvCur=null; }
 function gpvPlay(el){ if(el===_gpvCur) return; gpvStop(); if(el&&gpvShow(el,true)) _gpvCur=el; }
 function gpvNext(from){
   var list=gpvVisible(); if(!list.length){ gpvStop(); return; }
   var i=list.indexOf(from), nx=list[(i+1)%list.length];
-  if(nx===from){ var v=gpvHost(from).querySelector('.gpv--auto video'); if(v){ v.currentTime=0; v.play().catch(function(){}); } return; }
+  if(nx===from){ var fw=gpvOf(gpvHost(from)), v=fw&&fw.querySelector('video:not(.gpv-bg)'); if(v){ v.currentTime=0; v.play().catch(function(){}); } return; }
   gpvPlay(nx);
 }
 function gpvTick(){
   if(!gpvTouch()) return;
   if(!gpvOn()||document.hidden||document.querySelector('.dodge-overlay.open,.tower-overlay.open')){ gpvStop(); return; }
   var list=gpvVisible();
-  if(_gpvCur&&list.indexOf(_gpvCur)>=0&&document.body.contains(_gpvCur)) return;
+  if(_gpvCur&&list.indexOf(_gpvCur)>=0&&document.body.contains(_gpvCur)&&gpvOf(gpvHost(_gpvCur))) return;
+  if(_gpvCur&&!gpvOf(gpvHost(_gpvCur))) _gpvCur=null;
   gpvPlay(list[0]||null);
 }
 function gpvFeat(){ gpvTick(); }
@@ -10818,15 +10839,28 @@ function _twBindListeners(){
   _twc.addEventListener('mousedown',function(e){if(_twState==='menu') _twStartGame();});
   var lBtn=document.getElementById('tower-arrow-left');
   var rBtn=document.getElementById('tower-arrow-right');
-  function btnHandler(dir){
-    return function(e){
+  // hold to move: a button steers only while a finger is on it; the newest held button wins
+  var held={};held[-1]=false;held[1]=false;
+  function bindHold(btn,dir){
+    if(!btn) return;
+    btn.addEventListener('pointerdown',function(e){
       e.preventDefault();e.stopPropagation();
-      if(_twState!=='playing') return;
-      _twSetDir(_twMoveDir===dir?0:dir);
-    };
+      try{btn.setPointerCapture(e.pointerId);}catch(_){}
+      held[dir]=true;
+      if(_twState==='playing') _twSetDir(dir);
+    });
+    function up(e){
+      if(!held[dir]) return;
+      held[dir]=false;
+      _twSetDir(held[-dir]&&_twState==='playing'?-dir:0);
+    }
+    btn.addEventListener('pointerup',up);
+    btn.addEventListener('pointercancel',up);
+    btn.addEventListener('lostpointercapture',up);
+    btn.addEventListener('touchstart',function(e){e.preventDefault();},{passive:false});
+    btn.addEventListener('contextmenu',function(e){e.preventDefault();});
   }
-  if(lBtn){lBtn.addEventListener('click',btnHandler(-1));lBtn.addEventListener('touchstart',btnHandler(-1),{passive:false});}
-  if(rBtn){rBtn.addEventListener('click',btnHandler(1));rBtn.addEventListener('touchstart',btnHandler(1),{passive:false});}
+  bindHold(lBtn,-1);bindHold(rBtn,1);
   window.addEventListener('keydown',function(e){if(_twg.active) _twKeysDown[e.keyCode]=true;});
   window.addEventListener('keyup',function(e){delete _twKeysDown[e.keyCode];if(!_twKeysDown[37]&&!_twKeysDown[65]&&!_twKeysDown[39]&&!_twKeysDown[68]) _twMoveDir=0;});
 }
