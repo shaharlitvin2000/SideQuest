@@ -1031,6 +1031,15 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 [dir="rtl"] .landing-private-toggle input:checked::before{transform:translateX(-18px)}
 #room-create-sheet{max-width:480px;margin:0 auto}
 .rc-card{display:flex;flex-direction:column;gap:8px}
+/* 'X started a game. Play?' : one centered card (the Games tab hides its own Join button while this is open) */
+#room-join-sheet{top:0;align-items:center;justify-content:center;padding:16px;max-height:none;background:rgba(0,0,0,.62);border:0;border-radius:0;box-shadow:none;animation:none}
+#room-join-sheet.show{display:flex}
+.rj-card{width:100%;max-width:360px;align-items:center;text-align:center;gap:10px;padding:24px 20px 18px;border-radius:24px;background:var(--bg2);border:1.5px solid var(--border2);box-shadow:0 18px 50px rgba(0,0,0,.55);animation:shUp .22s cubic-bezier(.4,0,.2,1)}
+.rj-ic{width:84px;height:84px;border-radius:22px;display:flex;align-items:center;justify-content:center;color:#fff;position:relative;aspect-ratio:auto}
+.rj-ic svg{width:46px;height:46px}
+.rj-card .room-sheet-title{font-size:19px;line-height:1.35;margin:2px 0 4px}
+.rj-card .room-sheet-save,.rj-card .room-sheet-cancel{margin-top:0}
+.rj-go{font-size:17px;padding:15px}
 .rc-name{font-size:18px;font-weight:700;padding:14px 14px;margin:8px 0 0}
 .rc-err{font-size:12px;color:var(--red);text-align:start}
 .rc-err:empty{display:none}
@@ -1493,9 +1502,10 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 
 <!-- the host started a game: confirm to play in it (roomJoinPrompt) -->
 <div class="room-sheet" id="room-join-sheet" style="z-index:10060" onclick="if(event.target===this)roomJoinLater()">
-  <div class="rc-card">
+  <div class="rc-card rj-card">
+    <div class="rj-ic" id="room-join-ic"></div>
     <div class="room-sheet-title" id="room-join-q" dir="auto"></div>
-    <button type="button" class="room-sheet-save" onclick="roomGameJoin()" data-i="roomJoinBtn">Join</button>
+    <button type="button" class="room-sheet-save rj-go" onclick="roomGameJoin()" data-i="roomJoinBtn">Join</button>
     <button type="button" class="room-sheet-cancel" onclick="roomJoinLater()" data-i="roomJoinLater">Not now</button>
   </div>
 </div>
@@ -5236,10 +5246,12 @@ function roomJoinPrompt(){
   _roomJoinPromptFor=g.startedAt;
   var host=(_roomMembersList||[]).find(function(m){ return m.uid===g.hostUid; });
   document.getElementById('room-join-q').textContent=_t('roomJoinQ').replace('{name}',(host&&host.name)||_t('playerFallback')).replace('{game}',_roomGameLabel(g.type));
+  var ic=document.getElementById('room-join-ic'); if(ic){ ic.className='rj-ic gsq-sq gsq--'+g.type; ic.innerHTML=HOME_GAME_GLYPHS[g.type]||''; }
   el.classList.add('show');
+  _roomGameLastRenderKey=null; roomGameRenderTab();   // drop the tab's own Join button while the card is up
 }
 function roomJoinPromptHide(){ var el=document.getElementById('room-join-sheet'); if(el) el.classList.remove('show'); }
-function roomJoinLater(){ roomJoinPromptHide(); }
+function roomJoinLater(){ roomJoinPromptHide(); _roomGameLastRenderKey=null; roomGameRenderTab(); }
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') roomJoinPrompt(); });
 function roomGameOnUpdate(g){
   // a stored game of a removed type (potato/trivia/carlly/wchain) is treated as no game at all
@@ -9360,7 +9372,7 @@ function roomGameRenderTab(){
       act='<button class="room-sheet-save"'+(nIn<2?' disabled':'')+' onclick="roomGameStartNow()">'+_ic(_icPlay,16)+' '+escHtml(_t('roomStartNow').replace('{n}',nIn))+'</button>'
         +'<button class="room-sheet-cancel" onclick="roomGameCancelStart()">'+escHtml(_t('roomStartCancel'))+'</button>';
     } else if(iJoined) st=_t('roomJoinedWait');
-    else if(roomJoinEligible(g)) act='<button class="room-sheet-save" onclick="roomGameJoin()">'+escHtml(_t('roomJoinBtn'))+'</button>';
+    else if(roomJoinEligible(g)&&!(document.getElementById('room-join-sheet')||{classList:{contains:function(){return false;}}}).classList.contains('show')) act='<button class="room-sheet-save" onclick="roomGameJoin()">'+escHtml(_t('roomJoinBtn'))+'</button>';
     panel.innerHTML='<div class="empty-sheet"><div style="font-size:18px;font-weight:700">'+gameIcon+' '+escHtml(gameName)+'</div>'+topicStr+'<div style="font-size:13px;opacity:.7;margin-top:6px">'+escHtml(st)+'</div></div>'
       +(act?'<div class="room-draw-submit-row" style="flex-direction:column;gap:8px;max-width:360px;margin:0 auto 12px">'+act+'</div>':'')
       +roomGamePlayersHtml(g);
