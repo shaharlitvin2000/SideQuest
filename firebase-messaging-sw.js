@@ -22,7 +22,7 @@ const messaging = firebase.messaging();
 messaging.onBackgroundMessage(function(payload) {
   try {
     const n = payload.notification || {};
-    self.registration.showNotification(n.title || 'Side Quest', {
+    self.registration.showNotification(n.title || 'Side Mission', {
       body: n.body || '',
       icon: n.icon || '/icon-192.png',
       data: payload.data || {}

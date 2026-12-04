@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://sidequestplay.web.app/sitemap.xml
+Sitemap: https://sidemission.web.app/sitemap.xml

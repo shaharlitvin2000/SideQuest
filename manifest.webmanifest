@@ -1,7 +1,7 @@
 {
-  "name": "Side Quest — Real-Life Missions",
-  "short_name": "Side Quest",
-  "description": "Complete real-life missions, earn points, climb the leaderboard and win real rewards!",
+  "name": "Side Mission — Party Games with Friends",
+  "short_name": "Side Mission",
+  "description": "Free party games to play online with friends. Open a room, share the code, play right in the browser.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

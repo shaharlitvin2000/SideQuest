@@ -179,6 +179,83 @@
           ]
         }
       ]
+    },
+    {
+      "target": "mission",
+      "public": ".",
+      "ignore": [
+        "firebase.json",
+        ".firebase",
+        ".firebaserc",
+        ".gitignore",
+        "*.bat",
+        "*.sh",
+        "404.html",
+        "firebase/**",
+        ".vs/**",
+        "*.md",
+        "STORAGE_RULES_PRODUCTION.txt",
+        "*/**/*.txt",
+        "*.json",
+        ".git/**",
+        ".vscode/**",
+        ".claude/**",
+        "node_modules/**",
+        "android/**",
+        "www/**",
+        "capacitor.config.*",
+        "snap.js",
+        "shots.js",
+        "flash-arena.html",
+        "admin.html",
+        "admin-dashboard.html",
+        "*-DRAFT.html",
+        "*-proto.html",
+        "color-review/**",
+        "archive/**",
+        "screenshot-*.jpg",
+        "screenshot-*.png",
+        "*tmpphone*",
+        "*.log"
+      ],
+      "rewrites": [
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ],
+      "headers": [
+        {
+          "source": "**",
+          "headers": [
+            {
+              "key": "Strict-Transport-Security",
+              "value": "max-age=31536000; includeSubDomains"
+            },
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "DENY"
+            },
+            {
+              "key": "Referrer-Policy",
+              "value": "strict-origin-when-cross-origin"
+            }
+          ]
+        },
+        {
+          "source": "**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            }
+          ]
+        }
+      ]
     }
   ],
   "functions": {
