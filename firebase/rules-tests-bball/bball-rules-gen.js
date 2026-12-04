@@ -36,7 +36,7 @@ const NET = {
                                   // k only WINDUP (~350 ms) ahead of its clock, which already lags the server by its downlink, so any RTT above ~350 ms used to
                                   // refuse every launch. Late launches reach the other phones through rollback. Must stay <= core AT_SLACK_MS (--check).
   NAME_MAX: 40, N_MIN: 2, N_MAX: 4,
-  BBALL_VER: 1                    // cfg.ver: must equal VER in games/bball-net.js (--check verifies)
+  BBALL_VER: 2                    // cfg.ver: must equal VER in games/bball-net.js (--check verifies)
 };
 
 function derived(K, B) {

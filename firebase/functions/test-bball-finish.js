@@ -90,7 +90,7 @@ async function seedRoom(code, uids, opts) {
   (opts.dropMembers || []).forEach(u => { delete members[u]; });
   const p = opts.want ? pick(uids, opts.want, t0, seed) : { IN: genIn(1, uids, t0) };
   const IN = opts.tamper ? opts.tamper(JSON.parse(JSON.stringify(p.IN)), t0) : p.IN;
-  const cfg = Object.assign({ seed, t0, n, ver: 1, players }, opts.cfg || {});
+  const cfg = Object.assign({ seed, t0, n, ver: 2, players }, opts.cfg || {});
   const bball = Object.assign({ cfg, in: IN }, opts.extra || {});
   await db.ref('rooms/' + code).set({
     meta: { host: uids[0], hostName: 'P0', mission: 'test', createdAt: now }, members,
@@ -157,7 +157,7 @@ async function main() {
 
   // ── cfg tampering: a cfg not built by this version / out of range is never judged ──
   S = 'cfg';
-  for (const [label, over] of [['ver 2', { ver: 2 }], ["ver '1' (string)", { ver: '1' }], ['n 5', { n: 5 }], ['n 1', { n: 1 }], ['seed not a number', { seed: 'x' }], ['no players', { players: null }]]) {
+  for (const [label, over] of [['ver 1 (old clients)', { ver: 1 }], ["ver '2' (string)", { ver: '2' }], ['n 5', { n: 5 }], ['n 1', { n: 1 }], ['seed not a number', { seed: 'x' }], ['no players', { players: null }]]) {
     await seedRoom('BBFC1', [G1, R1], { cfg: over });
     r = await fin('BBFC1', G1);
     ok(S, r.error === 'failed-precondition' && await untouched('BBFC1'), 'cfg ' + label + ': refused, nothing written', r.error);
