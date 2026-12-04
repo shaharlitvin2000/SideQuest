@@ -3417,7 +3417,7 @@ function _flatCat(c,o){
 }
 
 // ── gameplay previews: hover on desktop, the featured card autoplays on touch phones ──
-var GPV_IDS={dodge:1,tower:1,memory:1,wyr:1,nhie:1,rps:1,draw:1,dig:1,bball:1};
+var GPV_IDS={dodge:1,tower:1,memory:1,wyr:1,nhie:1,ttal:1,rps:1,draw:1,dig:1,bball:1};
 function gpvOn(){ try{ return localStorage.getItem('sq_pv_off')!=='1'; }catch(e){ return true; } }
 function gpvSet(on){
   try{ if(on) localStorage.removeItem('sq_pv_off'); else localStorage.setItem('sq_pv_off','1'); }catch(e){}
