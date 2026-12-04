@@ -475,6 +475,12 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .memory-card.miss-flash{animation:juiceShake .35s ease-out}
 .memory-card.miss-flash .mc-f{border-color:var(--red);background:rgba(var(--red-rgb),.12)}
 .memory-card:not(.face-up):active{transform:scale(.92)}
+.mc-f svg{width:66%;height:66%}
+.memory-card .mc-f{background:#FFF6E0}
+.memory-card.matched .mc-f,.memory-card.reveal-match .mc-f{background:#DFF7E6}
+.memory-card.miss-flash .mc-f{background:#FFE1E4}
+.memory-card.pending .mc-f::after{content:'';width:30%;height:30%;border-radius:50%;border:3px solid rgba(34,22,58,.18);border-top-color:#22163A;animation:mcSpin .6s linear infinite}
+@keyframes mcSpin{to{transform:rotate(360deg)}}
 .memory-turn{font-size:14px;font-weight:700;text-align:center;padding:6px 16px;border-radius:var(--r);background:rgba(var(--dom-rgb),.15);color:var(--dom)}
 .memory-turn.my-turn{animation:potatoPulse .6s ease infinite}
 .memory-scores{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
@@ -5935,7 +5941,7 @@ function _partyGameFinish(type){
 }
 // ═══════════════════════════ MEMORY GAME ═══════════════════════
 // Server-authoritative (callable memoryMove). Public state: rooms/<code>/games/current/memory; hidden faces never reach the client.
-var MEMORY_EMOJI=['🐶','🐱','🐼','🦊','🐸','🐵','🍎','🍕','🍔','🍩','🍉','🍓'];
+var MEMORY_FACES=['<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 40 C10 30 6 22 8 15 C10 9 18 7 24 14 C30 7 38 9 40 15 C42 22 38 30 24 40Z" fill="#FF4D6D" stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>','<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6 L29 18 L42 19 L32 27 L35 40 L24 33 L13 40 L16 27 L6 19 L19 18Z" fill="#FFD23F" stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>','<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 7 C19 9 13 19 15 28 C17 37 27 42 36 38 C26 37 20 29 21 21 C22 14 26 9 30 7Z" fill="#9B8CFF" stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>','<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="9" fill="#FF9F1C" stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><g stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M24 5v6M24 37v6M5 24h6M37 24h6M10.5 10.5l4.2 4.2M33.3 33.3l4.2 4.2M37.5 10.5l-4.2 4.2M14.7 33.3l-4.2 4.2"/></g></svg>','<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M27 5 L11 27 H22 L19 43 L37 19 H26Z" fill="#FFE14D" stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>','<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6 C30 16 37 23 37 30 C37 37 31 42 24 42 C17 42 11 37 11 30 C11 23 18 16 24 6Z" fill="#3DB4FF" stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>','<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 39 C9 22 20 9 40 8 C40 27 28 39 9 39Z" fill="#4CD964" stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M11 37 L30 18" fill="none" stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>','<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6 L40 24 L24 42 L8 24Z" fill="#2EE6D6" stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M8 24 H40 M24 6 L18 24 L24 42 L30 24Z" fill="none" stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>','<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7 L42 39 H6Z" fill="#FF7A45" stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>','<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 36 C8 36 6 31 8 27 C9 23 13 22 15 23 C16 16 22 12 28 14 C33 15 35 19 35 22 C40 21 43 25 42 29 C41 33 38 36 34 36Z" fill="#F4F4FF" stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>','<svg viewBox="0 0 48 48" aria-hidden="true"><g fill="#FF8FD8" stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><circle cx="24" cy="12" r="7"/><circle cx="36" cy="22" r="7"/><circle cx="31" cy="36" r="7"/><circle cx="17" cy="36" r="7"/><circle cx="12" cy="22" r="7"/></g><circle cx="24" cy="26" r="6" fill="#FFD23F" stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>','<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="9" width="30" height="30" rx="6" fill="#8CE04C" stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><rect x="18" y="18" width="12" height="12" rx="2" fill="#1E2B12" stroke="#22163A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>'];   // own drawings, so every phone shows the same card faces (emoji differ by device)
 var _memoryPairsChoice=8;
 function memoryPickSize(pairs,btn){
   _memoryPairsChoice=pairs;
@@ -6028,10 +6034,11 @@ function memoryRefreshArena(g){
     if(got[i]!=null){ face=got[i]; cls+=inLast&&last.hit?' face-up reveal-match':' face-up matched'; }
     else if(up[i]!=null){ face=up[i]; cls+=' face-up'; }
     else if(inLast){ face=i===last.a?last.fa:last.fb; cls+=' face-up'+(last.hit?'':' miss-flash'); }
-    else if(_memPend&&_memPend.idx===i){ face=_memPend.face; cls+=' face-up'; }
+    else if(_memPend&&_memPend.idx===i){ face=_memPend.face; cls+=' face-up'+(face==null?' pending':''); }
     if(card.className!==cls) card.className=cls;
     var f=card.lastChild.lastChild;
-    if(face!=null&&f.getAttribute('data-f')!==String(face)){ f.setAttribute('data-f',face); f.textContent=MEMORY_EMOJI[face]||'?'; }
+    if(face!=null&&f.getAttribute('data-f')!==String(face)){ f.setAttribute('data-f',face); f.innerHTML=MEMORY_FACES[face]||'?'; }
+    if(face==null&&f.hasAttribute('data-f')){ f.removeAttribute('data-f'); f.innerHTML=''; }
   }
   var mine=cur===userUID, tt=mine?_t('roomMemoryYourTurn'):_t('roomMemoryWaiting').replace('{name}',names[cur]||_t('playerFallback'));
   var tEl=document.getElementById('memory-turn-t'); if(tEl.textContent!==tt) tEl.textContent=tt;
@@ -8836,8 +8843,7 @@ function digRenderEnd(){
   clearTimeout(run.againT);
   if(wait>0) run.againT=setTimeout(function(){ if(_dig===run&&!run.dead) digRenderEnd(); },Math.min(wait,1000));
   btns.innerHTML=(_roomIsHost?'<button type="button" onclick="roomDigPlayAgain()"'+(wait>0?' disabled':'')+'>'+escHtml(_t('digAgain'))+(wait>0?' ('+Math.ceil(wait/1000)+')':'')+'</button>':'')
-    +'<button type="button" class="'+(_roomIsHost?'sec':'')+'" onclick="digBackToRoom()">'+escHtml(_t('roomGameBackToRoom'))+'</button>'
-    +'<button type="button" class="leave" onclick="roomCloseClick()">'+escHtml(_t('roomGameLeaveHome'))+'</button>';
+    +'<button type="button" class="'+(_roomIsHost?'sec':'')+'" onclick="digBackToRoom()">'+escHtml(_t('roomGameBackToRoom'))+'</button>';
   end.classList.add('show');
 }
 function digBackToRoom(){
@@ -9082,8 +9088,7 @@ function bballRenderEnd(){
   clearTimeout(run.againT);
   if(wait>0) run.againT=setTimeout(function(){ if(_bball===run&&!run.dead) bballRenderEnd(); },Math.min(wait,1000));
   btns.innerHTML=(_roomIsHost?'<button type="button" onclick="roomBballPlayAgain()"'+(wait>0?' disabled':'')+'>'+escHtml(_t('bballAgain'))+(wait>0?' ('+Math.ceil(wait/1000)+')':'')+'</button>':'')
-    +'<button type="button" class="'+(_roomIsHost?'sec':'')+'" onclick="bballBackToRoom()">'+escHtml(_t('roomGameBackToRoom'))+'</button>'
-    +'<button type="button" class="leave" onclick="roomCloseClick()">'+escHtml(_t('roomGameLeaveHome'))+'</button>';
+    +'<button type="button" class="'+(_roomIsHost?'sec':'')+'" onclick="bballBackToRoom()">'+escHtml(_t('roomGameBackToRoom'))+'</button>';
   end.classList.add('show');
 }
 function bballBackToRoom(){
@@ -9348,8 +9353,7 @@ function roomGameRenderTab(){
         +'<div class="room-game-reveal-topic">'+escHtml(g.topic||'')+'</div>';
     }
     resultHtml+='<div class="room-draw-submit-row" style="margin-top:12px;gap:8px">'
-      +'<button class="room-sheet-save" onclick="roomGameExitResult()">'+_t('roomGameBackToRoom')+'</button>'
-      +'<button class="room-sheet-cancel is-danger" onclick="roomCloseClick()">'+_t('roomGameLeaveHome')+'</button></div>';
+      +'<button class="room-sheet-save" onclick="roomGameExitResult()">'+_t('roomGameBackToRoom')+'</button></div>';
     if(_roomIsHost){
       var _resultAge=Date.now()-(_roomGameResultShownAt||0);
       if(_resultAge>=5000){
