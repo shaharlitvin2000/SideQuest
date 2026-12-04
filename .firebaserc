@@ -6,7 +6,9 @@
     "flasharena-f35b1": {
       "hosting": {
         "main": [
-          "flasharena-f35b1",
+          "flasharena-f35b1"
+        ],
+        "play": [
           "sidequestplay"
         ]
       }
