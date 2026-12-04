@@ -1,5 +1,15 @@
 {
   "projects": {
     "default": "flasharena-f35b1"
+  },
+  "targets": {
+    "flasharena-f35b1": {
+      "hosting": {
+        "main": [
+          "flasharena-f35b1",
+          "sidequest"
+        ]
+      }
+    }
   }
 }

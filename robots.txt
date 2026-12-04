@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://flasharena-f35b1.web.app/sitemap.xml
+Sitemap: https://sidequest.web.app/sitemap.xml
