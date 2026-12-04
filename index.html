@@ -1188,6 +1188,40 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .room-draw-canvas-wrap{max-width:720px}
 }
 
+/* room games: the picker uses the same coloured game squares as the home page, each game keeps its colour in its header,
+   and on wide screens the game content is drawn larger instead of a phone-sized widget in the middle */
+.room-game-card.gsq{aspect-ratio:auto;display:block;padding:0;background:none;border:0;border-radius:0;box-shadow:none;text-align:start}
+.room-game-card.gsq .gsq-sq{transition:box-shadow .15s}
+.room-game-card.gsq.sel{box-shadow:none}
+.room-game-card.gsq.sel .gsq-sq{box-shadow:0 0 0 3px var(--bg),0 0 0 6px #fff}
+.room-game-card.gsq .gsq-sq svg{width:44px;height:44px}
+.game-header-bar[class*="gsq--"]{color:#fff;padding:10px 14px;border-radius:var(--r-tile)}
+.game-header-bar[class*="gsq--"] .ghb-name{font-size:15px;font-weight:800}
+.game-header-bar[class*="gsq--"] .ghb-live{color:#fff;opacity:.9}
+.game-header-bar[class*="gsq--"] .ghb-dot{background:#fff}
+@media(min-width:900px){
+.room-game-card.gsq .gsq-sq svg{width:56px;height:56px}
+.game-header-bar[class*="gsq--"]{padding:14px 18px}
+.game-header-bar[class*="gsq--"] .ghb-name{font-size:18px}
+.memory-grid{max-width:520px;gap:8px;font-size:calc(520px/var(--mc,4)*.5)}
+.wyr-options{max-width:680px}
+.wyr-opt{padding:22px 24px}
+.wyr-opt-text{font-size:20px}
+.nhie-statement{font-size:30px;max-width:720px}
+.nhie-buttons{max-width:560px}
+.nhie-btn{padding:22px 12px;font-size:19px}
+.nhie-result{max-width:560px}
+.ttal-wrap{max-width:620px;gap:14px}
+.ttal-title{font-size:18px}
+.ttal-stmt{padding:18px 20px;font-size:17px}
+.ttal-pick-player{padding:16px 18px;font-size:16px}
+.rps-pname{font-size:18px;max-width:160px}
+.rps-choices{gap:20px}
+.rps-choice-btn{width:110px;height:110px;font-size:52px;border-radius:22px}
+.rps-reveal-hand{font-size:84px}
+.rps-bracket{max-width:480px}
+}
+
 /* -- Direction D button roles: primary / secondary / danger (outline) / ghost -- */
 .room-sheet-save,.landing-create-btn,.modal-cta,.auth-btn,.lang-btn,.confirm-btn.ok,.rooms-create-btn,.dodge-play,.tower-play,.dodge-pause-action.primary,.tower-pause-action.primary{background:var(--grad);color:#fff;border:0;border-radius:var(--r);min-height:52px;font-weight:800}
 .room-sheet-save:active,.landing-create-btn:active,.modal-cta:active,.auth-btn:active,.confirm-btn.ok:active,.rooms-create-btn:active,.dodge-play:active,.tower-play:active,.dodge-pause-action.primary:active,.tower-pause-action.primary:active{filter:brightness(.88);transform:scale(.97)}
@@ -4747,7 +4781,7 @@ function _roomGameIcon16(type){
 }
 function _roomGameHeaderBar(g){
   if(!g) return '';
-  return '<div class="game-header-bar"><span class="ghb-icon">'+_roomGameIcon16(g.type)+'</span><span class="ghb-name">'+escHtml(_roomGameLabel(g.type))+'</span><span class="ghb-live"><span class="ghb-dot"></span>LIVE</span></div>';
+  return '<div class="game-header-bar gsq--'+g.type+'"><span class="ghb-icon">'+_roomGameIcon16(g.type)+'</span><span class="ghb-name">'+escHtml(_roomGameLabel(g.type))+'</span><span class="ghb-live"><span class="ghb-dot"></span>LIVE</span></div>';
 }
 // ── Dig / Hoops match in the room lobby: one bar above the normal lobby (no screen of its own). While it runs: game, LIVE, time left,
 // every seated player with live score (or 'left'), and Watch. Once finished: the server's final standings, closable (roomGameExitResult).
@@ -4896,10 +4930,11 @@ function roomPickInviteRowHtml(){
 function roomGameGridHtml(){
   var sel=roomEffectiveSel();
   var cards=ROOM_GAMES.map(function(gm){
-    var inner='<span class="room-game-card-ic">'+gm.icon+'</span><span class="room-game-card-name">'+escHtml(_t(gm.nameKey))+'</span>';
+    var r=roomGamePlayerRange(gm.id);
+    var inner='<span class="gsq-sq gsq--'+gm.id+'">'+(HOME_GAME_GLYPHS[gm.id]||gm.icon)+'<span class="gsq-pl" dir="ltr">'+r[0]+'–'+r[1]+'</span></span><span class="gsq-nm">'+escHtml(_t(gm.nameKey))+'</span>';
     return _roomIsHost
-      ?'<button class="room-game-card'+(gm.id===_roomGameSel?' sel':'')+'" onclick="roomGamePick(\''+gm.id+'\')">'+inner+'</button>'
-      :(gm.id===sel?'<div class="room-game-card sel" style="pointer-events:none">'+inner+'</div>':'<div class="room-game-card" style="pointer-events:none;opacity:.7">'+inner+'</div>');
+      ?'<button class="room-game-card gsq'+(gm.id===_roomGameSel?' sel':'')+'" onclick="roomGamePick(\''+gm.id+'\')">'+inner+'</button>'
+      :(gm.id===sel?'<div class="room-game-card gsq sel" style="pointer-events:none">'+inner+'</div>':'<div class="room-game-card gsq" style="pointer-events:none;opacity:.45">'+inner+'</div>');
   }).join('');
   return '<div style="display:flex;align-items:center;gap:10px;color:var(--dom)">'+_ic(_icUsers,28)+'<span style="font-size:40px;font-weight:800;line-height:1">'+_roomMembersN+'</span><span class="room-game-select-sub" style="max-width:none">'+escHtml(_t('roomMembers'))+'</span></div>'
     +'<div class="room-game-grid">'+cards+'</div>'

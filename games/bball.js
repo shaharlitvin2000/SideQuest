@@ -577,8 +577,11 @@ function createRenderer(canvas) {
     if (key !== statKey) { stat = buildStatic(mapIdx); ceilCv = buildCeil(mapIdx); statKey = key; }
     fx.shakeNow(sh); fx.camNow(cm);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#05080f'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    var pl = PAL[mapIdx], bw = C.BANK_X * R.scale * dpr, ox = R.ox * dpr;
+    var pl = PAL[mapIdx];
+    // wide screens: the sky of the current map fills the sides too, dimmed, instead of a black frame
+    var sg = ctx.createLinearGradient(0, 0, 0, canvas.height); sg.addColorStop(0, pl.top); sg.addColorStop(1, pl.bot);
+    ctx.fillStyle = sg; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = 'rgba(5,8,15,.45)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    var bw = C.BANK_X * R.scale * dpr, ox = R.ox * dpr;
     ctx.fillStyle = pl.top; ctx.fillRect(ox, 0, R.ww * dpr, R.oy * dpr + 1);                                   // sky continues above and below the world
     ctx.fillStyle = pl.bot; ctx.fillRect(ox, (R.oy + R.wh) * dpr - 1, R.ww * dpr, canvas.height);
     ctx.fillStyle = pl.bank; ctx.fillRect(ox, 0, bw, canvas.height); ctx.fillRect(ox + R.ww * dpr - bw, 0, bw, canvas.height);

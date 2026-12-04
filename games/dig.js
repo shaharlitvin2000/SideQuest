@@ -84,7 +84,7 @@ function previewTimeline(T0, t) {
 // ── styles + HUD markup (built once per start; layout is physical, so it is pinned to LTR) ───────────────────
 // Art direction: the ground and the drills are the picture. The HUD sits on the cave-in rubble above the play band, so it needs no
 // panels at all: plain type, one accent (teal), one warning colour (ember, only for the cave-in).
-var CSS = '.dig-root{position:absolute;inset:0;overflow:hidden;background:#0a0807;direction:ltr;touch-action:none;user-select:none;-webkit-user-select:none;font-family:var(--font,system-ui,-apple-system,"Segoe UI",sans-serif);color:#EFECE7}' +
+var CSS = '.dig-root{position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#1B110B 0%,#2A1A10 100%);direction:ltr;touch-action:none;user-select:none;-webkit-user-select:none;font-family:var(--font,system-ui,-apple-system,"Segoe UI",sans-serif);color:#EFECE7}' +
   '.dig-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}' +
   '.dig-top{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:calc(14px + env(safe-area-inset-left,0px));right:calc(12px + env(safe-area-inset-right,0px));display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.7)}' +
   '.dig-left{display:flex;flex-direction:column;align-items:flex-start;gap:4px}' +
@@ -895,7 +895,7 @@ function start(opts) {
     var sx = shake > 0.3 ? (Math.random() - 0.5) * shake : 0, sy = shake > 0.3 ? (Math.random() - 0.5) * shake : 0;
     var left = sx, top = viewTop() + sy;
     if (!rubblePat) makePatterns();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#0a0807'; ctx.fillRect(0, 0, vw, vh);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#241710'; ctx.fillRect(0, 0, vw, vh);
     ctx.save(); ctx.beginPath(); ctx.rect(ox, 0, viewW * scale, vh); ctx.clip();   // the world is drawn only inside its view; the rest is the dark wall
     ctx.setTransform(scale * dpr, 0, 0, scale * dpr, (ox - left * scale) * dpr, -top * scale * dpr);
     var cx0 = Math.max(0, Math.floor(left / CHPX)), cx1 = Math.min(Math.ceil(COLS / CH) - 1, Math.floor((left + viewW) / CHPX)), cy0 = Math.max(0, Math.floor(top / CHPX)), cy1 = Math.min(Math.ceil(ROWS / CH) - 1, Math.floor((top + viewH) / CHPX)), cx, cy;
