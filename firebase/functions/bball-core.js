@@ -23,7 +23,7 @@
  *   9 streak + points, then one respawn per scored slot   10 ball endings
  * Power-ups: lightning only (every orb): velocity x1.5, low gravity for 0.8 s, +1 on that ball's basket. Basket = tier + min(streak - 1, 4) + lightning
  * (x GOLD_MULT on a gold hoop).
- * A ball that scored keeps falling and bouncing naturally (no nudges, pickups or second score) until a normal ending, its owner's next
+ * A ball that scored keeps falling and bouncing naturally (no nudges or pickups; it can still score on another hoop) until a normal ending, its owner's next
  * launch (never a miss), or SCORE_LINGER ticks after the basket.
  * Golden hoop: 4 events per match at fixed ticks (see GOLD_*); the chosen slot's instance scores x3 (the whole basket) for 6 s or until scored.
  * Log-only events for the renderer: 'goldwarn' (2 s ahead), 'gold', 'goldend' {taken}, 'near' (a pass just beside the opening).
@@ -294,7 +294,7 @@ function acceptInputs(opts) {
 // ── world ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 // up[s] = the instance counter c of hoop slot s whose opening this ball last passed UP through and has not yet left the zone of (-1 = none):
 // while it is set the ball cannot score on that instance (it would be falling straight back through)
-function newBall() { return { on: 0, s: -1, x: 0, y: 0, vx: 0, vy: 0, px: 0, py: 0, born: 0, scored: 0, scoredAt: -1, slot: -1, light: 0, lightUntil: -1, rest: 0, up: [-1, -1, -1, -1] }; }
+function newBall() { return { on: 0, s: -1, x: 0, y: 0, vx: 0, vy: 0, px: 0, py: 0, born: 0, scored: 0, scoredAt: -1, slot: -1, sm: 0, light: 0, lightUntil: -1, rest: 0, up: [-1, -1, -1, -1] }; }
 function newPlayer() { return { score: 0, streak: 0, best: 0, baskets: 0, shots: 0, misses: 0, lastWinTick: -1 }; }
 function createWorld(cfg) {
   var n = clampN(cfg.n), eff = effSeedOf(cfg.seed, cfg.t0), mapIdx = isInt(cfg.map) && cfg.map >= 0 && cfg.map < MAPS.length ? cfg.map : mapOf(eff);
@@ -396,7 +396,7 @@ function step(w) {
       b = st.balls[inp.seat];
       if (b.on) { if (!b.scored) miss(w, inp.seat, t, 'retire'); else emit(w, { t: t, e: 'end', seat: inp.seat, why: 'retire', miss: 0 }); }
       b.on = 1; b.s = inp.s; b.x = w.seatX[inp.seat]; b.y = LAUNCH_Y; b.vx = -inp.x * K_T; b.vy = -inp.y * K_T; b.px = b.x; b.py = b.y;
-      b.born = t; b.scored = 0; b.scoredAt = -1; b.slot = -1; b.light = 0; b.lightUntil = -1; b.rest = 0; b.up = [-1, -1, -1, -1];
+      b.born = t; b.scored = 0; b.scoredAt = -1; b.slot = -1; b.sm = 0; b.light = 0; b.lightUntil = -1; b.rest = 0; b.up = [-1, -1, -1, -1];
       st.pl[inp.seat].shots++;
       emit(w, { t: t, e: 'launch', seat: inp.seat, s: inp.s });
     }
@@ -461,16 +461,19 @@ function step(w) {
     }
   }
   // 8 scoring: downward crossing of the rim line in the hoop's frame, against the hoop state fixed at the start of the tick;
-  // every ball is checked against every live hoop before anything respawns; a ball scores at most once (lowest slot first).
+  // every ball is checked against every live hoop before anything respawns. A ball can score on several hoops in one flight
+  // (at most one basket per hoop slot per flight: b.sm holds every slot it scored on since launch, b.slot the last one;
+  // nowM[i] the slots ball i scored on this tick).
   // Up-pass taint: an UPWARD crossing within the same opening (also while the hoop is a ghost) taints the ball for that hoop
   // instance, and a tainted ball cannot score on it. The taint clears when the ball is farther than ZONE = max(2 * half, ZONE_MIN)
   // from the hoop centre (squared distance, checked first each tick, current positions), or when the slot respawns (c + 1).
   // So falling straight back through is not a basket, but leaving the hoop's area and coming down through it later is.
+  var nowM = [0, 0, 0, 0, 0, 0, 0, 0];
   for (s = 0; s < 4; s++) {
     if (w.hOn[s] === 0) continue;
     var hc = st.hoops[s].c, half8 = TIERS[st.hoops[s].tier].half, lim = half8 - 0.5 * BALL_R, zone = Math.max(2 * half8, ZONE_MIN);
     for (i = 0; i < n; i++) {
-      b = st.balls[i]; if (!b.on || b.scored) continue;
+      b = st.balls[i]; if (!b.on || ((b.sm >> s) & 1)) continue;
       if (b.up[s] === hc) { var zx = b.x - w.hx[s], zy = b.y - w.hy[s]; if (zx * zx + zy * zy > zone * zone) b.up[s] = -1; }
       var ry0 = b.py - w.hly[s], ry1 = b.y - w.hy[s], down = ry0 < 0 && ry1 >= 0;
       if (!down && !(ry0 >= 0 && ry1 < 0)) continue;
@@ -485,7 +488,7 @@ function step(w) {
       if (!down) { b.up[s] = hc; continue; }
       if (w.hOn[s] !== 2) continue;
       if (b.up[s] === hc) { emit(w, { t: t, e: 'blocked', seat: i, slot: s }); continue; }
-      b.scored = 1; b.scoredAt = t; b.slot = s; w.hit[s] = 1;
+      b.scored = 1; b.scoredAt = t; b.slot = s; b.sm |= 1 << s; nowM[i] |= 1 << s; w.hit[s] = 1;
     }
   }
   // 9 streak + points (seat order within a slot), then ONE respawn per scored slot
@@ -494,7 +497,7 @@ function step(w) {
     h = st.hoops[s]; T = TIERS[h.tier];
     var gold = G.slot === s && G.c === h.c && t <= G.until ? 1 : 0;
     for (i = 0; i < n; i++) {
-      b = st.balls[i]; if (!b.on || !b.scored || b.scoredAt !== t || b.slot !== s) continue;
+      b = st.balls[i]; if (!b.on || !((nowM[i] >> s) & 1)) continue;
       var p = st.pl[i];
       p.streak++; if (p.streak > p.best) p.best = p.streak;
       var bonus = Math.min(p.streak - 1, STREAK_CAP), pts = (T.pts + bonus + (b.light ? 1 : 0)) * (gold ? GOLD_MULT : 1);   // basket = tier + streak bonus + lightning, all x GOLD_MULT on a gold hoop
@@ -521,7 +524,7 @@ function runTo(w, tick) { while (w.st.tick < tick && w.st.tick <= END_TICK) step
 function runToEnd(w) { return runTo(w, END_TICK + 1); }
 
 // ── snapshots and the state hash ────────────────────────────────────────────────────────────────────────────────────
-function copyBall(b) { return { on: b.on, s: b.s, x: b.x, y: b.y, vx: b.vx, vy: b.vy, px: b.px, py: b.py, born: b.born, scored: b.scored, scoredAt: b.scoredAt, slot: b.slot, light: b.light, lightUntil: b.lightUntil, rest: b.rest, up: b.up.slice() }; }
+function copyBall(b) { return { on: b.on, s: b.s, x: b.x, y: b.y, vx: b.vx, vy: b.vy, px: b.px, py: b.py, born: b.born, scored: b.scored, scoredAt: b.scoredAt, slot: b.slot, sm: b.sm, light: b.light, lightUntil: b.lightUntil, rest: b.rest, up: b.up.slice() }; }
 function copyPl(p) { return { score: p.score, streak: p.streak, best: p.best, baskets: p.baskets, shots: p.shots, misses: p.misses, lastWinTick: p.lastWinTick }; }
 function copyHoop(h) { return { c: h.c, anc: h.anc, tier: h.tier, ph: h.ph, appear: h.appear }; }
 function copySpot(s) { return { on: s.on, kind: s.kind, next: s.next, cnt: s.cnt }; }

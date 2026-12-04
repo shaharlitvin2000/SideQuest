@@ -39,12 +39,13 @@ service firebase.storage {
     // uid-prefix check as every other path above applies: you can only ever
     // upload under your own uid. Read is open to any signed-in user because
     // the whole room sees the winning drawing in the reveal.
+    // Guests (anonymous sign-in) may upload too: the app is guest-only, so with the old
+    // non-anonymous check nobody could send a drawing. Kept small (1.5 MB PNG, own uid only).
     match /roomdrawings/{fileName} {
       allow read: if request.auth != null;
       allow write: if request.auth != null
-                   && request.auth.token.firebase.sign_in_provider != 'anonymous'
                    && fileName.matches(request.auth.uid + '_.*')
-                   && request.resource.size < 3 * 1024 * 1024
+                   && request.resource.size < 1536 * 1024
                    && request.resource.contentType.matches('image/png');
     }
 

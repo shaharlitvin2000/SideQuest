@@ -17,7 +17,7 @@ ok(typeof G.resolveMatch === 'function' && G.SLACK === D.SLACK && G.LAG_SLACK ==
 const SEED = 12345, N = 3, T0 = 1763112000000, LEAD = D.LEAD_MS, END = T0 + LEAD + D.MATCH_SEC * 1000;
 const W = D.genWorld(SEED);
 const at = (t) => Math.round(T0 + LEAD + t * 1000);
-const STRIP = D.R_BODY + D.PUSH_BAND;
+const STRIP = D.R_BODY + D.STRIP_BAND;
 // the match time from which an item at depth y is inside the strip (as judged, with LAG_SLACK)
 const stripT = (y) => 6 * (-30 + Math.sqrt(900 + (y - STRIP) / 3)) + D.LAG_SLACK;
 const PLAYERS = [{ uid: 'a', idx: 0 }, { uid: 'b', idx: 1 }, { uid: 'c', idx: 2 }];

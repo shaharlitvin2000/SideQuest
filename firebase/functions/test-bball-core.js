@@ -204,7 +204,7 @@ else console.log('SKIP | firebase/functions/bball-core.js does not exist yet (ph
 }
 
 // ── 7. determinism: golden hashes over 200 seeds x 3 maps ──
-const GOLD_ALL = "05c281a3", GOLD_PIN = "e2ab9c67,9fa5a3c0,50594703,09b2ebc9,58bf947c,7adae86b";   // re-pinned 2026-11-23 (lightning only, natural scored-ball ending, golden hoop, near event); any rule / constant change must re-pin these deliberately (and bump cfg.ver)
+const GOLD_ALL = "f2b0b9fb", GOLD_PIN = "325c697c,9fa5a3c0,7220d523,bfcd70d8,1241de66,7adae86b";   // re-pinned 2026-12-05 (multi-hoop scoring: one basket per hoop slot per flight); before that 2026-11-23 (lightning only, natural scored-ball ending, golden hoop, near event); any rule / constant change must re-pin these deliberately (and bump cfg.ver)
 {
   let h = 0x811C9DC5 | 0, h2 = 0x811C9DC5 | 0, pins = [], scored = 0, blocked = 0, upFlags = 0;
   const t = Date.now();
@@ -460,14 +460,16 @@ const GOLD_ALL = "05c281a3", GOLD_PIN = "e2ab9c67,9fa5a3c0,50594703,09b2ebc9,58b
       'the owner can relaunch as soon as the 1 s gap allows: it retires the scored ball (not a miss) and the new ball fires');
     const acc = B.acceptInputs({ t0: T0, n: 2, players: playersN(2), in: { a: { 0: { k: 0, x: 0, y: 300, at: atOf(0) }, 1: { k: B.MIN_GAP_TICKS, x: 0, y: 300, at: atOf(B.MIN_GAP_TICKS) } } }, l: {} });
     ok(acc.accepted.length === 2, 'acceptance does not look at the scored ball (a pure function of own inputs)');
-    // while it falls, a scored ball never scores again (on another hoop), never takes an orb and never nudges
+    // while it falls, a scored ball can still score on ANOTHER hoop (one basket per hoop slot per flight), never takes an orb and never nudges
     const q = bare(0); q.log = []; const aq = liveHoop(q, 0, 0, 0), H1 = liveHoop(q, 1, 0, 0);
     const bq = place(q, 0, aq.x, aq.y - 1, 0, 2); B.step(q);
     bq.x = H1.x; bq.y = H1.y - 1; bq.vx = 0; bq.vy = 2; bq.px = bq.x; bq.py = bq.y; B.step(q);
+    const twoHoops = q.st.pl[0].baskets === 2 && q.log.filter(e => e.e === 'score').length === 2;
+    const A0 = liveHoop(q, 0, 0, 0); bq.x = A0.x; bq.y = A0.y - 1; bq.vx = 0; bq.vy = 2; bq.px = bq.x; bq.py = bq.y; B.step(q);   // slot 0 again: no
     const sp0 = B.MAPS[0].pickups[0]; q.st.spots[0] = { on: 1, kind: B.LIGHTNING, next: 1e9, cnt: 1 }; bq.x = sp0.x; bq.y = sp0.y; bq.vx = 0; bq.vy = 0; B.step(q);
     const q2 = bare(0); q2.log = []; const a2 = liveHoop(q2, 0, 0, 0); const b2 = place(q2, 0, a2.x, a2.y - 1, 0, 2); B.step(q2);
     b2.x = 200; b2.y = 300; b2.vx = 3; b2.vy = 0; place(q2, 1, 214, 300, -3, 0); B.step(q2);
-    ok(q.st.pl[0].baskets === 1 && q.log.filter(e => e.e === 'score').length === 1, 'a scored ball never scores a second time (not even on another hoop)', q.st.pl[0].baskets);
+    ok(twoHoops && q.st.pl[0].baskets === 2 && q.log.filter(e => e.e === 'score').length === 2, 'a scored ball scores again through a second hoop, but never twice on the same hoop slot', q.st.pl[0].baskets);
     ok(q.st.spots[0].on === 1 && bq.light === 0, 'a scored ball never takes an orb', q.st.spots[0].on);
     ok(!q2.log.some(e => e.e === 'nudge') && b2.vx === 3, 'a scored ball never nudges or is nudged');
   }

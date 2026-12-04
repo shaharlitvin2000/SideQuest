@@ -250,12 +250,17 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .room-draw-screen .room-draw-canvas-wrap{flex:1 1 auto;min-height:0;aspect-ratio:auto}
 .room-draw-canvas-wrap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .room-draw-toolbar{display:flex;align-items:center;gap:8px;margin-top:10px;flex-shrink:0}
+/* tools on one row, every colour on a second row (on a phone they did not fit next to each other) */
+.room-draw-toolbar{flex-wrap:wrap;justify-content:center}
+.room-draw-toolbar #room-draw-colors{order:10;flex:1 1 100%!important;justify-content:center;flex-wrap:wrap}
 /* .pe-colors is flex:1 but has no min-width, so a flex item refuses to shrink below its content
    width -- the ten swatches pushed the Clear button clean off a 375px screen, out of reach. Scoped
    to this toolbar so the photo editor's own palette is untouched. */
 .room-draw-toolbar .pe-colors{min-width:0;overflow-x:auto;scrollbar-width:none}
 .room-draw-toolbar .pe-colors::-webkit-scrollbar{display:none}
-.room-draw-toolbar .pe-color{flex-shrink:0}
+.room-draw-toolbar .pe-colors{display:flex;align-items:center;gap:7px;padding:3px}
+.room-draw-toolbar .pe-color{flex-shrink:0;width:30px;height:30px;border-radius:50%;border:2px solid rgba(var(--ink-rgb),.25);cursor:pointer;padding:0;transition:transform .1s}
+.room-draw-toolbar .pe-color.on{transform:scale(1.15);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--dom)}
 .room-draw-brush-btn{width:36px;height:36px;border-radius:10px;background:rgba(var(--ink-rgb),.07);border:1.5px solid rgba(var(--ink-rgb),.15);color:var(--ink);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s}
 .room-draw-brush-btn:active{transform:scale(.9)}
 .room-draw-brush-btn.on{background:rgba(var(--dom-rgb),.18);border-color:var(--dom)}
@@ -1037,6 +1042,9 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 [dir="rtl"] .landing-private-toggle input:checked::before{transform:translateX(-18px)}
 #room-create-sheet{max-width:480px;margin:0 auto}
 .rc-card{display:flex;flex-direction:column;gap:8px}
+/* a name or text set to dir=auto keeps its own reading order but lines up with the page (an English and a Hebrew name sit on the same side) */
+:where(html:not([dir="rtl"]) span[dir="auto"]){text-align:left}
+:where(html[dir="rtl"] span[dir="auto"]){text-align:right}
 /* 'X started a game. Play?' : one centered card (the Games tab hides its own Join button while this is open) */
 #room-join-sheet{top:0;align-items:center;justify-content:center;padding:16px;max-height:none;background:rgba(0,0,0,.62);border:0;border-radius:0;box-shadow:none;animation:none}
 #room-join-sheet.show{display:flex}
@@ -2043,7 +2051,7 @@ const israelHour = () => israelDate().getUTCHours();
 (function(){
   var add={
     en:{roomGameDigName:'Dig',roomGameDigDesc:'Drill for diamonds against up to 7 friends. 3 minutes, the most diamonds wins.',digGo:'Dig!',digResults:'Results',digAgain:'Play again',digCaveIn:'Cave-in! Dig down',digYou:'You',digKeyHint:'Space',digBiome2:'Stone depths',digBiome3:'The deep',digGoldRush:'Gold Rush!',digPowerSurge:'Power Surge!',digJackpot:'Jackpot!',digFinalSeconds:'Final 20 seconds',digYouAlone:'You\'re alone',digYouAloneExit:'You\'re alone — exit and win!',digLeaveQ:'Leave match?',digLeave:'Leave',digStay:'Stay',digExitLabel:'Leave match',digLeft:'left',digWaiting:'Waiting for results',digChecking:'checking',digYouWon:'You won!',digYouWonTie:'You won! Tied for first',digWinner:'Winner',digHintTouch:'Drag to steer. Tap the button to use a power-up.',digHintKeys:'Arrows or WASD to steer. Space uses a power-up.',digYouLeft:'You left the match',digPts:'+{n} points',digUnofficial:'Final standings. Points could not be saved.',digUpdateApp:'Update the app to play Dig',digWatching:'This match is full. Join the next one.',digLoadFail:'Could not load Dig. Check your connection.',digWaitPrev:'The last match is still wrapping up. Starting in a moment.',digLiveTime:'Time left',digLivePlaying:'Playing',digLiveDone:'Finished',digLiveLeft:'Left',digLiveWait:'Time is up. Counting the diamonds…',digLiveCheck:'Standings from the match. The confirmed result appears here soon.'},
-    he:{roomGameDigName:'חפירה',roomGameDigDesc:'חופרים יהלומים מול עד 7 חברים. 3 דקות, מי שאוסף הכי הרבה יהלומים מנצח.',digGo:'לחפור!',digResults:'תוצאות',digAgain:'שחקו שוב',digCaveIn:'מפולת! חפרו למטה',digYou:'אתם',digKeyHint:'רווח',digBiome2:'מעמקי האבן',digBiome3:'העומק',digGoldRush:'בהלת זהב!',digPowerSurge:'גל כוחות!',digJackpot:'ג\'קפוט!',digFinalSeconds:'עשרים שניות אחרונות!',digYouAlone:'אתה לבד',digYouAloneExit:'אתה לבד — צא וזכה!',digLeaveQ:'לעזוב את המשחק?',digLeave:'עזיבה',digStay:'להישאר',digExitLabel:'עזיבת המשחק',digLeft:'עזב/ה',digWaiting:'ממתינים לתוצאות',digChecking:'בודק',digYouWon:'ניצחת!',digYouWonTie:'ניצחת! תיקו על המקום הראשון',digWinner:'מנצח/ת',digHintTouch:'גררו כדי לנווט. לחצו על הכפתור כדי להפעיל כוח.',digHintKeys:'חיצים או WASD כדי לנווט. רווח מפעיל כוח.',digYouLeft:'עזבתם את המשחק',digPts:'‎+{n}‎ נקודות',digUnofficial:'התוצאות הסופיות. לא ניתן היה לשמור נקודות.',digUpdateApp:'עדכנו את האפליקציה כדי לשחק בחפירה',digWatching:'המשחק הזה מלא. הצטרפו לבא.',digLoadFail:'לא ניתן לטעון את חפירה. בדקו את החיבור.',digWaitPrev:'המשחק הקודם עוד מסתיים. מתחילים תוך רגע.',digLiveTime:'זמן שנותר',digLivePlaying:'משחק/ת',digLiveDone:'סיים/ה',digLiveLeft:'עזב/ה',digLiveWait:'הזמן נגמר. סופרים את היהלומים…',digLiveCheck:'התוצאות מהמשחק. התוצאה המאושרת תופיע כאן בקרוב.'},
+    he:{roomGameDigName:'חפירה',roomGameDigDesc:'חופרים יהלומים מול עד 7 חברים. 3 דקות, מי שאוסף הכי הרבה יהלומים מנצח.',digGo:'לחפור!',digResults:'תוצאות',digAgain:'שחקו שוב',digCaveIn:'מפולת! חפרו למטה',digYou:'אתם',digKeyHint:'רווח',digBiome2:'מעמקי האבן',digBiome3:'העומק',digGoldRush:'בהלת זהב!',digPowerSurge:'גל כוחות!',digJackpot:'ג\'קפוט!',digFinalSeconds:'עשרים שניות אחרונות!',digYouAlone:'אתה לבד',digYouAloneExit:'אתה לבד — צא וזכה!',digLeaveQ:'לעזוב את המשחק?',digLeave:'עזיבה',digStay:'להישאר',digExitLabel:'עזיבת המשחק',digLeft:'עזב/ה',digWaiting:'ממתינים לתוצאות',digChecking:'בודק',digYouWon:'ניצחת!',digYouWonTie:'ניצחת! תיקו על המקום הראשון',digWinner:'ניצחון',digHintTouch:'גררו כדי לנווט. לחצו על הכפתור כדי להפעיל כוח.',digHintKeys:'חיצים או WASD כדי לנווט. רווח מפעיל כוח.',digYouLeft:'עזבתם את המשחק',digPts:'‎+{n}‎ נקודות',digUnofficial:'התוצאות הסופיות. לא ניתן היה לשמור נקודות.',digUpdateApp:'עדכנו את האפליקציה כדי לשחק בחפירה',digWatching:'המשחק הזה מלא. הצטרפו לבא.',digLoadFail:'לא ניתן לטעון את חפירה. בדקו את החיבור.',digWaitPrev:'המשחק הקודם עוד מסתיים. מתחילים תוך רגע.',digLiveTime:'זמן שנותר',digLivePlaying:'משחק/ת',digLiveDone:'סיים/ה',digLiveLeft:'עזב/ה',digLiveWait:'הזמן נגמר. סופרים את היהלומים…',digLiveCheck:'התוצאות מהמשחק. התוצאה המאושרת תופיע כאן בקרוב.'},
     es:{digLiveTime:'Tiempo restante',digLivePlaying:'Jugando',digLiveDone:'Terminó',digLiveLeft:'Salió',digLiveWait:'Se acabó el tiempo. Contando los diamantes…',digLiveCheck:'Clasificación de la partida. El resultado confirmado aparecerá aquí pronto.'},
     ru:{digLiveTime:'Осталось',digLivePlaying:'Играет',digLiveDone:'Закончил',digLiveLeft:'Вышел',digLiveWait:'Время вышло. Считаем алмазы…',digLiveCheck:'Итоги матча. Подтверждённый результат скоро появится здесь.'},
     ar:{digLiveTime:'الوقت المتبقي',digLivePlaying:'يلعب',digLiveDone:'انتهى',digLiveLeft:'غادر',digLiveWait:'انتهى الوقت. نعدّ الألماس…',digLiveCheck:'ترتيب المباراة. ستظهر النتيجة المؤكدة هنا قريبًا.'},
@@ -2072,7 +2080,7 @@ const israelHour = () => israelDate().getUTCHours();
 (function(){
   var add={
     en:{roomGameBballName:'Hoops',roomGameBballDesc:'Pull back and shoot. Most points in 2 minutes wins.',homeFeatSub_bball:'Shoot hoops, 2 to 4 players',bballWaitPrev:'The last match is still closing. Starting in a moment…',bballLeaveQ:'Leave the match?',bballLeave:'Leave',bballAgain:'Play again',bballUnofficial:'Not confirmed by the server: this result is unofficial',bballLiveTime:'Time left',bballLivePlaying:'Playing',bballLiveLeft:'Left',bballLiveWait:'Time\'s up. Checking the result…',bballWatching:'The match is full. You are watching.',bballUpdateApp:'Update the app to play Hoops',bballLoadFail:'Could not load Hoops. Check your connection.',bballYou:'You',bballHint:'Pull back, release to shoot',bballGo:'GO!',bballGold:'GOLD HOOP!',bballClose:'Close!',bballFromBelow:'From below: no points',bballNotReady:'Not live yet',bballFinal10:'Final 10 seconds',bballBuzzer:'Buzzer!',bballWinner:'Winner',bballShared:'Shared win',bballNoWinner:'No baskets',bballChecking:'Checking the result…',bballOfficial:'Official result',bballMap0:'Islands',bballMap1:'Balloons',bballMap2:'Towers'},
-    he:{roomGameBballName:'כדורסל',roomGameBballDesc:'מושכים אחורה וזורקים. מי שצובר הכי הרבה נקודות ב-2 דקות מנצח.',homeFeatSub_bball:'זורקים לסל, 2 עד 4 שחקנים',bballWaitPrev:'המשחק הקודם עדיין נסגר. מתחילים תוך רגע…',bballLeaveQ:'לעזוב את המשחק?',bballLeave:'עזיבה',bballAgain:'שחקו שוב',bballUnofficial:'השרת לא אישר: התוצאה הזו לא רשמית',bballLiveTime:'זמן שנותר',bballLivePlaying:'משחק/ת',bballLiveLeft:'עזב/ה',bballLiveWait:'הזמן נגמר. בודקים את התוצאה…',bballWatching:'המשחק מלא. אתם צופים.',bballUpdateApp:'עדכנו את האפליקציה כדי לשחק בכדורסל',bballLoadFail:'לא ניתן לטעון את כדורסל. בדקו את החיבור.',bballYou:'אתם',bballHint:'משכו אחורה, שחררו כדי לזרוק',bballGo:'קדימה!',bballGold:'סל זהב!',bballClose:'כמעט!',bballFromBelow:'מלמטה: לא נחשב',bballNotReady:'עוד לא פעיל',bballFinal10:'10 שניות אחרונות',bballBuzzer:'צפירה!',bballWinner:'מנצח/ת',bballShared:'ניצחון משותף',bballNoWinner:'אין סלים',bballChecking:'בודקים את התוצאה…',bballOfficial:'תוצאה רשמית',bballMap0:'איים',bballMap1:'בלונים',bballMap2:'מגדלים'},
+    he:{roomGameBballName:'כדורסל',roomGameBballDesc:'מושכים אחורה וזורקים. מי שצובר הכי הרבה נקודות ב-2 דקות מנצח.',homeFeatSub_bball:'זורקים לסל, 2 עד 4 שחקנים',bballWaitPrev:'המשחק הקודם עדיין נסגר. מתחילים תוך רגע…',bballLeaveQ:'לעזוב את המשחק?',bballLeave:'עזיבה',bballAgain:'שחקו שוב',bballUnofficial:'השרת לא אישר: התוצאה הזו לא רשמית',bballLiveTime:'זמן שנותר',bballLivePlaying:'משחק/ת',bballLiveLeft:'עזב/ה',bballLiveWait:'הזמן נגמר. בודקים את התוצאה…',bballWatching:'המשחק מלא. אתם צופים.',bballUpdateApp:'עדכנו את האפליקציה כדי לשחק בכדורסל',bballLoadFail:'לא ניתן לטעון את כדורסל. בדקו את החיבור.',bballYou:'אתם',bballHint:'משכו אחורה, שחררו כדי לזרוק',bballGo:'קדימה!',bballGold:'סל זהב!',bballClose:'כמעט!',bballFromBelow:'מלמטה: לא נחשב',bballNotReady:'עוד לא פעיל',bballFinal10:'10 שניות אחרונות',bballBuzzer:'צפירה!',bballWinner:'ניצחון',bballShared:'ניצחון משותף',bballNoWinner:'אין סלים',bballChecking:'בודקים את התוצאה…',bballOfficial:'תוצאה רשמית',bballMap0:'איים',bballMap1:'בלונים',bballMap2:'מגדלים'},
     es:{roomGameBballName:'Canastas',roomGameBballDesc:'Tira hacia atrás y lanza. Gana quien más puntos tenga en 2 minutos.',homeFeatSub_bball:'Encesta, de 2 a 4 jugadores',bballWaitPrev:'La última partida aún se está cerrando. Empezamos en un momento…',bballLeaveQ:'¿Salir de la partida?',bballLeave:'Salir',bballAgain:'Jugar otra vez',bballUnofficial:'El servidor no lo confirmó: este resultado no es oficial',bballLiveTime:'Tiempo restante',bballLivePlaying:'Jugando',bballLiveLeft:'Salió',bballLiveWait:'Se acabó el tiempo. Comprobando el resultado…',bballWatching:'La partida está llena. Estás mirando.',bballUpdateApp:'Actualiza la app para jugar a Canastas',bballLoadFail:'No se pudo cargar Canastas. Revisa tu conexión.',bballYou:'Tú',bballHint:'Tira hacia atrás y suelta para lanzar',bballGo:'¡YA!',bballGold:'¡ARO DE ORO!',bballClose:'¡Casi!',bballFromBelow:'Desde abajo: no cuenta',bballNotReady:'Aún no está activo',bballFinal10:'Últimos 10 segundos',bballBuzzer:'¡Fin!',bballWinner:'Ganador',bballShared:'Victoria compartida',bballNoWinner:'Sin canastas',bballChecking:'Comprobando el resultado…',bballOfficial:'Resultado oficial',bballMap0:'Islas',bballMap1:'Globos',bballMap2:'Torres'},
     fr:{roomGameBballName:'Paniers',roomGameBballDesc:'Tire en arrière et lance. Le plus de points en 2 minutes gagne.',homeFeatSub_bball:'Marque des paniers, 2 à 4 joueurs',bballWaitPrev:'La dernière partie se termine encore. On démarre dans un instant…',bballLeaveQ:'Quitter la partie ?',bballLeave:'Quitter',bballAgain:'Rejouer',bballUnofficial:'Non confirmé par le serveur : ce résultat est officieux',bballLiveTime:'Temps restant',bballLivePlaying:'En jeu',bballLiveLeft:'Parti',bballLiveWait:'Temps écoulé. Vérification du résultat…',bballWatching:'La partie est pleine. Tu regardes.',bballUpdateApp:'Mets l’appli à jour pour jouer à Paniers',bballLoadFail:'Impossible de charger Paniers. Vérifie ta connexion.',bballYou:'Toi',bballHint:'Tire en arrière, relâche pour lancer',bballGo:'GO !',bballGold:'PANIER D’OR !',bballClose:'Presque !',bballFromBelow:'Par en dessous : ne compte pas',bballNotReady:'Pas encore actif',bballFinal10:'10 dernières secondes',bballBuzzer:'Buzzer !',bballWinner:'Gagnant',bballShared:'Victoire partagée',bballNoWinner:'Aucun panier',bballChecking:'Vérification du résultat…',bballOfficial:'Résultat officiel',bballMap0:'Îles',bballMap1:'Ballons',bballMap2:'Tours'},
     ru:{roomGameBballName:'Кольца',roomGameBballDesc:'Оттяни назад и бросай. Побеждает тот, кто наберёт больше очков за 2 минуты.',homeFeatSub_bball:'Бросай в кольцо, 2–4 игрока',bballWaitPrev:'Прошлый матч ещё закрывается. Начнём через мгновение…',bballLeaveQ:'Выйти из матча?',bballLeave:'Выйти',bballAgain:'Играть снова',bballUnofficial:'Сервер не подтвердил: этот результат неофициальный',bballLiveTime:'Осталось',bballLivePlaying:'Играет',bballLiveLeft:'Вышел',bballLiveWait:'Время вышло. Проверяем результат…',bballWatching:'Матч заполнен. Вы наблюдаете.',bballUpdateApp:'Обновите приложение, чтобы играть в Кольца',bballLoadFail:'Не удалось загрузить Кольца. Проверьте соединение.',bballYou:'Вы',bballHint:'Оттяни назад и отпусти, чтобы бросить',bballGo:'ВПЕРЁД!',bballGold:'ЗОЛОТОЕ КОЛЬЦО!',bballClose:'Почти!',bballFromBelow:'Снизу: не засчитано',bballNotReady:'Ещё не активно',bballFinal10:'Последние 10 секунд',bballBuzzer:'Сирена!',bballWinner:'Победитель',bballShared:'Общая победа',bballNoWinner:'Нет попаданий',bballChecking:'Проверяем результат…',bballOfficial:'Официальный результат',bballMap0:'Острова',bballMap1:'Шары',bballMap2:'Башни'},
@@ -4871,6 +4879,28 @@ function roomLiveRowsHtml(rows){
       +(r.left?'<u>'+escHtml(_t('digLiveLeft'))+'</u>':r.win?'<u>'+escHtml(_t('digWinner'))+'</u>':'')+'<b>'+(r.score===null?'':(r.score|0))+'</b></div>';
   }).join('');
 }
+function roomFinalCardHtml(g,rows){
+  if(!rows||!rows.length) return '';
+  return '<div class="room-live-bar"><div class="rlb-head"><span class="ghb-icon">'+_roomGameIcon16(g.type)+'</span><b>'+escHtml(_roomGameLabel(g.type))+'</b>'
+    +'<span class="rlb-tag">'+escHtml(_t('roomLiveFinal'))+'</span></div><div class="dig-res rlb-rows">'+roomLiveRowsHtml(rows)+'</div></div>';
+}
+function roomFinalRows(g){
+  if(g.type==='memory'){
+    var m=g.memory||{}, sc=m.scores||{}, nm=m.names||{}, mx=0; if(!m.order) return [];
+    m.order.forEach(function(u){ mx=Math.max(mx,sc[u]||0); });
+    return m.order.slice().sort(function(a,b){ return (sc[b]||0)-(sc[a]||0); })
+      .map(function(u){ return {name:nm[u],score:sc[u]||0,win:!!g.winnerUid&&(sc[u]||0)===mx}; });
+  }
+  if(g.type==='rps') return _rpsLast&&_rpsLast.startedAt===g.startedAt&&_rpsLast.rows?_rpsLast.rows:[];
+  if(g.type==='draw'||!g.type){
+    var f=g.scores?g:(_roomLastFinishedGame&&_roomLastFinishedGame.startedAt===g.startedAt?_roomLastFinishedGame:null); if(!f||!f.scores) return [];
+    var j=f.joined||{}, rm=f.removed||{}, dr=f.drawings||{}, s2=f.scores||{};
+    var us=Object.keys(j).filter(function(u){ return !rm[u]&&dr[u]; }).sort(function(a,b){ return (s2[b]||0)-(s2[a]||0); });
+    var top=us.length?(s2[us[0]]||0):0;
+    return us.map(function(u){ return {name:(j[u]&&j[u].name)||'',score:s2[u]||0,win:top>0&&(s2[u]||0)===top}; });
+  }
+  return [];
+}
 function roomLiveFinalRows(g){
   var r=(g.type==='dig'?g.digResult:g.bballResult)||{}, win=r.winners||[];
   return (r.ranking||[]).map(function(x){ return {name:x.name,score:x.score,left:!!x.left,win:win.indexOf(x.uid)>=0,rank:x.rank}; });
@@ -5364,7 +5394,7 @@ function roomDrawSetupCanvas(){
   var ctx=canvas.getContext('2d');
   ctx.scale(dpr,dpr);
   ctx.lineCap='round'; ctx.lineJoin='round';
-  _roomDraw.ctx=ctx; _roomDraw.color='#000000'; _roomDraw.size=10; _roomDraw.history=[];
+  _roomDraw.ctx=ctx; _roomDraw.color='#000000'; _roomDraw.size=10; _roomDraw.history=[]; _roomDraw.erasing=false;
   function posFromEvent(e){ var r=canvas.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; }
   canvas.addEventListener('pointerdown',function(e){
     e.preventDefault();
@@ -5414,11 +5444,24 @@ function roomDrawBuildColors(){
   var w=document.getElementById('room-draw-colors'); if(!w) return;
   w.innerHTML=PE_COLORS.map(function(c,i){return '<button type="button" class="pe-color'+(c==='#000000'?' on':'')+'" data-c="'+c+'" style="background:'+c+'" onclick="roomDrawSetColor(\''+c+'\',this)"></button>';}).join('');
 }
+function roomDrawEraser(el){
+  if(!_roomDraw.erasing) _roomDraw.preErase={color:_roomDraw.color,size:_roomDraw.size};
+  _roomDraw.erasing=true; _roomDraw.color='#ffffff'; _roomDraw.size=24;
+  document.querySelectorAll('.room-draw-brush-btn').forEach(function(b){ b.classList.toggle('on',b===el); });
+  document.querySelectorAll('#room-draw-colors .pe-color').forEach(function(b){ b.classList.remove('on'); });
+}
+function roomDrawStopErase(){
+  if(!_roomDraw.erasing) return; _roomDraw.erasing=false;
+  var pe=_roomDraw.preErase||{color:'#000000',size:10}; _roomDraw.color=pe.color; _roomDraw.size=pe.size;
+  var er=document.getElementById('room-draw-eraser'); if(er) er.classList.remove('on');
+}
 function roomDrawSetColor(c,el){
+  if(_roomDraw.erasing){ roomDrawStopErase(); var th=document.getElementById('room-draw-brush-'+(_roomDraw.size>6?'thick':'thin')); if(th) th.classList.add('on'); }
   _roomDraw.color=c;
   if(el) el.parentElement.querySelectorAll('.pe-color').forEach(function(b){b.classList.toggle('on',b===el);});
 }
 function roomDrawSetBrush(size,el){
+  if(_roomDraw.erasing){ _roomDraw.erasing=false; _roomDraw.color=(_roomDraw.preErase||{}).color||'#000000'; }
   _roomDraw.size=size;
   if(el) el.parentElement.querySelectorAll('.room-draw-brush-btn').forEach(function(b){b.classList.remove('on');});
   if(el) el.classList.add('on');
@@ -5443,6 +5486,7 @@ function roomDrawTimerTick(){
   var left=Math.max(0,Math.ceil(((g.durationSec||60)*1000-(Date.now()-(g.drawStartedAt||Date.now())))/1000));
   el.textContent = left>=60 ? (Math.floor(left/60)+':'+('0'+(left%60)).slice(-2)) : (left+'s');
   el.classList.toggle('low',left<=10);
+  if(left<=2&&_roomDraw.autoSent!==g.startedAt&&_roomDraw.history.length&&!(g.drawings&&g.drawings[userUID])){ _roomDraw.autoSent=g.startedAt; roomDrawSubmit(); }
   if(left<=0) return;
   _roomDrawTimerHandle=setTimeout(roomDrawTimerTick,250);
 }
@@ -5465,7 +5509,9 @@ function roomDrawSubmit(){
   if(!canvas||!_roomCode||!db||!userUID||!storage){ toast(_t('roomPostFail')); return; }
   if(!_roomGame||_roomGame.status!=='active'){ return; }
   var btn=document.querySelector('.room-draw-submit-row .room-sheet-save'); btnLoading(btn);
-  canvas.toBlob(function(blob){
+  var out=document.createElement('canvas'); out.width=canvas.width; out.height=canvas.height;
+  var oc=out.getContext('2d'); oc.fillStyle='#ffffff'; oc.fillRect(0,0,out.width,out.height); oc.drawImage(canvas,0,0);
+  out.toBlob(function(blob){
     if(!blob){ toast(_t('roomPostFail')); btnRestore(btn); return; }
     // uid FIRST in the filename: the roomdrawings/ Storage rule gates writes on
     // fileName.matches(uid + '_.*'), the same uid-prefix convention every other upload path uses.
@@ -8597,7 +8643,11 @@ function rpsBracketHtml(g){
     html+='<div class="rpsb-col rpsb-champ"><div class="rpsb-col-t">🏆</div><div class="rpsb-col-body"><div class="rpsb-m"><div class="rpsb-p"><span dir="auto">'+escHtml(nm(rps.champion))+'</span></div></div></div></div>';
   }
   html+='</div></div>';
-  _rpsLast={startedAt:g.startedAt,html:html,champ:rps.champion?nm(rps.champion):''};
+  var wins={}, seen={};
+  Object.keys(hist).forEach(function(k){ var h=hist[k]||{}; [h.p1,h.p2].forEach(function(u){ if(u) seen[u]=1; }); if(h.winner&&h.winner!=='both') wins[h.winner]=(wins[h.winner]||0)+1; });
+  var order=Object.keys(seen).sort(function(a,b){ return (b===rps.champion)-(a===rps.champion)||(wins[b]||0)-(wins[a]||0); });
+  _rpsLast={startedAt:g.startedAt,html:html,champ:rps.champion?nm(rps.champion):'',
+    rows:order.map(function(u){ return {name:nm(u),score:null,win:u===rps.champion}; })};
   return html;
 }
 // ═══════════════════════════ END RPS TOURNAMENT ═════════════════════════════
@@ -9317,13 +9367,13 @@ function roomGameRenderTab(){
     else if(liveOn){ bballLiveStart(g); bballLiveRender(); }
   } else if(mode==='result'){
     if(!_gameResultSounded){ _gameResultSounded=true; _roomGameResultShownAt=Date.now(); if(g.winnerUid){ sfx('win'); haptic('win'); juiceConfetti(); } }
-    var resultHtml='';
+    var resultHtml=roomFinalCardHtml(g,roomFinalRows(g));
     if(g.type==='memory'){
       var _mm=g.memory, _wn=escHtml(g.winnerName||_t('playerFallback')), _mx=0;
       if(_mm&&_mm.order) _mm.order.forEach(function(u){ _mx=Math.max(_mx,(_mm.scores||{})[u]||0); });
-      resultHtml='<div class="potato-arena"><div class="game-result-trophy">'+_ic(_icTrophy,44)+'</div>'
+      resultHtml+='<div class="potato-arena"><div class="game-result-trophy">'+_ic(_icTrophy,44)+'</div>'
         +'<div class="potato-status" style="background:rgba(46,204,113,.15);color:var(--green-ic)">'+(!g.winnerUid?_t('roomMemoryNoWinner'):(_mm&&_mm.scores?_mm.order.filter(function(u){return ((_mm.scores||{})[u]||0)===_mx;}).length>1:(g.winnerName||'').indexOf(' & ')>=0)?_t('roomMemoryTie')+' '+_wn:_wn+' '+_t('roomMemoryWins'))+(g.winnerScore!=null?' ('+_t('roomMemoryScore').replace('{n}',g.winnerScore)+')':'')+'</div>'
-        +(_mm&&_mm.order?memoryPillsHtml(_mm,function(u){return ((_mm.scores||{})[u]||0)===_mx;},true):'')+'</div>';
+        +'</div>';   // the scores are in the final card above
     } else if(g.type==='wyr'){
       resultHtml='<div class="potato-arena"><div style="font-size:40px;text-align:center;margin:12px 0 6px">🤔</div>'
         +'<div class="potato-status" style="background:rgba(255,255,255,.08);color:var(--muted)">'+_t('roomGameWyrName')+'</div>'
@@ -9341,14 +9391,14 @@ function roomGameRenderTab(){
       var rpsC=(g.rps&&g.rps.champion&&g.joined&&g.joined[g.rps.champion])?g.joined[g.rps.champion].name:'';
       var rpsWin=g.winnerName||rpsC||(_rpsLast&&_rpsLast.startedAt===g.startedAt&&_rpsLast.champ)||'';
       if(g.winnerUid||rpsWin){
-        resultHtml='<div class="potato-arena">'+rpsWinCardHtml(rpsWin||_t('playerFallback'))
+        resultHtml+='<div class="potato-arena">'+rpsWinCardHtml(rpsWin||_t('playerFallback'))
           +(_rpsLast&&_rpsLast.startedAt===g.startedAt?_rpsLast.html:'')+'</div>';
       } else {
         resultHtml='<div class="potato-arena"><div class="game-result-trophy">✊</div>'
           +'<div class="potato-status">'+_t('roomGameRpsName')+'</div></div>';
       }
     } else {
-      resultHtml='<div class="room-draw-topbar res"><span>'+_ic(_icTrophy,16)+' '+escHtml(g.winnerName||_t('playerFallback'))+'</span><span>'+(g.winnerScore||0)+'/10</span></div>'
+      resultHtml+=(resultHtml?'':'<div class="room-draw-topbar res"><span>'+_ic(_icTrophy,16)+' '+escHtml(g.winnerName||_t('playerFallback'))+'</span><span>'+(g.winnerScore||0)+'/10</span></div>')
         +'<img class="room-game-result-img" src="'+escHtml(g.winnerUrl||'')+'" alt="Winning entry">'
         +'<div class="room-game-reveal-topic">'+escHtml(g.topic||'')+'</div>';
     }
@@ -9398,6 +9448,7 @@ function roomGameRenderTab(){
       +'<div class="room-draw-toolbar">'
         +'<button type="button" class="room-draw-brush-btn" id="room-draw-brush-thin" onclick="roomDrawSetBrush(4,this)">●</button>'
         +'<button type="button" class="room-draw-brush-btn on" id="room-draw-brush-thick" onclick="roomDrawSetBrush(10,this)" style="font-size:18px">●</button>'
+        +'<button type="button" class="room-draw-brush-btn" id="room-draw-eraser" onclick="roomDrawEraser(this)" aria-label="Eraser"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h10"/><path d="M5.5 15.5 14 7l5 5-8.5 8.5H8z"/><path d="m10 11 5 5"/></svg></button>'
         +'<div class="pe-colors" id="room-draw-colors" style="flex:1"></div>'
         +'<button type="button" class="room-draw-brush-btn" onclick="roomDrawUndo()" aria-label="Undo"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h10a5 5 0 0 1 0 10H9"/><polyline points="7 14 3 10 7 6"/></svg></button>'
         +'<button type="button" class="room-draw-brush-btn" onclick="roomDrawClear()" aria-label="Clear"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button>'

@@ -644,8 +644,8 @@ function createRenderer(canvas) {
         }
         ctx.globalAlpha = 1;
       }
-      // a ball that already scored can score nothing more: it fades fast, so falling through another hoop never looks like a second basket
-      var sAge = b.scored ? st.tick - b.scoredAt : 0, sAl = b.scored ? clamp(1 - sAge / 45, 0.12, 1) * 0.88 : 1;
+      // a ball that scored stays solid: it can still score through another hoop on the way down
+      var sAge = b.scored ? st.tick - b.scoredAt : 0, sAl = 1;
       if (b.scored) {                                                        // a soft glow and a few sparkles right after the basket
         if (sAge < 45) { ctx.fillStyle = SEAT_COL[i]; ctx.globalAlpha = 0.25 * sAl; ctx.beginPath(); ctx.arc(tmp.x, tmp.y, BALL_R + 6, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
         if (sAge < 30 && (R.fc & 3) === 0) fx.sparkle(tmp.x, tmp.y, (R.fc & 4) ? '#FFE98A' : SEAT_COL[i]);

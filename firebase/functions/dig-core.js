@@ -36,8 +36,9 @@ var BOMB_THROW = 150, BOMB_FLIGHT = 0.55, BOMB_HOP = 24;   // a thrown bomb land
 // The cave-in pushes, it does not drag. Within PUSH_BAND px below its front a drill is carried down at PUSH_GAIN x the
 // scroll speed x how deep it is buried (0 at the edge of the band, 1 at the front). Left alone it settles where the push
 // equals the scroll and rides down smoothly; the push adds to the drill's own drive and never subtracts, so steering
-// down through dirt always drives it clear. Diamonds inside the band (and a bit of the front) cannot be collected.
-var PUSH_BAND = 64, PUSH_GAIN = 2;
+// down through dirt always drives it clear. Only diamonds in the top STRIP_BAND px of it (right under the front) cannot be collected,
+// so a diamond fairly high up is still worth reaching for.
+var PUSH_BAND = 64, PUSH_GAIN = 2, STRIP_BAND = 16;
 var POP_CHANCE = 0.7, POP_SEC = 0.42;            // most diamonds pop out and land below when a drill reaches them, so a drill has to keep chasing them down
 var WAVE_EVERY = 1.5, WAVE_SEC = 0.55;           // fresh diamonds all match long: most shoot up from the floor of the zone, some appear mid-zone
 var MATCH_SEC = 180, COUNTDOWN_SEC = 3, STEP = 1 / 60;
@@ -475,7 +476,7 @@ function resolveMatch(input) {
     var it = item(ev.id);
     if (!it) return 'no-item';
     var pos = own(popPos, ev.id) ? popPos[ev.id] : it, dx = ev.x - pos.x, dy = ev.y - pos.y, d = hyp(dx, dy);
-    var strip = pos.y < ceilY(t - LAG_SLACK) + R_BODY + PUSH_BAND && !(t < pl.shieldUntil + LAG_SLACK);
+    var strip = pos.y < ceilY(t - LAG_SLACK) + R_BODY + STRIP_BAND && !(t < pl.shieldUntil + LAG_SLACK);
     var magnet = t < pl.magnetUntil + LAG_SLACK && it.value > 0 && it.type !== 'jackpot';
     var reach = R_PICK + (it.type === 'big' ? 4 : it.type === 'jackpot' ? JACKPOT_PICK : 0);
     if (magnet) reach = MAGNET_R;
@@ -526,7 +527,7 @@ var DigCore = {
   MAGNET_R: MAGNET_R, MAGNET_SEC: MAGNET_SEC, MAGNET_GAP: MAGNET_GAP, MAGNET_RUSH_CAP: MAGNET_RUSH_CAP, PULL_SEC: PULL_SEC, EVENTS: EVENTS,
   RUSH_LEAD: RUSH_LEAD, RUSH_TITLE: RUSH_TITLE, RUSH_LIVE: RUSH_LIVE, RUSH_N: RUSH_N, RUSH_BIG: RUSH_BIG, RUSH_R: RUSH_R, RUSH_CR: RUSH_CR, WAVE_N: WAVE_N, BASE_X: BASE_X, BASE_MID: BASE_MID, midBias: midBias, SURGE_BASE: SURGE_BASE, SURGE_RX: SURGE_RX, SURGE_RY: SURGE_RY, SURGE_STAGGER: SURGE_STAGGER,
   JACKPOT_VALUE: JACKPOT_VALUE, JACKPOT_R: JACKPOT_R, JACKPOT_DELAY: JACKPOT_DELAY, JACKPOT_GROW: JACKPOT_GROW, JACKPOT_PICK: JACKPOT_PICK,
-  BOMB_R: BOMB_R, BOMB_STUN_R: BOMB_STUN_R, STUN_SEC: STUN_SEC, BOMB_THROW: BOMB_THROW, BOMB_FLIGHT: BOMB_FLIGHT, BOMB_HOP: BOMB_HOP, PUSH_BAND: PUSH_BAND, PUSH_GAIN: PUSH_GAIN,
+  BOMB_R: BOMB_R, BOMB_STUN_R: BOMB_STUN_R, STUN_SEC: STUN_SEC, BOMB_THROW: BOMB_THROW, BOMB_FLIGHT: BOMB_FLIGHT, BOMB_HOP: BOMB_HOP, PUSH_BAND: PUSH_BAND, STRIP_BAND: STRIP_BAND, PUSH_GAIN: PUSH_GAIN,
   POP_CHANCE: POP_CHANCE, POP_SEC: POP_SEC, WAVE_EVERY: WAVE_EVERY, WAVE_SEC: WAVE_SEC, MATCH_SEC: MATCH_SEC, COUNTDOWN_SEC: COUNTDOWN_SEC, STEP: STEP, SPAWN_Y: SPAWN_Y, POWERS: POWERS, ZONE_H: ZONE_H,
   ceilSpeed: ceilSpeed, ceilY: ceilY, floorY: floorY, clamp: clamp, hyp: hyp, dsin: dsin, dcos: dcos, rng32: rng32, bombThrow: bombThrow, face: face, carveCells: carveCells, freeCell: freeCell,
   genWorld: genWorld, genWave: genWave, nearbyWaves: nearbyWaves, goldRush: goldRush, powerSurge: powerSurge, jackpot: jackpot, makeEvent: makeEvent,

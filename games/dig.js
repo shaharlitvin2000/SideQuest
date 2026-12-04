@@ -20,7 +20,7 @@ var CELL = C.CELL, COLS = C.COLS, ROWS = C.ROWS, REF_COLS = C.REF_COLS, W = C.W,
 var R_BODY = C.R_BODY, R_DIG = C.R_DIG, R_PICK = C.R_PICK, SPEED = C.SPEED, UP_EASE = C.UP_EASE, LOOK = C.LOOK, BIOME_ROW = C.BIOME_ROW, BIOME_HALF = C.BIOME_HALF, PACK_MULT = C.PACK_MULT;
 var BOOST_MULT = C.BOOST_MULT, BOOST_SEC = C.BOOST_SEC, SHIELD_SEC = C.SHIELD_SEC, MAGNET_R = C.MAGNET_R, MAGNET_SEC = C.MAGNET_SEC, MAGNET_GAP = C.MAGNET_GAP, MAGNET_RUSH_CAP = C.MAGNET_RUSH_CAP, PULL_SEC = C.PULL_SEC;
 var EVENTS = C.EVENTS, RUSH_LEAD = C.RUSH_LEAD, RUSH_TITLE = C.RUSH_TITLE, RUSH_LIVE = C.RUSH_LIVE, RUSH_R = C.RUSH_R, RUSH_CR = C.RUSH_CR, SURGE_BASE = C.SURGE_BASE, JACKPOT_VALUE = C.JACKPOT_VALUE, JACKPOT_PICK = C.JACKPOT_PICK;
-var BOMB_R = C.BOMB_R, BOMB_STUN_R = C.BOMB_STUN_R, BOMB_HOP = C.BOMB_HOP, STUN_SEC = C.STUN_SEC, PUSH_BAND = C.PUSH_BAND, PUSH_GAIN = C.PUSH_GAIN, POP_SEC = C.POP_SEC, WAVE_EVERY = C.WAVE_EVERY;
+var BOMB_R = C.BOMB_R, BOMB_STUN_R = C.BOMB_STUN_R, BOMB_HOP = C.BOMB_HOP, STUN_SEC = C.STUN_SEC, PUSH_BAND = C.PUSH_BAND, STRIP_BAND = C.STRIP_BAND, PUSH_GAIN = C.PUSH_GAIN, POP_SEC = C.POP_SEC, WAVE_EVERY = C.WAVE_EVERY;
 var LEAD_MS = C.LEAD_MS || 6000;   // server ms between the match start (cfg t0) and match clock 0: the load time plus the visible 3-2-1
 var MATCH_SEC = C.MATCH_SEC, COUNTDOWN_SEC = C.COUNTDOWN_SEC, STEP = C.STEP, SPAWN_Y = C.SPAWN_Y, POWERS = C.POWERS, ZONE_H = C.ZONE_H;
 var ceilSpeed = C.ceilSpeed, ceilY = C.ceilY, floorY = C.floorY, clamp = C.clamp, hyp = C.hyp, rng32 = C.rng32, bombThrow = C.bombThrow;
@@ -343,7 +343,7 @@ function start(opts) {
       list = world.byRow[r];
       for (i = 0; i < list.length; i++) {
         it = list[i]; if (it.taken || t < it.readyAt || Math.abs(it.x - p.x) > R_PICK + (it.type === 'jackpot' ? JACKPOT_PICK : 4)) continue;
-        if (online && p === me ? stripBlocked(it, front) : it.y < front + PUSH_BAND && p.shieldT <= 0) continue;
+        if (online && p === me ? stripBlocked(it, front) : it.y < front + STRIP_BAND && p.shieldT <= 0) continue;
         if (hyp(it.x - p.x, it.y - p.y) > R_PICK + (it.type === 'big' ? 4 : it.type === 'jackpot' ? JACKPOT_PICK : 0)) continue;
         if (online && p === me) { if (claimTouch(it, list, i)) i--; continue; }
         if (it.pop) { popOut(it, list, i); i--; continue; }
@@ -363,7 +363,7 @@ function start(opts) {
     for (r = Math.max(0, row - span); r <= Math.min(ROWS - 1, row + span); r++) {
       list = world.byRow[r];
       for (i = 0; i < list.length; i++) {
-        it = list[i]; if (it.taken || !it.value || it.type === 'jackpot' || t < it.readyAt || Math.abs(it.x - p.x) > MAGNET_R || (online && p === me ? stripBlocked(it, front) || (it.wasPop && !popReady(it)) : (it.y < front + PUSH_BAND && p.shieldT <= 0))) continue;
+        it = list[i]; if (it.taken || !it.value || it.type === 'jackpot' || t < it.readyAt || Math.abs(it.x - p.x) > MAGNET_R || (online && p === me ? stripBlocked(it, front) || (it.wasPop && !popReady(it)) : (it.y < front + STRIP_BAND && p.shieldT <= 0))) continue;
         d = hyp(it.x - p.x, it.y - p.y); if (d > MAGNET_R) continue;
         if (it.rush !== undefined && p.magnetRush >= MAGNET_RUSH_CAP) continue;
         for (j = 0; j < players.length; j++) if (players[j] !== p && !players[j].left && hyp(players[j].x - it.x, players[j].y - it.y) <= R_PICK + 4) break;   // a rival is already on it
@@ -389,7 +389,7 @@ function start(opts) {
 
   // ── practice bots (stage 1 only; real players replace them in stage 2) ──
   function gemsNear(b) {   // collectable diamonds within the magnet's reach
-    var row = Math.floor(b.y / CELL), span = Math.ceil(MAGNET_R / CELL) + 1, dead = ceilY(t) + R_BODY + PUSH_BAND, n = 0, r, i, it, list;
+    var row = Math.floor(b.y / CELL), span = Math.ceil(MAGNET_R / CELL) + 1, dead = ceilY(t) + R_BODY + STRIP_BAND, n = 0, r, i, it, list;
     for (r = Math.max(0, row - span); r <= Math.min(ROWS - 1, row + span); r++) { list = world.byRow[r]; for (i = 0; i < list.length; i++) { it = list[i]; if (!it.taken && it.value && t >= it.readyAt && it.y > dead && hyp(it.x - b.x, it.y - b.y) <= MAGNET_R) n++; } }
     return n;
   }
@@ -911,7 +911,7 @@ function start(opts) {
     }
     drawPreviews();
     var r0 = clamp(Math.floor(top / CELL) - 1, 0, ROWS - 1), r1 = clamp(Math.floor((top + viewH) / CELL) + 1, 0, ROWS - 1), r, list, it;
-    var deadY = cyl + R_BODY + PUSH_BAND;   // items above this line cannot be collected (unless shielded): drawn faint
+    var deadY = cyl + R_BODY + STRIP_BAND;   // items above this line cannot be collected (unless shielded): drawn faint
     for (r = r0; r <= r1; r++) {
       list = world.byRow[r];
       for (i = 0; i < list.length; i++) { it = list[i]; if (!it.taken && it.y > cyl - 10) { var dim = it.y < deadY && me.shieldT <= 0; if (dim) ctx.globalAlpha = 0.4; drawItem(it, now); if (dim) ctx.globalAlpha = 1; } }
@@ -979,7 +979,7 @@ function start(opts) {
   // Where an event is when it is off the screen: a plain chevron on the edge of the view pointing to it, in the event's colour. It starts with the title and, for a Gold
   // Rush or a Power Surge, goes on while enough of the cluster is still uncollected. It keeps clear of the board, the controls and the HUD.
   function eventMarkers(left, top) {
-    var k, ev, i, n, sx, sy, x, y, a, deadY = ceilY(t) + R_BODY + PUSH_BAND, lo = PAD_TOP + 10, hi = vh - (vw >= vh ? 40 : PAD_BOTTOM) - 10, pre, pv;
+    var k, ev, i, n, sx, sy, x, y, a, deadY = ceilY(t) + R_BODY + STRIP_BAND, lo = PAD_TOP + 10, hi = vh - (vw >= vh ? 40 : PAD_BOTTOM) - 10, pre, pv;
     for (k = 0; k < evs.length; k++) {
       ev = evs[k]; pre = t >= ev.ta - RUSH_LEAD && t < ev.ta;
       if (!pre) {
@@ -1188,7 +1188,7 @@ function start(opts) {
   }
   // ── claims, pops, powers: mine (sent) and everybody's (received) ──
   function stripBlocked(it, front) {   // the cave-in strip, plus the distance the front moves while my claim is on its way; a pop-out is never allowed in it, a shield only exempts claims
-    return it.y < front + PUSH_BAND + 24 && (it.pop || !(me.shieldRuleT > 0.3));
+    return it.y < front + STRIP_BAND + 24 && (it.pop || !(me.shieldRuleT > 0.3));
   }
   function popReady(it) { return it.popAt != null && t >= tOf(it.popAt) + POP_SEC + 0.1; }
   function popMine(it, list, i) {
@@ -1431,7 +1431,7 @@ function start(opts) {
       return { phase: phase, t: t, ceil: cy, floor: fy, scale: scale, scroll: ceilSpeed(t), tiles: chunks.size, particles: parts.length, bombs: bombs.map(function (b) { return { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, t0: b.t0, fuse: b.fuse, owner: b.owner }; }), gemsInZone: gems,
         players: players.map(function (p) { return { id: p.id, uid: p.uid, remote: !!p.remote, away: !!p.away, name: p.name, x: p.x, y: p.y, score: p.score, power: p.power, stun: p.stunT > 0, push: p.push, face: p.face, shield: p.shieldT > 0, boost: p.boostT > 0, magnet: p.magnetT > 0, left: !!p.left, bot: p.bot, lag: p.lag, delay: p.delay }; }),
         view: { top: viewTop(), h: vh / scale, w: W, ox: ox },
-        events: evs.map(function (ev) { var n = 0, deadY = cy + R_BODY + PUSH_BAND; ev.items.forEach(function (it) { if (!it.taken && it.y > deadY) n++; }); return { k: ev.k, kind: ev.kind, titleAt: ev.t0, arriveAt: ev.ta, live: ev.live, x: ev.x, y: ev.y, spawned: ev.spawned, remaining: n, total: ev.items.length }; }),
+        events: evs.map(function (ev) { var n = 0, deadY = cy + R_BODY + STRIP_BAND; ev.items.forEach(function (it) { if (!it.taken && it.y > deadY) n++; }); return { k: ev.k, kind: ev.kind, titleAt: ev.t0, arriveAt: ev.ta, live: ev.live, x: ev.x, y: ev.y, spawned: ev.spawned, remaining: n, total: ev.items.length }; }),
         announce: ann ? { text: ann.text, tone: ann.tone, until: ann.until } : null, announceLog: annLog.map(function (a) { return { text: a.text, start: a.start, end: a.end, t: a.t, pri: a.pri }; }), alone: alone,
         online: online ? { waveK: waveK, evI: evI, schedI: schedI, bombsLive: bombs.length, tServer: (clock() - t0Ms - LEAD_MS) / 1000, claimsCount: claimsCount, checking: checkUntil > clock(), official: !!official, hashMismatch: hashMismatch, resolveCost: resolveCost, claims: claimsMap, provisional: lastRes ? lastRes.ranking : null,
           remotes: players.filter(function (p) { return p.remote; }).map(function (p) { return { uid: p.uid, idx: p.idx, x: p.x, y: p.y, left: p.left, away: !!p.away, power: p.power, buf: p.buf.length, lag: p.lag }; }) } : null };
