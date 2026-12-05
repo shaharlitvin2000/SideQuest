@@ -703,7 +703,50 @@ function createRenderer(canvas) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     fx.drawScreen(ctx, canvas.width, canvas.height);
   };
+  // the waiting room before a match: the court itself, one launcher per seat; a joined player's ball sits (and bobs) on it,
+  // an open seat is a dashed empty circle. seats[i] = {name} or null; t in seconds.
+  R.lobby = function (mapIdx, seats, t) {
+    var dpr = R.dpr, key = mapIdx + ':' + canvas.width + ':' + canvas.height, pl = PAL[mapIdx], i;
+    if (key !== statKey) { stat = buildStatic(mapIdx); ceilCv = buildCeil(mapIdx); statKey = key; }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = pl.top; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = 'rgba(5,8,15,.45)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    var ox = R.ox * dpr, bw = C.BANK_X * R.scale * dpr, k = R.scale * dpr;
+    ctx.fillStyle = pl.top; ctx.fillRect(ox, 0, R.ww * dpr, R.oy * dpr + 1);
+    ctx.fillStyle = pl.bot; ctx.fillRect(ox, (R.oy + R.wh) * dpr - 1, R.ww * dpr, canvas.height);
+    ctx.fillStyle = pl.bank; ctx.fillRect(ox, 0, bw, canvas.height); ctx.fillRect(ox + R.ww * dpr - bw, 0, bw, canvas.height);
+    ctx.setTransform(k, 0, 0, k, ox, R.oy * dpr);
+    ctx.drawImage(stat, 0, 0, W, H);
+    ctx.drawImage(ceilCv, 0, C.CEIL_Y - CEIL_H, W, CEIL_H);
+    ctx.lineJoin = 'round'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (i = 0; i < seats.length; i++) {
+      var sx = W * (i + 0.5) / seats.length, q = seats[i], col = SEAT_COL[i % SEAT_COL.length];
+      ctx.save(); ctx.translate(sx, LAUNCH_Y); ctx.scale(1.5, 1.5); ctx.translate(-sx, -LAUNCH_Y);   // bigger than in play: they are the point of this screen
+      ctx.fillStyle = 'rgba(8,14,32,.78)'; ctx.strokeStyle = q ? col : 'rgba(255,255,255,.55)'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(sx, LAUNCH_Y + 3, 16, 0, PI); ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (q) {
+        var bob = Math.abs(Math.sin(t * 3 + i * 1.3)) * 7;
+        drawBall(sx, LAUNCH_Y - bob, i, 1);
+        ctx.font = '800 13px Assistant,system-ui,sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,14,32,.85)'; ctx.fillStyle = '#fff';
+        var nm = String(q.name || '').slice(0, 12); ctx.strokeText(nm, sx, LAUNCH_Y + 30); ctx.fillText(nm, sx, LAUNCH_Y + 30);
+      } else {
+        ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, LAUNCH_Y, BALL_R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+        ctx.font = '800 14px Assistant,system-ui,sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillText('?', sx, LAUNCH_Y);
+      }
+      ctx.restore();
+    }
+  };
   return R;
+}
+// the waiting room on the real court: lobby(container, {map, seats}) -> {set(seats), destroy()}
+function lobby(container, opts) {
+  opts = opts || {};
+  var cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
+  container.appendChild(cv);
+  var R = createRenderer(cv), seats = opts.seats || [], raf = 0, dead = false, t0 = nowMs();
+  function size() { R.layout(container.clientWidth || 1, container.clientHeight || 1, Math.min(root.devicePixelRatio || 1, 2)); }
+  function frame() { if (dead) return; R.lobby(opts.map || 0, seats, (nowMs() - t0) / 1000); raf = requestAnimationFrame(frame); }
+  size(); root.addEventListener('resize', size); frame();
+  return { set: function (sv) { seats = sv; }, destroy: function () { dead = true; cancelAnimationFrame(raf); root.removeEventListener('resize', size); cv.remove(); } };
 }
 
 // ── Input: pointer events (touch and mouse) ─────────────────────────────────────────────────────────────────────────
@@ -1039,5 +1082,5 @@ function mount(container, opts) {
   };
 }
 
-root.Bball = { mount: mount, runFast: runFast, seedForMap: seedForMap, createSim: createSim, createBots: createBots, attachNet: attachNet, finishMatch: finishMatch, quantizePull: quantizePull, STRINGS: STRINGS, version: 'proto-3' };
+root.Bball = { mount: mount, lobby: lobby, runFast: runFast, seedForMap: seedForMap, createSim: createSim, createBots: createBots, attachNet: attachNet, finishMatch: finishMatch, quantizePull: quantizePull, STRINGS: STRINGS, version: 'proto-3' };
 })(typeof window !== 'undefined' ? window : globalThis);
