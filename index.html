@@ -1279,6 +1279,23 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .room-draw-canvas-wrap{max-width:720px}
 }
 
+/* desktop: one content width and one text scale in the room and on the Rooms page (small labels next to big blocks felt uneven) */
+@media(min-width:900px){
+.room-topbar{max-width:720px;margin-inline:auto;width:100%}
+.room-members{font-size:15px}
+.room-live-bar{width:min(720px,100%);padding:14px 20px 16px;margin-bottom:22px}
+.room-live-bar .rlb-head{font-size:16px}
+.room-live-bar .dig-res-row{font-size:16px;padding:10px 4px}
+.room-live-bar .rlb-tag,.room-live-bar .dig-res-row u{font-size:13.5px}
+.room-game-select-sub{font-size:15px}
+.landing-join-label,.landing-top-rooms-title{font-size:15px}
+.landing-rooms-empty{font-size:14.5px}
+.landing-code-input{font-size:17px}
+.landing-join-btn{font-size:15px}
+}
+.rm-host svg{margin-inline-end:3px}
+.rm-count+.rm-host::before{content:'·';margin-inline:6px;opacity:.5}
+
 /* room games: the picker uses the same coloured game squares as the home page, each game keeps its colour in its header,
    and on wide screens the game content is drawn larger instead of a phone-sized widget in the middle */
 .room-game-card.gsq{aspect-ratio:auto;display:block;padding:0;background:none;border:0;border-radius:0;box-shadow:none;text-align:start}
