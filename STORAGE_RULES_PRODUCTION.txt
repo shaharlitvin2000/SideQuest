@@ -2,37 +2,25 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
+    // Not used by the app any more: closed (any guest could list and download every file, or upload large files).
     match /missions/{fileName} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null
-                   && fileName.matches(request.auth.uid + '_.*')
-                   && request.resource.size < 50 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*|video/.*');
+      allow read, write: if false;
     }
 
+    // Not used by the app any more: closed (any guest could list and download every file, or upload large files).
     match /uservideos/{fileName} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null
-                   && fileName.matches(request.auth.uid + '_.*')
-                   && request.resource.size < 100 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*|video/.*');
+      allow read, write: if false;
     }
 
+    // Not used by the app any more: closed (any guest could list and download every file, or upload large files).
     match /userimages/{fileName} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null
-                   && fileName.matches(request.auth.uid + '_.*')
-                   && request.resource.size < 10 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*');
+      allow read, write: if false;
     }
 
+    // Old profile pictures: open a file by its link only, no listing, no new uploads.
     match /avatars/{fileName} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null
-                   && request.auth.token.firebase.sign_in_provider != 'anonymous'
-                   && fileName.matches(request.auth.uid + '.*')
-                   && request.resource.size < 5 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*');
+      allow get: if request.auth != null;
+      allow write: if false;
     }
 
     // Room mini-game drawings. Named "<uid>_<roomCode>_<ts>.png" so the same
@@ -41,20 +29,18 @@ service firebase.storage {
     // the whole room sees the winning drawing in the reveal.
     // Guests (anonymous sign-in) may upload too: the app is guest-only, so with the old
     // non-anonymous check nobody could send a drawing. Kept small (1.5 MB PNG, own uid only).
+    // get only (no list): a player opens a drawing by its link, but can't list every drawing in the bucket.
     match /roomdrawings/{fileName} {
-      allow read: if request.auth != null;
+      allow get: if request.auth != null;
       allow write: if request.auth != null
                    && fileName.matches(request.auth.uid + '_.*')
                    && request.resource.size < 1536 * 1024
                    && request.resource.contentType.matches('image/png');
     }
 
+    // Not used by the app any more: closed (any guest could list and download every file, or upload large files).
     match /chatimages/{fileName} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null
-                   && fileName.matches(request.auth.uid + '_.*')
-                   && request.resource.size < 5 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*');
+      allow read, write: if false;
     }
 
     match /{allPaths=**} {

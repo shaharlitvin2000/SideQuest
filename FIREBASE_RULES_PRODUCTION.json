@@ -135,7 +135,7 @@
         "$commentId": {
           "$uid": {
             ".read": "auth !== null",
-            ".write": "$uid === auth.uid",
+            ".write": false,
             ".validate": "newData.val() === true || newData.val() === null"
           }
         }
@@ -183,7 +183,7 @@
         ".read": true,
         ".indexOn": ["timestamp"],
         "$target": {
-          ".write": "$uid === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous' && (!newData.exists() || (!root.child('userBlocked/'+$target+'/'+auth.uid).exists() && !root.child('userBlocked/'+auth.uid+'/'+$target).exists()))",
+          ".write": false,
           ".validate": "newData.val() === true || newData.val() === null || newData.hasChildren()"
         }
       }
@@ -193,7 +193,7 @@
       "$uid": {
         ".read": true,
         "$follower": {
-          ".write": "$follower === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous' && (!newData.exists() || (!root.child('userBlocked/'+$uid+'/'+$follower).exists() && !root.child('userBlocked/'+$follower+'/'+$uid).exists()))",
+          ".write": false,
           ".validate": "newData.val() === true || newData.val() === null || newData.hasChildren()"
         }
       }
@@ -243,44 +243,51 @@
     "userMuted": {
       "$uid": {
         ".read": "$uid === auth.uid",
-        ".write": "$uid === auth.uid"
+        ".write": "$uid === auth.uid",
+        "$muted": {
+          ".validate": "newData.hasChildren(['name','at'])",
+          "name": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "at": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
       }
     },
 
     "userStorage": {
       "$uid": {
         ".read": "$uid === auth.uid",
-        ".write": "$uid === auth.uid"
+        ".write": false
       }
     },
 
     "stats": {
-      ".read": "auth !== null && auth.token.email === 'shahar070510@gmail.com'",
+      ".read": "auth !== null && auth.token.email === 'shahar070510@gmail.com' && auth.token.email_verified === true",
       "missionDone": {
-        "$mid": { ".write": "auth !== null", ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))" }
+        "$mid": { ".write": false, ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))" }
       },
       "dau": {
         "$date": {
+          ".validate": "$date.matches(/^20[0-9]{2}-[01][0-9]-[0-3][0-9]$/)",
           "$uid": { ".write": "$uid === auth.uid", ".validate": "newData.val() === true" }
         }
       }
     },
 
     "reports": {
-      ".read": "auth !== null && auth.token.email === 'shahar070510@gmail.com'",
+      ".read": "auth !== null && auth.token.email === 'shahar070510@gmail.com' && auth.token.email_verified === true",
       ".write": false,
       ".indexOn": ["createdAt", "status", "byUid", "reportedUid", "postId"],
       "$reportId": {
         ".validate": "newData.hasChildren(['byUid','reportedUid','reason','createdAt'])",
-        "byUid": {".validate": "newData.val() === auth.uid || auth.token.email === 'shahar070510@gmail.com'"},
+        "byUid": {".validate": "newData.val() === auth.uid || auth.token.email === 'shahar070510@gmail.com' && auth.token.email_verified === true"},
         "reason": {".validate": "newData.val() === 'harassment' || newData.val() === 'spam' || newData.val() === 'abuse' || newData.val() === 'inappropriate' || newData.val() === 'hate_speech' || newData.val() === 'scam' || newData.val() === 'auto_low_rating' || newData.val() === 'nudity' || newData.val() === 'violence' || newData.val() === 'pending_rejected'"},
-        "status": {".validate": "(newData.val() === 'pending' || newData.val() === 'reviewed' || newData.val() === 'actioned') && (auth.token.email === 'shahar070510@gmail.com' || !data.exists())"},
-        "action": {".validate": "(newData.val() === 'dismissed' || newData.val() === 'removed' || newData.val() === 'banned') && auth.token.email === 'shahar070510@gmail.com'"}
+        "status": {".validate": "(newData.val() === 'pending' || newData.val() === 'reviewed' || newData.val() === 'actioned') && (auth.token.email === 'shahar070510@gmail.com' && auth.token.email_verified === true || !data.exists())"},
+        "action": {".validate": "(newData.val() === 'dismissed' || newData.val() === 'removed' || newData.val() === 'banned') && auth.token.email === 'shahar070510@gmail.com' && auth.token.email_verified === true"}
       }
     },
 
     "redemptions": {
-      ".read": "auth !== null && auth.token.email === 'shahar070510@gmail.com'",
+      ".read": "auth !== null && auth.token.email === 'shahar070510@gmail.com' && auth.token.email_verified === true",
       ".write": false,
       ".indexOn": ["createdAt", "status", "byUid"]
     },
@@ -289,7 +296,7 @@
       ".read": "auth !== null",
       ".indexOn": [".value"],
       "$uname": {
-        ".write": "auth !== null && !data.exists()",
+        ".write": false,
         ".validate": "newData.val() === auth.uid"
       }
     },
@@ -298,7 +305,7 @@
       ".read": "auth !== null",
       ".indexOn": ["pts", "seasonPts"],
       "$uid": {
-        ".write": "$uid === auth.uid && (!data.exists() || newData.child('username').val() === data.child('username').val())",
+        ".write": false,
         "username": {".validate": "newData.isString() && newData.val().length <= 30"},
         "pts": {".validate": "newData.isNumber() && newData.val() >= 0 && (newData.val() === data.val() || newData.val() === root.child('users').child($uid).child('pts').val())"},
         "missions": {".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"},
@@ -383,7 +390,7 @@
         ".indexOn": ["lastAt"],
 
         "$chatId": {
-          ".write": "auth !== null && ($chatId.beginsWith(auth.uid + '_') || $chatId.endsWith('_' + auth.uid)) && ($chatId.beginsWith($uid + '_') || $chatId.endsWith('_' + $uid))",
+          ".write": "$uid === auth.uid && ($chatId.beginsWith(auth.uid + '_') || $chatId.endsWith('_' + auth.uid))",
           "peerUid": {".validate": "newData.isString()"},
           "peerName": {".validate": "newData.isString() && newData.val().length <= 30"},
           "lastText": {".validate": "newData.isString() && newData.val().length <= 500"},
@@ -548,7 +555,7 @@
             "joined": {
               ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
               "$uid": {
-                ".write": "$uid === auth.uid",
+                ".write": "$uid === auth.uid && (!newData.exists() || (root.child('rooms').child($code).child('members').child(auth.uid).exists() && !root.child('rooms').child($code).child('banned').child(auth.uid).exists() && root.child('rooms').child($code).child('games').child('current').child('removed').child($uid).val() !== true))",
                 ".validate": "newData.hasChildren(['name','at'])",
                 "name": { ".validate": "newData.isString() && newData.val().length <= 40" },
                 "at": { ".validate": "newData.isNumber()" },
@@ -868,7 +875,7 @@
         "voice": {
           ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
           "$uid": {
-            ".write": "$uid === auth.uid && (root.child('rooms').child($code).child('games').child('current').child('joined').child(auth.uid).exists() || !newData.exists())",
+            ".write": "$uid === auth.uid && (!newData.exists() || (root.child('rooms').child($code).child('members').child(auth.uid).exists() && !root.child('rooms').child($code).child('banned').child(auth.uid).exists() && root.child('rooms').child($code).child('games').child('current').child('joined').child(auth.uid).exists()))",
             ".validate": "newData.hasChild('in') || !newData.exists()",
             "in": { ".validate": "newData.val() === true" },
             "peers": {

@@ -76,8 +76,8 @@ async function main() {
   const F = 'follows';
   await expect(F, 'guest cannot write follows/{guest}/{target}', false, () => db[G].ref('follows/' + G + '/' + R).set(true));
   await expect(F, 'guest cannot write followers/{target}/{guest}', false, () => db[G].ref('followers/' + R + '/' + G).set(true));
-  await expect(F, 'real account can follow', true, () => db[R].ref('follows/' + R + '/' + R2).set(true));
-  await expect(F, 'real account can write followers entry', true, () => db[R].ref('followers/' + R2 + '/' + R).set(true));
+  await expect(F, 'real account writes follows directly (only the followUser function may)', false, () => db[R].ref('follows/' + R + '/' + R2).set(true));
+  await expect(F, 'real account writes followers directly (only the followUser function may)', false, () => db[R].ref('followers/' + R2 + '/' + R).set(true));
 
   // ── debugLogs / userSaves / userBlocked ──
   const L = 'private lists';
