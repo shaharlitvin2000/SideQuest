@@ -10490,7 +10490,7 @@ function _dDie(){
   _dSpawnParts(_dPlayer.x,_dPlayer.y,15,'#fff',200,.4);
   _dSpawnParts(_dPlayer.x,_dPlayer.y,10,'#FFD23F',250,.5);
   var isNew=_dScore>_dBest;
-  if(isNew){_dBest=_dScore;try{localStorage.setItem('dodge_best',String(_dBest));}catch(e){}}
+  if(isNew){_dBest=_dScore;try{localStorage.setItem('dodge_best2',String(_dBest));}catch(e){}}
   setTimeout(function(){
     document.getElementById('dodge-death-msg').textContent=_dDeathMsg();
     document.getElementById('dodge-death-lbl').textContent=isNew?_t('dodgeNewBest'):_t('dodgeDistance');
@@ -10707,7 +10707,7 @@ window.openDodgeGame=function(){
   _dg._resizeHandler=function(){if(_dg.active) _dResize();};
   window.addEventListener('resize',_dg._resizeHandler);
   _dBindListeners();
-  try{var sb=localStorage.getItem('dodge_best');if(sb) _dBest=parseInt(sb,10)||0;}catch(e){}
+  try{localStorage.removeItem('dodge_best');var sb=localStorage.getItem('dodge_best2');if(sb) _dBest=parseInt(sb,10)||0;}catch(e){}
   try{var ss=localStorage.getItem('dodge_sfx');if(ss!==null) _dSfxOn=ss!=='0';}catch(e){}
   var sfxToggle=document.getElementById('dodge-sfx-toggle');
   if(sfxToggle){sfxToggle.className='dodge-toggle'+(_dSfxOn?' on':'');sfxToggle.onclick=function(){_dSfxOn=!_dSfxOn;this.className='dodge-toggle'+(_dSfxOn?' on':'');try{localStorage.setItem('dodge_sfx',_dSfxOn?'1':'0');}catch(e){}};}
@@ -10735,7 +10735,7 @@ window.openDodgeGame=function(){
   try{applyTranslations();}catch(e){}
 };
 
-function _dSaveBest(){if(_dScore>_dBest){_dBest=_dScore;try{localStorage.setItem('dodge_best',String(_dBest));}catch(e){}}}
+function _dSaveBest(){if(_dScore>_dBest){_dBest=_dScore;try{localStorage.setItem('dodge_best2',String(_dBest));}catch(e){}}}
 window.closeDodgeGame=function(){
   if(_dState==='playing'){_dPause();return;}
   document.getElementById('dodge-overlay').classList.remove('in-run');
@@ -11039,7 +11039,7 @@ function _twDie(){
   _twSpawnParts(_twPlayer.x,_twPlayer.y,30,'#FF6B4A',300,.6);
   _twSpawnParts(_twPlayer.x,_twPlayer.y,15,'#fff',200,.4);
   var isNew=_twScore>_twBest;
-  if(isNew){_twBest=_twScore;try{localStorage.setItem('tower_best',String(_twBest));}catch(e){}}
+  if(isNew){_twBest=_twScore;try{localStorage.setItem('tower_best2',String(_twBest));}catch(e){}}
   setTimeout(function(){
     document.getElementById('tower-death-msg').textContent=_twDeathMsg();
     document.getElementById('tower-death-lbl').textContent=isNew?_t('towerNewBest'):_t('towerHeight');
@@ -11245,7 +11245,7 @@ window.openTowerGame=function(){
   _twg._resizeHandler=function(){if(_twg.active) _twResize();};
   window.addEventListener('resize',_twg._resizeHandler);
   _twBindListeners();
-  try{var sb=localStorage.getItem('tower_best');if(sb) _twBest=parseInt(sb,10)||0;}catch(e){}
+  try{localStorage.removeItem('tower_best');var sb=localStorage.getItem('tower_best2');if(sb) _twBest=parseInt(sb,10)||0;}catch(e){}
   try{var ss=localStorage.getItem('tower_sfx');if(ss!==null) _twSfxOn=ss!=='0';}catch(e){}
   var sfxToggle=document.getElementById('tower-sfx-toggle');
   if(sfxToggle){sfxToggle.className='tower-toggle'+(_twSfxOn?' on':'');sfxToggle.onclick=function(){_twSfxOn=!_twSfxOn;this.className='tower-toggle'+(_twSfxOn?' on':'');try{localStorage.setItem('tower_sfx',_twSfxOn?'1':'0');}catch(e){}};}
@@ -11273,7 +11273,7 @@ window.openTowerGame=function(){
   try{applyTranslations();}catch(e){}
 };
 
-function _twSaveBest(){if(_twScore>_twBest){_twBest=_twScore;try{localStorage.setItem('tower_best',String(_twBest));}catch(e){}}}
+function _twSaveBest(){if(_twScore>_twBest){_twBest=_twScore;try{localStorage.setItem('tower_best2',String(_twBest));}catch(e){}}}
 window.closeTowerGame=function(){
   if(_twState==='playing'){_twPause();return;}
   document.getElementById('tower-overlay').classList.remove('in-run');
