@@ -3,7 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Side Mission</title>
+<title>Side Mission – Free Online Party Games with Friends</title>
+<meta name="description" content="Free party games to play online with friends: Would You Rather, Never Have I Ever, drawing, Hoops, Dig and more. Open a room, share the code, play right in the browser.">
+<link rel="canonical" href="https://sidemission.web.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Side Mission">
+<meta property="og:title" content="Side Mission – Free Online Party Games with Friends">
+<meta property="og:description" content="Open a room, share the code and play party games with friends right in the browser.">
+<meta property="og:url" content="https://sidemission.web.app/">
+<meta property="og:image" content="https://sidemission.web.app/icon-512.png">
+<meta name="twitter:card" content="summary">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#000">
 <link rel="icon" type="image/png" href="/icon-192.png">
@@ -350,15 +359,6 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .nhie-result-bar{width:100%;height:6px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden}
 .nhie-result-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--green),#27ae60);transition:width .6s cubic-bezier(.4,0,.2,1)}
 .nhie-result-text{font-size:12px;font-weight:600;opacity:.7;margin-top:4px;text-align:center}
-.nhie-hand-wrap{display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:4px}
-.nhie-hand{display:flex;gap:3px;align-items:flex-end;justify-content:center}
-.nhie-fg{width:10px;border-radius:5px 5px 2px 2px;background:var(--green-ic);transform-origin:bottom}
-.nhie-fg-down{animation:nhieFold .4s ease-out forwards}
-@keyframes nhieFold{0%{transform:scaleY(1);opacity:1}100%{transform:scaleY(0);opacity:0}}
-.nhie-palm{width:54px;height:10px;border-radius:0 0 8px 8px;background:var(--green);opacity:.7}
-.nhie-fc{font-size:11px;opacity:.5;font-weight:600;margin-top:2px}
-.nhie-hand-shake{animation:nhieShake .35s ease-in-out}
-@keyframes nhieShake{0%,100%{transform:translateY(0)}30%{transform:translateY(-4px)}60%{transform:translateY(2px)}}
 .nhie-stats{text-align:center;font-size:11px;color:var(--accent2);margin-top:6px;font-weight:600}
 /* ── two truths and a lie ── */
 .ttal-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 12px 8px;width:100%;max-width:400px;margin:0 auto}
@@ -2107,9 +2107,9 @@ const israelHour = () => israelDate().getUTCHours();
 // the live bar of a Dig / Hoops match in the room lobby (time left, scores, Watch); the rest fall back to English through _t()
 (function(){
   var add={
-    en:{roomJoinQ:'{name} started {game}. Play?',roomJoinBtn:'Join',roomJoinLater:'Not now',roomJoinedWait:'You\'re in. Waiting for the host to start.',roomStartNow:'Start ({n} players)',roomStartNeedOne:'Waiting for at least one player to join',roomStartCancel:'Cancel game',
+    en:{roomJoinQ:'{name} started {game}. Play?',roomJoinLateQ:'{game} already started. Join in?',roomLateWatchNote:'Watching. Join to play.',roomJoinBtn:'Join',roomJoinLater:'Not now',roomJoinedWait:'You\'re in. Waiting for the host to start.',roomStartNow:'Start ({n} players)',roomStartNeedOne:'Waiting for at least one player to join',roomStartCancel:'Cancel game',
       roomLiveWatch:'Watch',roomLiveFinal:'Final',roomLiveBusy:'A match is still running. Start the next game when it ends.',roomLiveWatching:'Watching',roomLiveOver:'Time is up'},
-    he:{roomJoinQ:'{name} התחיל/ה {game}. משחקים?',roomJoinBtn:'הצטרפות',roomJoinLater:'לא עכשיו',roomJoinedWait:'אתם בפנים. מחכים שהלידר יתחיל.',roomStartNow:'התחלה ({n} שחקנים)',roomStartNeedOne:'מחכים שלפחות שחקן אחד יצטרף',roomStartCancel:'ביטול המשחק',
+    he:{roomJoinQ:'{name} התחיל/ה {game}. משחקים?',roomJoinLateQ:'{game} כבר התחיל. מצטרפים?',roomLateWatchNote:'צופים. הצטרפו כדי לשחק.',roomJoinBtn:'הצטרפות',roomJoinLater:'לא עכשיו',roomJoinedWait:'אתם בפנים. מחכים שהלידר יתחיל.',roomStartNow:'התחלה ({n} שחקנים)',roomStartNeedOne:'מחכים שלפחות שחקן אחד יצטרף',roomStartCancel:'ביטול המשחק',
       roomLiveWatch:'צפייה',roomLiveFinal:'תוצאה',roomLiveBusy:'משחק עדיין רץ. אפשר להתחיל משחק חדש כשהוא ייגמר.',roomLiveWatching:'צופים',roomLiveOver:'הזמן נגמר'}
   };
   Object.keys(add).forEach(function(lang){
@@ -5296,15 +5296,21 @@ function roomGameCancelStart(){
   var g=_roomGame; if(!_roomIsHost||!_roomCode||!db||!g||g.status!=='inviting') return;
   db.ref('rooms/'+_roomCode+'/games/current/status').set('cancelled').catch(function(){ toast(_t('roomPostFail')); });
 }
-// pure-ish: may I join the game that is inviting now? (not the host, not in yet, not restricted, invited when the host invited
-// specific members, and not past the game's cap)
+// games a member can still join after the start: no turn order, seats or bracket to break. A drawing needs time left to draw.
+var ROOM_LATE_JOIN={wyr:1,nhie:1,ttal:1,draw:1}, ROOM_LATE_DRAW_MIN_MS=20000;
+function roomLateJoinOpen(g){
+  if(!g||g.status!=='active'||!ROOM_LATE_JOIN[g.type]) return false;
+  return g.type!=='draw'||(g.durationSec||60)*1000-(Date.now()-(g.drawStartedAt||Date.now()))>=ROOM_LATE_DRAW_MIN_MS;
+}
+// pure-ish: may I join the game that is inviting now, or one of ROOM_LATE_JOIN that is running? (not the host, not in yet,
+// not restricted or removed, invited when the host invited specific members, and not past the game's cap)
 function roomJoinEligible(g){
-  if(!g||g.status!=='inviting'||!userUID||g.hostUid===userUID||(g.joined&&g.joined[userUID])||_roomRestricted[userUID]) return false;
+  if(!g||!(g.status==='inviting'||roomLateJoinOpen(g))||!userUID||g.hostUid===userUID||(g.joined&&g.joined[userUID])||(g.removed&&g.removed[userUID])||_roomRestricted[userUID]) return false;
   var inv=roomGameInvited(_roomPick,g.type,_roomMembersList); if(inv&&inv.indexOf(userUID)<0) return false;
   return Object.keys(g.joined||{}).length<roomGamePlayerRange(g.type)[1];
 }
 function roomGameJoin(){
-  var g=_roomGame; if(!_roomCode||!db||!roomJoinEligible(g)) { roomJoinPromptHide(); return; }
+  var g=_roomGame; if(!_roomCode||!db||!roomJoinEligible(g)) { roomJoinPromptHide(); _roomGameLastRenderKey=null; roomGameRenderTab(); return; }   // e.g. too little drawing time left: the Join button goes
   var key=g.startedAt;
   roomJoinPromptHide();
   if(_dig&&_dig.key!==key) digBackToRoom();       // still on the last match's results screen: the new match replaces it
@@ -5322,10 +5328,18 @@ function roomJoinPrompt(){
   if(_roomJoinPromptFor===g.startedAt||document.visibilityState==='hidden') return;
   _roomJoinPromptFor=g.startedAt;
   var host=(_roomMembersList||[]).find(function(m){ return m.uid===g.hostUid; });
-  document.getElementById('room-join-q').textContent=_t('roomJoinQ').replace('{name}',(host&&host.name)||_t('playerFallback')).replace('{game}',_roomGameLabel(g.type));
+  document.getElementById('room-join-q').textContent=_t(g.status==='active'?'roomJoinLateQ':'roomJoinQ').replace('{name}',(host&&host.name)||_t('playerFallback')).replace('{game}',_roomGameLabel(g.type));
   var ic=document.getElementById('room-join-ic'); if(ic){ ic.className='rj-ic gsq-sq gsq--'+g.type; ic.innerHTML=HOME_GAME_GLYPHS[g.type]||''; }
   el.classList.add('show');
   _roomGameLastRenderKey=null; roomGameRenderTab();   // drop the tab's own Join button while the card is up
+}
+function roomJoinSheetUp(){ var el=document.getElementById('room-join-sheet'); return !!(el&&el.classList.contains('show')); }
+// above a running ROOM_LATE_JOIN game, for a member who may still join: a note and Join (the popup's own Join while it is up)
+function roomLateJoinBarHtml(g){
+  if(!roomJoinEligible(g)||g.status!=='active') return '';
+  return '<div class="room-draw-submit-row" style="flex-direction:column;gap:6px;max-width:360px;margin:8px auto">'
+    +'<div style="font-size:13px;opacity:.75;text-align:center">'+escHtml(_t('roomLateWatchNote'))+'</div>'
+    +(roomJoinSheetUp()?'':'<button class="room-sheet-save" onclick="roomGameJoin()">'+escHtml(_t('roomJoinBtn'))+'</button>')+'</div>';
 }
 function roomJoinPromptHide(){ var el=document.getElementById('room-join-sheet'); if(el) el.classList.remove('show'); }
 function roomJoinLater(){ roomJoinPromptHide(); _roomGameLastRenderKey=null; roomGameRenderTab(); }
@@ -6991,10 +7005,8 @@ function wyrVote(choice){
   if(g.type!=='wyr'||g.status!=='active') return;
   var wy=g.wyr||{};
   if(wy.votes&&wy.votes[userUID]!=null) return;
+  if(!g.joined||!g.joined[userUID]) return;   // watching: Join first (roomLateJoinBarHtml)
   sfx('tick'); haptic('tap');
-  if(!g.joined||!g.joined[userUID]){
-    db.ref('rooms/'+_roomCode+'/games/current/joined/'+userUID).set({name:myName(),at:firebase.database.ServerValue.TIMESTAMP}).catch(function(){});
-  }
   db.ref('rooms/'+_roomCode+'/games/current/wyr/votes/'+userUID).set(choice).catch(function(){});
 }
 function wyrHostNextQ(){
@@ -7033,7 +7045,7 @@ function wyrRenderQuestion(g){
   var html='<div class="wyr-wrap">';
   if(totalQs>1) html+='<div class="wyr-counter">'+(curQ+1)+(totalQs>15?'':' / '+totalQs)+'</div>';
   html+='<div class="wyr-title">'+_t('roomWyrTitle')+'</div>';
-  var votedA=myPick==='a', votedB=myPick==='b', hasVoted=myPick!=null;
+  var votedA=myPick==='a', votedB=myPick==='b', hasVoted=myPick!=null||!joined[userUID];   // watching = can't pick
   html+='<div class="wyr-options">';
   html+='<button class="wyr-opt wyr-opt-a'+(votedA?' picked':'')+'" '+(hasVoted?'disabled':'onclick="wyrVote(\'a\')"')+'>';
   html+='<div class="wyr-opt-label">A</div>';
@@ -7878,10 +7890,8 @@ function nhieVote(choice){
   if(g.type!=='nhie'||g.status!=='active') return;
   var nh=g.nhie||{};
   if(nh.votes&&nh.votes[userUID]!=null) return;
+  if(!g.joined||!g.joined[userUID]) return;   // watching: Join first (roomLateJoinBarHtml)
   sfx('tick'); haptic('tap');
-  if(!g.joined||!g.joined[userUID]){
-    db.ref('rooms/'+_roomCode+'/games/current/joined/'+userUID).set({name:myName(),at:firebase.database.ServerValue.TIMESTAMP}).catch(function(){});
-  }
   db.ref('rooms/'+_roomCode+'/games/current/nhie/votes/'+userUID).set(choice).catch(function(){});
   if(choice==='did'){
     db.ref('rooms/'+_roomCode+'/games/current/nhie/didCounts/'+userUID).transaction(function(c){return(c||0)+1;});
@@ -7919,19 +7929,8 @@ function nhieRenderQuestion(g){
   var countDid=0,countNot=0;
   Object.keys(votes).forEach(function(uid){if(votes[uid]==='did')countDid++;else countNot++;});
   var pctDid=totalVotes>0?Math.round(countDid/totalVotes*100):0;
-  var hasVoted=myPick!=null;
-  var didCounts=nh.didCounts||{};
-  var myDid=didCounts[userUID]||0;
+  var hasVoted=myPick!=null||!joined[userUID];   // watching = can't pick
   var html='<div class="nhie-wrap">';
-  var fH=[18,24,28,24,16];
-  html+='<div class="nhie-hand-wrap'+(hasVoted&&myPick==='did'?' nhie-hand-shake':'')+'">';
-  html+='<div class="nhie-hand">';
-  for(var fi=0;fi<5;fi++){
-    var down=fi<(myDid>5?5:myDid);
-    html+='<div class="nhie-fg'+(down?' nhie-fg-down':'')+'" style="height:'+fH[fi]+'px"></div>';
-  }
-  html+='</div><div class="nhie-palm"></div>';
-  html+='<div class="nhie-fc">'+(myDid>=5?0:5-myDid)+'/5</div></div>';
   if(totalQs>1) html+='<div class="nhie-counter">'+(curQ+1)+(totalQs>15?'':' / '+totalQs)+'</div>';
   html+='<div class="nhie-title">'+_t('roomNhieTitle')+'</div>';
   html+='<div class="nhie-statement" dir="auto">'+escHtml(qText)+'</div>';
@@ -8136,10 +8135,8 @@ function ttalVote(idx){
   if(tt.phase!=='vote') return;
   if(tt.tellerUid===userUID) return;
   if(tt.votes&&tt.votes[userUID]!=null) return;
+  if(!g.joined||!g.joined[userUID]) return;   // watching: Join first (roomLateJoinBarHtml)
   sfx('tick'); haptic('tap');
-  if(!g.joined||!g.joined[userUID]){
-    db.ref('rooms/'+_roomCode+'/games/current/joined/'+userUID).set({name:myName(),at:firebase.database.ServerValue.TIMESTAMP}).catch(function(){});
-  }
   db.ref('rooms/'+_roomCode+'/games/current/ttal/votes/'+userUID).set(idx).catch(function(){});
 }
 function ttalReveal(){
@@ -8227,7 +8224,7 @@ function ttalRenderPhase(g){
     for(var vi=0;vi<3;vi++){
       var txt=stmts[vi]||'';
       var picked=myVote===vi;
-      var canVote=!isTeller&&myVote==null;
+      var canVote=!isTeller&&myVote==null&&!!joined[userUID];
       html+='<button class="ttal-stmt'+(picked?' picked':'')+'" '+(canVote?'onclick="ttalVote('+vi+')"':'disabled')+'>'+
         '<span class="ttal-stmt-num">'+(vi+1)+'</span><span class="ttal-stmt-text" dir="auto">'+escHtml(txt)+'</span></button>';
     }
@@ -9381,6 +9378,7 @@ function roomGameRenderTab(){
   var iJoined=!!(g&&g.joined&&userUID&&g.joined[userUID]);
   var iRemoved=!!(g&&g.removed&&userUID&&g.removed[userUID]);
   var iSubmitted=!!(g&&g.drawings&&userUID&&g.drawings[userUID]);
+  var _lateK=(iJoined?1:0)+''+(roomJoinEligible(g)?1:0)+(roomJoinSheetUp()?1:0);   // a late joiner's Join bar (roomLateJoinBarHtml)
   var mode,key;
   if(roomLiveMatch(g)){ mode='match-live'; key='live:'+g.type+':'+g.status+':'+g.startedAt+':'+(g.finishedAt||'')+':'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
   else if(!g||g.status==='cancelled'||_roomGameResultDismissed||(g.status==='finished'&&!g.winnerUid&&!g.memory&&g.type!=='wyr'&&g.type!=='nhie'&&g.type!=='ttal'&&g.type!=='rps'&&g.type!=='dig'&&g.type!=='bball')){ mode='idle'; key='idle:'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
@@ -9393,18 +9391,18 @@ function roomGameRenderTab(){
     mode='memory-active'; key='memory:'+g.startedAt+':'+(_mem.v===1?1:0);
   } else if(g.status==='active'&&g.type==='wyr'){
     var _wy=g.wyr||{},_wVotes=_wy.votes||{};
-    mode='wyr-active'; key='wyr:'+g.startedAt+':'+(_wy.currentQ||0)+':'+Object.keys(_wVotes).length;
+    mode='wyr-active'; key='wyr:'+g.startedAt+':'+(_wy.currentQ||0)+':'+Object.keys(_wVotes).length+':'+_lateK;
   } else if(g.status==='active'&&g.type==='nhie'){
     var _nh=g.nhie||{},_nVotes=_nh.votes||{},_nhMyDid=(_nh.didCounts&&_nh.didCounts[userUID])||0;
-    mode='nhie-active'; key='nhie:'+g.startedAt+':'+(_nh.currentQ||0)+':'+Object.keys(_nVotes).length+':'+_nhMyDid;
+    mode='nhie-active'; key='nhie:'+g.startedAt+':'+(_nh.currentQ||0)+':'+Object.keys(_nVotes).length+':'+_nhMyDid+':'+_lateK;
   } else if(g.status==='active'&&g.type==='ttal'){
     var _tt=g.ttal||{},_tVotes=_tt.votes||{};
-    mode='ttal-active'; key='ttal:'+g.startedAt+':'+(_tt.round||0)+':'+(_tt.phase||'')+':'+Object.keys(_tVotes).length+':'+(_tt.tellerUid||'');
+    mode='ttal-active'; key='ttal:'+g.startedAt+':'+(_tt.round||0)+':'+(_tt.phase||'')+':'+Object.keys(_tVotes).length+':'+(_tt.tellerUid||'')+':'+_lateK+':'+Object.keys(g.joined||{}).length;
   } else if(g.status==='active'&&g.type==='rps'){
     var _rp=g.rps||{},_rm=_rp.match||{};
     mode='rps-active'; key='rps:'+g.startedAt+':'+(_rp.round||0)+':'+(_rp.matchIdx||0)+':'+(_rm.status||'')+':'+(_rm.p1c||'')+':'+(_rm.p2c||'')+':'+(_rm.sub||0)+':'+(_rp.champion||'');
   } else if(g.status==='active'){
-    if(!iJoined||iRemoved){ mode='spectate'; key='spectate:'+g.startedAt; }
+    if(!iJoined||iRemoved){ mode='spectate'; key='spectate:'+g.startedAt+':'+_lateK; }
     else if(iSubmitted){ mode='submitted'; key='submitted:'+g.startedAt; }
     else { mode='drawing'; key='drawing:'+g.startedAt; }
   } else if(g.status==='scoring'){
@@ -9520,12 +9518,12 @@ function roomGameRenderTab(){
       act='<button class="room-sheet-save"'+(nIn<2?' disabled':'')+' onclick="roomGameStartNow()">'+_ic(_icPlay,16)+' '+escHtml(_t('roomStartNow').replace('{n}',nIn))+'</button>'
         +'<button class="room-sheet-cancel" onclick="roomGameCancelStart()">'+escHtml(_t('roomStartCancel'))+'</button>';
     } else if(iJoined) st=_t('roomJoinedWait');
-    else if(roomJoinEligible(g)&&!(document.getElementById('room-join-sheet')||{classList:{contains:function(){return false;}}}).classList.contains('show')) act='<button class="room-sheet-save" onclick="roomGameJoin()">'+escHtml(_t('roomJoinBtn'))+'</button>';
+    else if(roomJoinEligible(g)&&!roomJoinSheetUp()) act='<button class="room-sheet-save" onclick="roomGameJoin()">'+escHtml(_t('roomJoinBtn'))+'</button>';
     panel.innerHTML='<div class="empty-sheet"><div style="font-size:18px;font-weight:700">'+gameIcon+' '+escHtml(gameName)+'</div>'+topicStr+'<div style="font-size:13px;opacity:.7;margin-top:6px">'+escHtml(st)+'</div></div>'
       +(act?'<div class="room-draw-submit-row" style="flex-direction:column;gap:8px;max-width:360px;margin:0 auto 12px">'+act+'</div>':'')
       +roomGamePlayersHtml(g);
   } else if(mode==='spectate'){
-    panel.innerHTML=_roomGameHeaderBar(g)+voiceBarHtml()+'<div class="empty-sheet">'+_ic(_icBrush,16)+' '+escHtml(g.topic||'')+'<br><span style="font-size:13px;opacity:.7">'+_t('roomGamePlayers')+': '+namesStr+'</span></div>'
+    panel.innerHTML=_roomGameHeaderBar(g)+voiceBarHtml()+roomLateJoinBarHtml(g)+'<div class="empty-sheet">'+_ic(_icBrush,16)+' '+escHtml(g.topic||'')+'<br><span style="font-size:13px;opacity:.7">'+_t('roomGamePlayers')+': '+namesStr+'</span></div>'
       +roomGameGalleryHtml(g)
       +(_roomIsHost?'<div class="room-draw-submit-row"><button class="room-sheet-cancel is-danger" onclick="roomGameEndGame(this)">'+_t('roomGameEndGame')+'</button></div>':'')
       +roomGamePlayersHtml(g);
@@ -9567,13 +9565,13 @@ function roomGameRenderTab(){
   } else if(mode==='memory-active'){
     panel.innerHTML=_roomGameHeaderBar(g)+voiceBarHtml()+memoryRenderArena(g);
   } else if(mode==='wyr-active'){
-    panel.innerHTML=_roomGameHeaderBar(g)+voiceBarHtml()+wyrRenderQuestion(g)
+    panel.innerHTML=_roomGameHeaderBar(g)+voiceBarHtml()+roomLateJoinBarHtml(g)+wyrRenderQuestion(g)
       +(_roomIsHost?'<div class="room-draw-submit-row"><button class="room-sheet-cancel is-danger" onclick="roomGameEndGame(this)">'+_t('roomGameEndGame')+'</button></div>':'');
   } else if(mode==='nhie-active'){
-    panel.innerHTML=_roomGameHeaderBar(g)+voiceBarHtml()+nhieRenderQuestion(g)
+    panel.innerHTML=_roomGameHeaderBar(g)+voiceBarHtml()+roomLateJoinBarHtml(g)+nhieRenderQuestion(g)
       +(_roomIsHost?'<div class="room-draw-submit-row"><button class="room-sheet-cancel is-danger" onclick="roomGameEndGame(this)">'+_t('roomGameEndGame')+'</button></div>':'');
   } else if(mode==='ttal-active'){
-    panel.innerHTML=_roomGameHeaderBar(g)+voiceBarHtml()+ttalRenderPhase(g)
+    panel.innerHTML=_roomGameHeaderBar(g)+voiceBarHtml()+roomLateJoinBarHtml(g)+ttalRenderPhase(g)
       +(_roomIsHost?'<div class="room-draw-submit-row"><button class="room-sheet-cancel is-danger" onclick="roomGameEndGame(this)">'+_t('roomGameEndGame')+'</button></div>':'');
   } else if(mode==='rps-active'){
     panel.innerHTML=_roomGameHeaderBar(g)+voiceBarHtml()+rpsRenderActive(g)
