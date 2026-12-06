@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">SideQuest</string>
-    <string name="title_activity_main">SideQuest</string>
+    <string name="app_name">Side Mission</string>
+    <string name="title_activity_main">Side Mission</string>
     <string name="package_name">com.sidequest.app</string>
     <string name="custom_url_scheme">com.sidequest.app</string>
     <!-- שחר's real AdMob App ID. Required for ads to work at all: without this meta-data
