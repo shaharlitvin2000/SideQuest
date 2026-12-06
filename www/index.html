@@ -8126,7 +8126,7 @@ function ttalSubmitStatements(){
     [base+'statements']:shuffled,
     [base+'lieIdx']:newLieIdx,
     [base+'phase']:'vote'
-  }).catch(function(){});
+  }).catch(function(e){ console.warn('[TTAL] submit failed',e&&e.code); toast(_t('roomPostFail')); });
 }
 function ttalVote(idx){
   if(!_roomCode||!db||!userUID||!_roomGame) return;
