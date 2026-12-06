@@ -1,0 +1,8 @@
+{
+  "name": "side-mission-solo-build",
+  "private": true,
+  "description": "Builds /solo-games.js (obfuscated) from solo-games.src.js",
+  "devDependencies": {
+    "javascript-obfuscator": "5.11.0"
+  }
+}
