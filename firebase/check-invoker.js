@@ -17,11 +17,14 @@ const https = require('https');
 const PROJECT = 'flasharena-f35b1', REGION = 'us-central1', ORIGIN = 'https://' + PROJECT + '.web.app';
 const src = fs.readFileSync(path.join(__dirname, 'functions', 'index.js'), 'utf8');
 const names = [...src.matchAll(/^exports\.(\w+) = functions\.https\.(?:onCall|onRequest)\(/gm)].map((m) => m[1]);
+// the room callables (roomFns) run in both regions: check each copy
+[...src.matchAll(/^exports\.(\w+) = roomFns\.https\.(?:onCall|onRequest)\(/gm)].forEach((m) => names.push(m[1], 'europe-west1/' + m[1]));
 if (!names.length) { console.error('no HTTPS functions found in firebase/functions/index.js'); process.exit(1); }
 
 function probe(name) {
+  const region = name.includes('/') ? name.split('/')[0] : REGION, fn = name.split('/').pop();
   return new Promise((resolve) => {
-    const req = https.request({ method: 'OPTIONS', host: REGION + '-' + PROJECT + '.cloudfunctions.net', path: '/' + name, timeout: 15000,
+    const req = https.request({ method: 'OPTIONS', host: region + '-' + PROJECT + '.cloudfunctions.net', path: '/' + fn, timeout: 15000,
       headers: { Origin: ORIGIN, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' } }, (res) => {
       res.resume(); resolve({ name, status: res.statusCode });
     });
