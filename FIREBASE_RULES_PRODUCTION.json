@@ -674,8 +674,8 @@
               "roundMatches": { ".validate": true },
               "match": {
                 ".validate": true,
-                "p1c": { ".write": "!data.exists() && auth.uid === data.parent().child('p1').val() && data.parent().child('status').val() === 'choose' && root.child('rooms').child($code).child('members').child(auth.uid).exists() && (newData.val() === 'r' || newData.val() === 'p' || newData.val() === 's')", ".validate": "newData.val() === 'r' || newData.val() === 'p' || newData.val() === 's' || newData.val() === 'timeout'" },
-                "p2c": { ".write": "!data.exists() && auth.uid === data.parent().child('p2').val() && data.parent().child('status').val() === 'choose' && root.child('rooms').child($code).child('members').child(auth.uid).exists() && (newData.val() === 'r' || newData.val() === 'p' || newData.val() === 's')", ".validate": "newData.val() === 'r' || newData.val() === 'p' || newData.val() === 's' || newData.val() === 'timeout'" }
+                "p1c": { ".validate": "newData.val() === 'r' || newData.val() === 'p' || newData.val() === 's' || newData.val() === 'timeout' || newData.val() === 'x'" },
+                "p2c": { ".validate": "newData.val() === 'r' || newData.val() === 'p' || newData.val() === 's' || newData.val() === 'timeout' || newData.val() === 'x'" }
               },
               "history": { ".validate": true },
               "champion": { ".validate": true },

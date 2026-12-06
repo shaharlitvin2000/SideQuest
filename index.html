@@ -8425,9 +8425,16 @@ function rpsSubmitChoice(choice){
   if(m.p1===userUID&&!m.p1c) field='p1c';
   else if(m.p2===userUID&&!m.p2c) field='p2c';
   if(!field) return;
-  var base='rooms/'+_roomCode+'/games/current/';
-  // only into an empty slot: a tap that lands after the host already wrote 'timeout' must not change a result everyone has seen
-  db.ref(base+'rps/match/'+field).transaction(function(cur){ return cur?undefined:choice; }).catch(function(e){console.error('[RPS] choice',e);});
+  // the pick goes to the server and stays hidden there until both players picked (or time is up), so nobody can read it
+  // from the database and answer it; the match only shows the marker 'x' until the host's reveal
+  _rpsMyPick={k:g.startedAt+'_'+(m.r||0)+'_'+(m.i||0)+'_'+(m.sub||0),c:choice};
+  try{ roomGameRenderTab(); }catch(e){}
+  roomFn('rpsMove')({roomCode:_roomCode,op:'pick',choice:choice}).catch(function(e){console.error('[RPS] choice',e);});
+}
+var _rpsMyPick=null;
+function rpsHostReveal(m){
+  var g=_roomGame; if(!g||!rpsOnce('rev:'+g.startedAt+':'+(m.r||0)+'_'+(m.i||0)+'_'+(m.sub||0))) return;
+  roomFn('rpsMove')({roomCode:_roomCode,op:'reveal'}).catch(function(e){console.error('[RPS] reveal',e);});
 }
 function rpsHostTick(){
   if(!_roomIsHost||!_roomCode||!db) return;
@@ -8446,13 +8453,7 @@ function rpsHostTick(){
   if(m.status==='choose'){
     var subElapsed=m.subStartedAt&&typeof m.subStartedAt==='number'?Math.floor((now-m.subStartedAt)/1000):0;
     var matchElapsed=m.startedAt&&typeof m.startedAt==='number'?Math.floor((now-m.startedAt)/1000):0;
-    if(m.p1c&&m.p2c){
-      var up={};
-      up[base+'rps/match/status']='reveal';
-      up[base+'rps/match/revealedAt']=firebase.database.ServerValue.TIMESTAMP;
-      db.ref().update(up);
-      return;
-    }
+    if(m.p1c&&m.p2c){ rpsHostReveal(m); return; }
     if(subElapsed>=4){
       if(!m.p1c&&!m.p2c){
         if(matchElapsed>=30){
@@ -8462,12 +8463,7 @@ function rpsHostTick(){
         }
         return;
       }
-      var up={};
-      up[base+'rps/match/status']='reveal';
-      up[base+'rps/match/revealedAt']=firebase.database.ServerValue.TIMESTAMP;
-      if(!m.p1c) up[base+'rps/match/p1c']='timeout';
-      if(!m.p2c) up[base+'rps/match/p2c']='timeout';
-      db.ref().update(up);
+      rpsHostReveal(m);   // the server fills 'timeout' for a missing pick
       return;
     }
   }
@@ -8630,6 +8626,9 @@ function rpsRenderActive(g){
     html+=isPlayer?'<div class="rps-turn">'+escHtml(_t('rpsYourMatch'))+'</div>':'<div class="rps-waiting" style="font-size:16px;opacity:.8">⚔️</div>';
   } else if(m.status==='choose'){
     var myChoice=isP1?m.p1c:isP2?m.p2c:null;
+    var _pk=g.startedAt+'_'+(m.r||0)+'_'+(m.i||0)+'_'+(m.sub||0);
+    if(isPlayer&&_rpsMyPick&&_rpsMyPick.k===_pk) myChoice=myChoice||_rpsMyPick.c; else if(myChoice==='x'&&_rpsMyPick&&_rpsMyPick.k===_pk) myChoice=_rpsMyPick.c;
+    if(myChoice==='x') myChoice='?';   // picked on another device: no button highlighted
     if(isPlayer&&!myChoice&&_annBusy){ _annQ.length=0; roomAnnounceSkip(); }   // the how-to and match cards would hide the buttons for the whole 4 seconds
     if(isPlayer&&!myChoice) html+='<div class="rps-turn">'+escHtml(_t('rpsYourTurn'))+'</div>';
     var subElapsed=rpsSecLeft(m.subStartedAt,4), matchElapsed=rpsSecLeft(m.startedAt,30);
@@ -9464,7 +9463,7 @@ function roomGameRenderTab(){
     mode='ttal-active'; key='ttal:'+g.startedAt+':'+(_tt.round||0)+':'+(_tt.phase||'')+':'+Object.keys(_tVotes).length+':'+(_tt.tellerUid||'')+':'+_lateK+':'+Object.keys(g.joined||{}).length;
   } else if(g.status==='active'&&g.type==='rps'){
     var _rp=g.rps||{},_rm=_rp.match||{};
-    mode='rps-active'; key='rps:'+g.startedAt+':'+(_rp.round||0)+':'+(_rp.matchIdx||0)+':'+(_rm.status||'')+':'+(_rm.p1c||'')+':'+(_rm.p2c||'')+':'+(_rm.sub||0)+':'+(_rp.champion||'');
+    mode='rps-active'; key='rps:'+g.startedAt+':'+(_rp.round||0)+':'+(_rp.matchIdx||0)+':'+(_rm.status||'')+':'+(_rm.p1c||'')+':'+(_rm.p2c||'')+':'+(_rpsMyPick?_rpsMyPick.k+_rpsMyPick.c:'')+':'+(_rm.sub||0)+':'+(_rp.champion||'');
   } else if(g.status==='active'){
     if(!iJoined||iRemoved){ mode='spectate'; key='spectate:'+g.startedAt+':'+_lateK; }
     else if(iSubmitted){ mode='submitted'; key='submitted:'+g.startedAt; }

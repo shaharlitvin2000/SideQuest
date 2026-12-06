@@ -3747,6 +3747,78 @@ exports.memoryWinner = memoryWinner;
 exports.memoryNewGame = memoryNewGame;
 exports.memoryShuffle = memoryShuffle;
 
+// RPS picks are kept on the server until both are in (or time is up), so the other player can't read a pick from the
+// database and answer it. op 'pick' (a player): stores the pick in rpsSecret/ (no client can read it) and puts the marker
+// 'x' in match/p1c|p2c. op 'reveal' (the host): writes both real picks (or 'timeout') and moves the match to 'reveal'.
+const RPS_PICKS = ['r', 'p', 's'];
+function rpsSecretKey(game, m) {
+  return `${game.startedAt}_${m.r || 0}_${m.i || 0}_${m.sub || 0}`;
+}
+async function rpsMoveImpl(data, uid, now) {
+  data = data || {};
+  const roomCode = String(data.roomCode || '').trim();
+  if (!isValidRoomCode(roomCode)) throw new functions.https.HttpsError('invalid-argument', 'Invalid room code');
+  const op = data.op;
+  if (op !== 'pick' && op !== 'reveal') throw new functions.https.HttpsError('invalid-argument', 'Invalid op');
+  const base = `rooms/${roomCode}/games/current`;
+  const [membersSnap, hostSnap, gameSnap] = await Promise.all([
+    db.ref(`rooms/${roomCode}/members/${uid}`).once('value'),
+    db.ref(`rooms/${roomCode}/meta/host`).once('value'),
+    db.ref(base).once('value'),
+  ]);
+  if (!membersSnap.exists()) throw new functions.https.HttpsError('permission-denied', 'Not a member of this room');
+  const game = gameSnap.val();
+  const m = game && game.rps && game.rps.match;
+  if (!game || game.type !== 'rps' || game.status !== 'active' || !m || m.status !== 'choose' || typeof game.startedAt !== 'number') {
+    return { ok: false, reason: 'not-choosing' };
+  }
+  const secretRef = db.ref(`rpsSecret/${roomCode}/${rpsSecretKey(game, m)}`);
+
+  if (op === 'pick') {
+    const choice = data.choice;
+    if (!RPS_PICKS.includes(choice)) throw new functions.https.HttpsError('invalid-argument', 'Invalid choice');
+    const field = m.p1 === uid ? 'p1c' : (m.p2 === uid ? 'p2c' : null);
+    if (!field) throw new functions.https.HttpsError('permission-denied', 'Not your match');
+    if (m[field]) return { ok: false, reason: 'already' };
+    const sec = await secretRef.child(field).transaction(cur => (cur ? undefined : choice));
+    if (!sec.committed) return { ok: false, reason: 'already' };
+    // the marker only into an empty slot of the same sub-round
+    await db.ref(`${base}/rps/match`).transaction(cur => {
+      if (cur === null) return null;   // first call runs on an empty local cache; the real value comes on the retry
+      if (cur.status !== 'choose' || (cur.sub || 0) !== (m.sub || 0) || cur[field]) return undefined;
+      cur[field] = 'x';
+      return cur;
+    });
+    return { ok: true };
+  }
+
+  // reveal: the host only, once both picked or the 4 seconds are over (server clock, small allowance)
+  if (hostSnap.val() !== uid) throw new functions.https.HttpsError('permission-denied', 'Only the host');
+  const bothIn = !!m.p1c && !!m.p2c;
+  if (!bothIn && !(typeof m.subStartedAt === 'number' && now - m.subStartedAt >= 3500)) return { ok: false, reason: 'too-early' };
+  const secret = (await secretRef.once('value')).val() || {};
+  const res = await db.ref(`${base}/rps/match`).transaction(cur => {
+    if (cur === null) return null;   // empty local cache on the first call; retried with the real value
+    if (cur.status !== 'choose' || (cur.sub || 0) !== (m.sub || 0)) return undefined;
+    cur.p1c = RPS_PICKS.includes(secret.p1c) ? secret.p1c : 'timeout';
+    cur.p2c = m.p2 ? (RPS_PICKS.includes(secret.p2c) ? secret.p2c : 'timeout') : null;
+    cur.status = 'reveal';
+    cur.revealedAt = now;
+    return cur;
+  });
+  await secretRef.remove().catch(() => {});
+  return { ok: res.committed && !!res.snapshot.val() && res.snapshot.val().status === 'reveal' };
+}
+exports.rpsMoveImpl = rpsMoveImpl; // exposed for the test script
+exports.rpsMove = roomFns.https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;               // guests (anonymous auth) may play
+  if (!uid) throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  if (await checkActionRateLimit(uid, 'rps_move', 60)) {
+    throw new functions.https.HttpsError('resource-exhausted', 'Too many requests. Please wait a moment.');
+  }
+  return rpsMoveImpl(data, uid, Date.now());
+});
+
 exports.memoryMove = roomFns.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;               // guests (anonymous auth) may play
   if (!uid) {

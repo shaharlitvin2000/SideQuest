@@ -51,9 +51,9 @@ async function main() {
 
   let S = 'rps';
   await seed(rpsGame());
-  await expect(S, 'player p1 picks into its own empty slot (transaction)', true, () => db[A].ref(G + '/rps/match/p1c').transaction((c) => c ? undefined : 'r'));
+  await expect(S, 'player p1 writes its pick straight into the match (now only via the rpsMove function)', false, () => db[A].ref(G + '/rps/match/p1c').transaction((c) => c ? undefined : 'r'));
   await expect(S, 'player p1 changes its pick after it is set', false, () => db[A].ref(G + '/rps/match/p1c').set('p'));
-  await expect(S, 'player p2 picks', true, () => db[B].ref(G + '/rps/match/p2c').set('s'));
+  await expect(S, 'player p2 writes its pick straight into the match', false, () => db[B].ref(G + '/rps/match/p2c').set('s'));
   await seed(rpsGame());
   await expect(S, "player writes the other player's slot", false, () => db[A].ref(G + '/rps/match/p2c').set('r'));
   await expect(S, 'player writes timeout into its slot', false, () => db[A].ref(G + '/rps/match/p1c').set('timeout'));
