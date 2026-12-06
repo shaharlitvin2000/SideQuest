@@ -566,8 +566,9 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 #dig-overlay{position:fixed;inset:0;z-index:10050;background:#0a0807;display:none}
 #dig-overlay.show{display:block}
 #dig-mount{position:absolute;inset:0}
-#dig-mount .dig-end{padding-bottom:150px}
-.dig-ov-end{position:absolute;left:0;right:0;bottom:0;z-index:5;display:none;flex-direction:column;align-items:center;gap:10px;padding:12px 24px calc(20px + env(safe-area-inset-bottom,0px))}
+#dig-mount .dig-end{padding-bottom:calc(150px + 12vh)}
+#bball-mount .bb-end.online{padding-bottom:calc(190px + 12vh)}
+.dig-ov-end{position:absolute;left:0;right:0;bottom:12vh;z-index:5;display:none;flex-direction:column;align-items:center;gap:10px;padding:12px 24px calc(20px + env(safe-area-inset-bottom,0px))}
 .dig-ov-end.show{display:flex}
 .dig-ov-pts{font-size:16px;font-weight:800;color:#3EEDCD;min-height:20px;text-align:center}
 .dig-ov-pts.dim{color:#EFECE7;opacity:.6;font-weight:600;font-size:13px}
@@ -9494,8 +9495,12 @@ function roomGameRenderTab(){
         +'<img class="room-game-result-img" src="'+escHtml(g.winnerUrl||'')+'" alt="Winning entry">'
         +'<div class="room-game-reveal-topic">'+escHtml(g.topic||'')+'</div>';
     }
-    resultHtml+='<div class="room-draw-submit-row" style="margin-top:12px;gap:8px">'
+    // Back to room sits right under the result's headline (final standings, or the winner above a drawing), not under
+    // the whole screen where it ended up below the fold
+    var _back='<div class="room-draw-submit-row" style="margin:12px 0;gap:8px">'
       +'<button class="room-sheet-save" onclick="roomGameExitResult()">'+_t('roomGameBackToRoom')+'</button></div>';
+    var _fc=roomFinalCardHtml(g,roomFinalRows(g)), _at=_fc&&resultHtml.indexOf(_fc)===0?_fc.length:resultHtml.indexOf('<img class="room-game-result-img"');
+    resultHtml=_at>=0?resultHtml.slice(0,_at)+_back+resultHtml.slice(_at):resultHtml+_back;
     if(_roomIsHost){
       var _resultAge=Date.now()-(_roomGameResultShownAt||0);
       if(_resultAge>=5000){
