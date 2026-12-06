@@ -21,8 +21,8 @@ var UP_EASE = 0.15, LOOK = 28;                   // digging up is 15% faster tha
 // Depth biomes: topsoil, stone depths, the deep. Mostly a palette change per row band (see terrain rendering); the one material change is that
 // dirt in the deep is packed and digs at PACK_MULT speed (80 px/s, still above 1.3 x the 60 px/s max scroll). A pure function of the drill's row.
 var BIOME_ROW = [142, 286], BIOME_HALF = 16, PACK_MULT = 0.8;   // centre rows of the two soft boundaries; each blends over 2 x BIOME_HALF rows (32)
-var BOOST_MULT = 1.7, BOOST_SEC = 3, SHIELD_SEC = 5;
-var MAGNET_R = 90, MAGNET_SEC = 3, MAGNET_GAP = 0.2, MAGNET_RUSH_CAP = 4, PULL_SEC = 0.35;   // magnet: while active it claims the nearest diamond (never a power bubble) within MAGNET_R every MAGNET_GAP s (5 a second at most, so 15 per use; weakened from 130 px / 5 s / 8 per s at Shahar's request); each flies in over PULL_SEC. One use takes at most MAGNET_RUSH_CAP diamonds of a Gold Rush cluster, and never one a rival is touching
+var BOOST_MULT = 1.7, BOOST_SEC = 4.5, SHIELD_SEC = 7;   // Dec 2026: powers made stronger at Shahar's request (boost 3 -> 4.5 s, shield 5 -> 7 s); BOOST_MULT stays 1.7 because the rules cap drill speed with it
+var MAGNET_R = 90, MAGNET_SEC = 4, MAGNET_GAP = 0.2, MAGNET_RUSH_CAP = 4, PULL_SEC = 0.35;   // magnet: while active it claims the nearest diamond (never a power bubble) within MAGNET_R every MAGNET_GAP s (5 a second at most, so 20 per use; weakened from 130 px / 5 s / 8 per s at Shahar's request, then lengthened 3 -> 4 s in Dec 2026 when he asked for stronger powers); each flies in over PULL_SEC. One use takes at most MAGNET_RUSH_CAP diamonds of a Gold Rush cluster, and never one a rival is touching
 // Events: a generic schedule. Each arrives at `at` (the event time T); its title comes RUSH_LEAD s earlier, then a 3-2-1 (T-3, T-2, T-1); `live` is how long
 // its scene effect and its 'still live' chevron last. Windows (T-RUSH_LEAD .. T+live) never overlap each other or the 'Final 20 seconds' line at 160 s.
 var EVENTS = [{ kind: 'gold', at: 28, live: 10 }, { kind: 'surge', at: 52, live: 10 }, { kind: 'jackpot', at: 76, live: 8 }, { kind: 'gold', at: 100, live: 10 }, { kind: 'surge', at: 124, live: 10 }, { kind: 'gold', at: 146, live: 10 }];
@@ -31,7 +31,7 @@ var WAVE_N = 3;   // diamonds per wave at every player count; the rules accept w
 var BASE_X = 1.1, BASE_MID = 2.1;   // base diamond density: threshold x BASE_X x (1 + BASE_MID x t), t = 0 in the outer columns rising to ~1 in the middle ones (middle ~3x the edges)
 var SURGE_BASE = 6, SURGE_RX = 0.3 * W, SURGE_RY = 80, SURGE_STAGGER = 0.07;   // Power Surge: 6 + players orbs within +-SURGE_RX px (0.3 of the shaft width) of a centre, in a band 35-65% down the zone (ry ~ half that band)
 var JACKPOT_VALUE = 15, JACKPOT_R = 40, JACKPOT_DELAY = 0.5, JACKPOT_GROW = 0.6, JACKPOT_PICK = 10;   // Jackpot: one gem worth 15, appears JACKPOT_DELAY s after T and grows in for JACKPOT_GROW s; the ring marks it within JACKPOT_R
-var BOMB_R = 72, BOMB_STUN_R = 115, STUN_SEC = 1.2;
+var BOMB_R = 84, BOMB_STUN_R = 135, STUN_SEC = 2;   // Dec 2026: was 72 / 115 / 1.2 s; made stronger at Shahar's request
 var BOMB_THROW = 150, BOMB_FLIGHT = 0.55, BOMB_HOP = 24;   // a thrown bomb lands this far ahead after this long; the hop is only a visual arc
 // The cave-in pushes, it does not drag. Within PUSH_BAND px below its front a drill is carried down at PUSH_GAIN x the
 // scroll speed x how deep it is buried (0 at the edge of the band, 1 at the front). Left alone it settles where the push

@@ -258,7 +258,7 @@ function start(opts) {
       if (online) { var q0 = players[i]; q0.uid = pi.uid; q0.idx = ix; q0.remote = watch || pi.uid !== opts.me.uid; q0.buf = []; q0.cAt = -1; q0.lastAt = 0; q0.lag = 0; q0.delay = 150; q0.dAt = 0; q0.shown = false; q0.easing = false; q0.lagWin = []; q0.stale = false; q0.xleft = false; q0.shU = q0.boU = q0.maU = q0.stU = 0; byUid[pi.uid] = q0; }
     }
     me = watch ? { id: -1, uid: null, name: '', x: W / 2, y: SPAWN_Y, fx: 0, fy: 1, score: 0, power: null, boostT: 0, shieldT: 0, stunT: 0, magnetT: 0, left: false } : online ? byUid[opts.me.uid] : players[0]; fol = null; folPin = null; parts = []; bombs = []; t = 0; phase = 'countdown'; countdown = COUNTDOWN_SEC; shake = 0; lastBoard = -1; warned = false; biomeSeen = 0; elAnn.classList.remove('show'); elAlone.classList.remove('show'); elLeave.classList.remove('show');
-    elEnd.classList.remove('show'); elHint.style.opacity = '1'; elWarn.classList.remove('show');
+    elEnd.classList.remove('show'); elHint.style.opacity = hintSeen() ? '0' : '1'; if (!watch) markHintSeen(); elWarn.classList.remove('show');
     renderHud(true);
     if (online) initOnline();
   }
@@ -307,7 +307,7 @@ function start(opts) {
     if (!catching && (b.owner === me.id || hyp(b.x1 - me.x, b.y1 - me.y) < 420)) shake = 10;
     var stun = STUN_SEC;   // online: a bomb that landed a moment ago (its event arrived late) stuns for what is left of the stun, and only if its throw is valid
     if (online) { stun = STUN_SEC - (t - (b.t0 + b.fuse)); if (!bombValid(b)) stun = 0; }
-    if (stun > 0) players.forEach(function (o) { if (!o.left && o.id !== b.owner && o.shieldT <= 0 && hyp(o.x - b.x1, o.y - b.y1) < BOMB_STUN_R) o.stunT = stun; o.stU = t + stun; });   // the thrower is never stunned by its own bomb
+    if (stun > 0) players.forEach(function (o) { if (!o.left && o.id !== b.owner && o.shieldT <= 0 && hyp(o.x - b.x1, o.y - b.y1) < BOMB_STUN_R) { o.stunT = stun; o.stU = t + stun; } });   // braces: stU drives the online stun, so without them every player was stunned   // the thrower is never stunned by its own bomb
   }
 
   // ── one drill, one step ──
@@ -545,6 +545,9 @@ function start(opts) {
     if (a === alone) return;
     alone = a; elAlone.classList.toggle('show', a); if (a) announce(T.youAlone, { ms: 2200, priority: 3 });
   }
+  // the steering hint is shown in a player's first match only (Shahar: explain the game once); remembered per device
+  function hintSeen() { try { return localStorage.getItem('digHintSeen') === '1'; } catch (e) { return false; } }
+  function markHintSeen() { try { localStorage.setItem('digHintSeen', '1'); } catch (e) {} }
   function setLeave(on) { leaveOpen = on; elLeave.classList.toggle('show', on); }
   function doLeave() {
     if (!running || watch) return;

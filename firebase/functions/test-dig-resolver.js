@@ -158,7 +158,7 @@ ok(gem && gem2 && popGem && magnetB && shieldB, 'test world has the items needed
   r = D.resolveMatch(input({ c: c2, e: e2 }));
   ok(r.claims[gem2.id] === 'a', 'shield: a claim inside the strip during the shield window counts');
   const c3 = {}, e3 = {};
-  C(c3, shieldB.id, 'a', 5, shieldB.x, shieldB.y); E(e3, 'a', shieldB.id, 'shield', stripT(gem2.y) - 5, shieldB.x, shieldB.y);
+  C(c3, shieldB.id, 'a', 5, shieldB.x, shieldB.y); E(e3, 'a', shieldB.id, 'shield', stripT(gem2.y) + 2 - D.SHIELD_SEC - D.LAG_SLACK - 0.5, shieldB.x, shieldB.y);
   C(c3, gem2.id, 'a', stripT(gem2.y) + 2, gem2.x, gem2.y);
   r = D.resolveMatch(input({ c: c3, e: e3 }));
   ok(!r.claims[gem2.id], 'shield expired (SHIELD_SEC + LAG_SLACK ago): the strip claim is rejected');
