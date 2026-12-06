@@ -296,12 +296,22 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .room-score-live-val{width:28px;text-align:center;font-weight:800;font-size:12px;color:var(--accent);flex-shrink:0}
 .room-score-live-val.empty{color:var(--muted);font-size:10px;font-weight:400;display:inline;min-height:0;padding:0;gap:0;grid-column:auto}
 /* ── live submissions gallery (everyone sees drawings fill in during active game) ── */
-.room-game-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,80px));gap:8px;margin-top:12px;padding:0 4px}
-.room-game-gallery-cell{aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);position:relative;transition:border-color .3s,box-shadow .3s;max-width:80px}
+.room-game-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:12px;padding:0 4px}
+.room-game-gallery-cell{aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);position:relative;transition:border-color .3s,box-shadow .3s}
 .room-game-gallery-cell.filled{border-color:var(--accent)}
-.room-game-gallery-cell img{width:100%;height:100%;object-fit:cover;display:block}
-.room-game-gallery-cell .gallery-name{position:absolute;bottom:0;left:0;right:0;font-size:9px;text-align:center;padding:2px;background:rgba(0,0,0,.6);color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room-game-gallery-cell img{width:100%;height:100%;object-fit:contain;display:block;background:#fff}
+.room-game-gallery-cell .gallery-name{position:absolute;bottom:0;left:0;right:0;font-size:11px;font-weight:600;text-align:center;padding:2px;background:rgba(0,0,0,.6);color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .room-game-gallery-cell.empty-slot{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px}
+/* scoring: the drawing being rated is big for everyone, every drawing with its player's name in a strip under it */
+.room-score-strip{display:flex;gap:8px;overflow-x:auto;margin-top:10px;padding:3px;flex-shrink:0;scrollbar-width:none}
+.room-score-strip::-webkit-scrollbar{display:none}
+.room-score-strip .room-game-gallery-cell{width:72px;flex:none}
+.room-score-strip.host .room-game-gallery-cell{cursor:pointer}
+.room-game-gallery-cell.now{border-color:var(--gold-ic);box-shadow:0 0 0 2px var(--gold-ic)}
+.room-game-gallery-cell .gallery-score{position:absolute;top:3px;right:3px;font-size:11px;font-weight:800;padding:1px 6px;border-radius:8px;background:var(--accent);color:var(--on-accent)}
+.room-score-now{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 8px;font-size:16px;font-weight:700;color:var(--ink);flex-shrink:0}
+.room-score-now span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:isolate}
+.room-score-now span:last-child{flex:none;color:var(--accent);font-weight:800}
 /* ── shared game result / status styles (class names kept from the removed Hot Potato game) ── */
 .potato-arena{display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 12px 4px;flex:1;min-height:0;justify-content:center}
 .game-result-trophy{line-height:1;color:var(--gold);animation:trophyPop .35s cubic-bezier(.34,1.56,.64,1) both;display:flex;justify-content:center;margin:12px 0 6px;font-size:40px}
@@ -5342,6 +5352,11 @@ function roomGameOnUpdate(g){
   if(g&&g.status==='finished'&&prevStatus!=='finished') logEv('game_finish',{type:g.type||'',won:!!(g.winnerUid&&g.winnerUid===userUID)||!!(g.digResult&&g.digResult.winners&&g.digResult.winners.indexOf(userUID)>=0)||!!(g.type==='bball'&&g.bballResult&&g.bballResult.winners&&g.bballResult.winners.indexOf(userUID)>=0)});
   if(g&&g.status==='finished'&&userUID&&g.type!=='dig'&&g.type!=='bball') _saveLastGameSnapshot(g);
   _roomGame=g;
+  if(g&&g.type==='draw'){
+    roomDrawPreload(g);
+    // the host moved on before my drawing went out: send what is on my canvas now, before the render below replaces it
+    if(prevStatus==='active'&&g.status==='scoring'&&_roomDraw.history.length&&g.joined&&g.joined[userUID]&&!(g.removed&&g.removed[userUID])&&!(g.drawings&&g.drawings[userUID])) roomDrawSubmit(true);
+  }
   if(g&&g.status==='inviting'&&prevStatus!=='inviting') _roomJoinDone=false;   // the host pressed Start: the players confirm (roomJoinPrompt)
   if(_roomIsHost&&g&&(g.status==='finished'||g.status==='cancelled')&&prevStatus!==g.status) roomPickClear();   // not earlier: members read the invites during the start
   if(_voiceActive&&(!g||g.status==='finished'||g.status==='cancelled')) voiceLeave(true);
@@ -5361,7 +5376,7 @@ function roomGameOnUpdate(g){
   if(_roomIsHost&&g.status==='active'&&prevStatus!=='active'&&g.type==='draw'){
     clearTimeout(_roomGameActiveTimer);
     var elapsed2=g.drawStartedAt?(Date.now()-g.drawStartedAt):0;
-    var wait2=Math.max(500,(g.durationSec||60)*1000-elapsed2);
+    var wait2=Math.max(500,(g.durationSec||60)*1000-elapsed2+ROOM_DRAW_GRACE_MS);   // grace: the drawings auto-sent at the end are still uploading
     _roomGameActiveTimer=setTimeout(function(){ roomGameToScoring(); },wait2);
   }
   if(g.status==='active'&&g.type==='draw') roomGameCheckAllSubmitted(g);
@@ -5428,6 +5443,13 @@ function roomGameHostTransition(){
 // blast radius of someone bypassing it is a crowded scoring gallery in their own room, and the
 // host can already remove anyone from the game.
 var ROOM_GAME_MAX_PLAYERS=50;
+var ROOM_DRAW_GRACE_MS=3000;
+// Every drawing is fetched as soon as it is in, so when the host moves to the next one it is already on every phone.
+var _roomDrawPre={};
+function roomDrawPreload(g){
+  var d=(g&&g.drawings)||{};
+  Object.keys(d).forEach(function(u){ var url=d[u]&&d[u].url; if(url&&!_roomDrawPre[url]){ var im=new Image(); im.src=url; _roomDrawPre[url]=im; } });
+}
 // ── drawing canvas ──
 function roomDrawSetupCanvas(){
   var canvas=document.getElementById('room-draw-canvas'); if(!canvas) return;
@@ -5530,7 +5552,7 @@ function roomDrawTimerTick(){
   var left=Math.max(0,Math.ceil(((g.durationSec||60)*1000-(Date.now()-(g.drawStartedAt||Date.now())))/1000));
   el.textContent = left>=60 ? (Math.floor(left/60)+':'+('0'+(left%60)).slice(-2)) : (left+'s');
   el.classList.toggle('low',left<=10);
-  if(left<=2&&_roomDraw.autoSent!==g.startedAt&&_roomDraw.history.length&&!(g.drawings&&g.drawings[userUID])){ _roomDraw.autoSent=g.startedAt; roomDrawSubmit(); }
+  if(left<=0&&_roomDraw.history.length&&!(g.drawings&&g.drawings[userUID])) roomDrawSubmit(true);   // auto-send whatever is drawn
   if(left<=0) return;
   _roomDrawTimerHandle=setTimeout(roomDrawTimerTick,250);
 }
@@ -5548,15 +5570,20 @@ function putWithTimeout(ref,file,ms){
       .catch(function(e){ if(!done){done=true;clearTimeout(timer);reject(e);} });
   });
 }
-function roomDrawSubmit(){
+function roomDrawSubmit(auto){
   var canvas=document.getElementById('room-draw-canvas');
-  if(!canvas||!_roomCode||!db||!userUID||!storage){ toast(_t('roomPostFail')); return; }
-  if(!_roomGame||_roomGame.status!=='active'){ return; }
+  if(!canvas||!_roomCode||!db||!userUID||!storage){ if(!auto) toast(_t('roomPostFail')); return; }
+  var g=_roomGame;
+  if(!g||(g.status!=='active'&&!(auto&&g.status==='scoring'))) return;   // auto-send may land just after the host moved to scoring
+  if(_roomDraw.sentFor===g.startedAt) return;                             // one upload per game (button or auto-send)
+  _roomDraw.sentFor=g.startedAt;
   var btn=document.querySelector('.room-draw-submit-row .room-sheet-save'); btnLoading(btn);
-  var out=document.createElement('canvas'); out.width=canvas.width; out.height=canvas.height;
-  var oc=out.getContext('2d'); oc.fillStyle='#ffffff'; oc.fillRect(0,0,out.width,out.height); oc.drawImage(canvas,0,0);
+  // sent at screen size (at most 720px), not at the phone's 2-3x pixels: far fewer bytes, so it uploads and shows on the other phones sooner
+  var dpr=window.devicePixelRatio||1, cw=canvas.width/dpr, ch=canvas.height/dpr, k=Math.min(1,720/Math.max(cw,ch,1));
+  var out=document.createElement('canvas'); out.width=Math.max(1,Math.round(cw*k)); out.height=Math.max(1,Math.round(ch*k));
+  var oc=out.getContext('2d'); oc.fillStyle='#ffffff'; oc.fillRect(0,0,out.width,out.height); oc.drawImage(canvas,0,0,out.width,out.height);
   out.toBlob(function(blob){
-    if(!blob){ toast(_t('roomPostFail')); btnRestore(btn); return; }
+    if(!blob){ _roomDraw.sentFor=null; if(!auto) toast(_t('roomPostFail')); btnRestore(btn); return; }
     // uid FIRST in the filename: the roomdrawings/ Storage rule gates writes on
     // fileName.matches(uid + '_.*'), the same uid-prefix convention every other upload path uses.
     var ref=storage.ref('roomdrawings/'+userUID+'_'+_roomCode+'_'+Date.now()+'.png');
@@ -5566,6 +5593,7 @@ function roomDrawSubmit(){
       toast(_t('roomGameSubmitted'));
     }).catch(function(e){
       console.error('[Game] drawing submit failed',e);
+      _roomDraw.sentFor=null;
       toast(_t('roomPostFail'));
       btnRestore(btn);
     });
@@ -5573,6 +5601,21 @@ function roomDrawSubmit(){
 }
 // ── host scoring gallery ──
 var _roomScoreList=[];
+function roomScoreUids(g){
+  var joined=g.joined||{}, removed=g.removed||{}, drawings=g.drawings||{};
+  return Object.keys(joined).filter(function(uid){return !removed[uid]&&drawings[uid]&&drawings[uid].url;});
+}
+// every drawing with its player's name (and score once given), the one being rated highlighted; the host taps one to jump to it
+function roomScoreStripHtml(g,nowUid,host){
+  var joined=g.joined||{}, drawings=g.drawings||{}, scores=g.scores||{};
+  return roomScoreUids(g).map(function(uid,i){
+    var nm=(joined[uid]&&joined[uid].name)||_t('playerFallback'), sc=scores[uid];
+    return '<div class="room-game-gallery-cell filled'+(uid===nowUid?' now':'')+'"'+(host?' onclick="roomScoreJump('+i+')"':'')+'>'
+      +'<img src="'+escHtml(drawings[uid].url)+'" alt=""><div class="gallery-name">'+escHtml(nm)+'</div>'
+      +(sc?'<span class="gallery-score">'+sc+'</span>':'')+'</div>';
+  }).join('');
+}
+function roomScoreJump(i){ _roomScoreIdx=Math.max(0,Math.min(_roomScoreList.length-1,i)); roomScoreRender(); }
 function roomScoreBuildGallery(g){
   var joined=g.joined||{}, removed=g.removed||{}, drawings=g.drawings||{};
   _roomScoreList=Object.keys(joined).filter(function(uid){return !removed[uid]&&drawings[uid];}).map(function(uid){
@@ -5609,26 +5652,22 @@ function roomScoreRender(){
       +(_roomScoreIdx<_roomScoreList.length-1
         ?'<button class="room-sheet-save" style="width:auto;padding:10px 20px" onclick="roomScoreNav(1)">'+_t('roomGameNextBtn')+' ›</button>'
         :'<button class="room-sheet-save" style="width:auto;padding:10px 20px" onclick="roomGameFinishScoring(this)">'+_t('roomGameFinishBtn')+'</button>')
-    +'</div>';
+    +'</div>'
+    +'<div class="room-score-strip host">'+roomScoreStripHtml(g,cur.uid,true)+'</div>';
   var row=document.getElementById('room-score-row');
   row.innerHTML=[1,2,3,4,5,6,7,8,9,10].map(function(n){return '<button type="button" class="room-score-btn'+(n===existingScore?' on':'')+'" onclick="roomScoreSet('+n+')">'+n+'</button>';}).join('');
 }
 function roomScoreWaitRefresh(g){
-  var el=document.getElementById('room-score-live'); if(!el) return;
-  var joined=g.joined||{}, removed=g.removed||{}, drawings=g.drawings||{}, scores=g.scores||{};
-  var uids=Object.keys(joined).filter(function(uid){return !removed[uid]&&drawings[uid];});
-  if(!uids.length){ el.innerHTML='<div class="empty-sheet">'+_t('roomGameNoDrawings')+'</div>'; return; }
-  var nowUid=g.scoringNow||'';
-  el.innerHTML=uids.map(function(uid){
-    var nm=(joined[uid]&&joined[uid].name)||_t('playerFallback');
-    var sc=scores[uid];
-    var isCur=(uid===nowUid);
-    return '<div class="room-score-live-row'+(sc?' scored':'')+(isCur?' scoring-now':'')+'">'
-      +'<div class="room-score-live-thumb"><img src="'+escHtml(drawings[uid].url)+'" alt="Drawing"></div>'
-      +'<div class="room-score-live-name">'+escHtml(nm)+'</div>'
-      +'<div class="room-score-live-val'+(sc?'':' empty')+'">'+(sc?sc+'/10':'—')+'</div>'
-      +'</div>';
-  }).join('');
+  var img=document.getElementById('room-score-now-img'); if(!img) return;
+  var nmEl=document.getElementById('room-score-now-name'), valEl=document.getElementById('room-score-now-val'), strip=document.getElementById('room-score-strip');
+  var uids=roomScoreUids(g), joined=g.joined||{}, drawings=g.drawings||{}, scores=g.scores||{};
+  if(!uids.length){ img.style.display='none'; nmEl.textContent=_t('roomGameNoDrawings'); valEl.textContent=''; strip.innerHTML=''; strip._h=''; return; }
+  var now=uids.indexOf(g.scoringNow)>=0?g.scoringNow:uids[0];
+  img.style.display='';
+  if(img.getAttribute('src')!==drawings[now].url) img.setAttribute('src',drawings[now].url);   // only swap the picture when the host moved on (no reload flash)
+  nmEl.textContent=(joined[now]&&joined[now].name)||_t('playerFallback');
+  valEl.textContent=scores[now]?scores[now]+'/10':'…';
+  var html=roomScoreStripHtml(g,now,false); if(strip._h!==html){ strip.innerHTML=html; strip._h=html; }
 }
 function roomGameExitResult(){
   _roomGameResultDismissed=true;
@@ -5655,6 +5694,7 @@ function roomGameEndGame(btn){
 function roomScoreSet(val){
   if(!_roomIsHost||!_roomCode||!db) return;
   var cur=_roomScoreList[_roomScoreIdx]; if(!cur) return;
+  document.querySelectorAll('#room-score-row .room-score-btn').forEach(function(b){ b.classList.toggle('on',+b.textContent===val); });   // shown at once, not after the server answers
   db.ref('rooms/'+_roomCode+'/games/current/scores/'+cur.uid).set(val)
     .then(function(){ roomScoreRender(); })
     .catch(function(){ toast(_t('roomPostFail')); });
@@ -5834,12 +5874,14 @@ function roomGameGalleryRefresh(g){
   var el=document.getElementById('room-game-gallery'); if(!el) return;
   var joined=(g&&g.joined)||{}, removed=(g&&g.removed)||{}, drawings=(g&&g.drawings)||{};
   var uids=Object.keys(joined).filter(function(uid){return !removed[uid];});
-  el.innerHTML=uids.map(function(uid){
+  var html=uids.map(function(uid){
     var nm=(joined[uid]&&joined[uid].name)||'?';
     var d=drawings[uid];
     if(d&&d.url) return '<div class="room-game-gallery-cell filled"><img src="'+escHtml(d.url)+'" alt="Drawing by '+escHtml(nm)+'"><div class="gallery-name">'+escHtml(nm)+'</div></div>';
     return '<div class="room-game-gallery-cell empty-slot">'+_ic(_icBrush,16)+'<div class="gallery-name">'+escHtml(nm)+'</div></div>';
   }).join('');
+  if(el._h===html) return;   // nothing new: keep the pictures in place instead of reloading them on every update
+  el._h=html; el.innerHTML=html;
 }
 function roomGamePrevTableHtml(){
   var g=_roomLastFinishedGame; if(!g||!g.scores) return '';
@@ -9568,7 +9610,9 @@ function roomGameRenderTab(){
     if(_dc && !_dc.width){ _roomGameLastRenderKey=null; }
   } else if(mode==='scoring-wait'){
     panel.innerHTML=_roomGameHeaderBar(g)+voiceBarHtml()+'<div class="room-draw-topbar"><span>'+_ic(_icStar,14)+' '+_t('roomGameScoring')+'</span><span>'+escHtml(g.topic||'')+'</span></div>'
-      +'<div class="room-score-live" id="room-score-live"></div>';
+      +'<div class="room-score-now"><span id="room-score-now-name"></span><span id="room-score-now-val"></span></div>'
+      +'<img class="room-score-gallery-img" id="room-score-now-img" alt="">'
+      +'<div class="room-score-strip" id="room-score-strip"></div>';
     roomScoreWaitRefresh(g);
   } else if(mode==='scoring-host'){
     _roomScoreIdx=0;
