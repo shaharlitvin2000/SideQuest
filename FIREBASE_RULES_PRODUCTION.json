@@ -628,14 +628,24 @@
             },
             "ttal": {
               ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
-              "phase": { ".validate": "newData.isString() && (newData.val() === 'pick' || newData.val() === 'write' || newData.val() === 'vote' || newData.val() === 'reveal')" },
+              "phase": {
+                ".write": "auth != null && root.child('rooms').child($code).child('games').child('current').child('status').val() === 'active' && data.parent().child('phase').val() === 'write' && data.parent().child('tellerUid').val() === auth.uid && newData.val() === 'vote'",
+                ".validate": "newData.isString() && (newData.val() === 'pick' || newData.val() === 'write' || newData.val() === 'vote' || newData.val() === 'reveal')"
+              },
               "round": { ".validate": "newData.isNumber() && newData.val() >= 0" },
               "totalRounds": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20" },
               "selectionMode": { ".validate": "newData.isString() && (newData.val() === 'random' || newData.val() === 'specific')" },
               "tellerUid": { ".validate": "newData.isString()" },
               "tellerName": { ".validate": "newData.isString() && newData.val().length <= 60" },
-              "statements": { ".validate": true },
-              "lieIdx": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2" },
+              "statements": {
+                ".write": "auth != null && root.child('rooms').child($code).child('games').child('current').child('status').val() === 'active' && data.parent().child('phase').val() === 'write' && data.parent().child('tellerUid').val() === auth.uid",
+                ".validate": "newData.hasChildren(['0','1','2'])",
+                "$i": { ".validate": "($i === '0' || $i === '1' || $i === '2') && newData.isString() && newData.val().length > 0 && newData.val().length <= 120" }
+              },
+              "lieIdx": {
+                ".write": "auth != null && root.child('rooms').child($code).child('games').child('current').child('status').val() === 'active' && data.parent().child('phase').val() === 'write' && data.parent().child('tellerUid').val() === auth.uid",
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2"
+              },
               "votes": {
                 "$uid": {
                   ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2",

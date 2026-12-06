@@ -283,6 +283,7 @@ async function main() {
   await pickTests(P);
   await invAccTests(P);
   await drawUrlTests(P);
+  await ttalTests(P);
   await wipe();   // leave the emulator namespace clean
 }
 
@@ -597,6 +598,31 @@ async function drawUrlTests(P) {
   await expect(S, 'storage file outside roomdrawings/', false, () => put('https://firebasestorage.googleapis.com/v0/b/flasharena-f35b1.firebasestorage.app/o/avatars%2Fx.png?alt=media'));
   await expect(S, 'path traversal in the name', false, () => put('https://firebasestorage.googleapis.com/v0/b/flasharena-f35b1.firebasestorage.app/o/roomdrawings%2F..%2Favatars%2Fx.png?alt=media'));
   await expect(S, "valid URL into another player's slot", false, () => put(B, H));
+}
+
+// ── Two Truths and a Lie: the teller (any player the host picked, not only the host) writes their 3 statements, the lie's index
+// and phase write->vote in one update. Only while it is their write phase of an active game; nobody else, and no other phase.
+async function ttalTests(P) {
+  const S = 'ttal teller';
+  await wipe(); await seedRoom(P, { name: 'Ttal Room' });
+  await rootDb.ref('rooms/' + P + '/members/' + A).set({ name: 'Alice', at: Date.now() });
+  await rootDb.ref('rooms/' + P + '/members/' + O).set({ name: 'Other', at: Date.now() });
+  const g = (phase, teller, status) => rootDb.ref('rooms/' + P + '/games/current').set({ type: 'ttal', status: status || 'active', hostUid: H, startedAt: Date.now(),
+    joined: { [H]: { name: 'H', at: 0 }, [A]: { name: 'Alice', at: 1 }, [O]: { name: 'Other', at: 2 } }, ttal: { phase, round: 0, totalRounds: 3, selectionMode: 'random', tellerUid: teller, tellerName: 'x' } });
+  const b = 'rooms/' + P + '/games/current/ttal/';
+  const sub = (uid, st, lie, ph) => db[uid].ref().update({ [b + 'statements']: st || { 0: 'a', 1: 'b', 2: 'c' }, [b + 'lieIdx']: lie == null ? 1 : lie, [b + 'phase']: ph || 'vote' });
+  await g('write', A); await expect(S, 'teller (not host) submits statements', true, () => sub(A));
+  check(S, 'phase is vote after the teller submit', (await rootDb.ref(b + 'phase').once('value')).val() === 'vote');
+  await g('write', A); await expect(S, 'another player submits for the teller', false, () => sub(O));
+  await g('write', H); await expect(S, 'host as teller submits', true, () => sub(H));
+  await g('vote', A); await expect(S, 'teller rewrites in the vote phase', false, () => sub(A));
+  await g('write', A); await expect(S, 'teller jumps to reveal', false, () => sub(A, null, null, 'reveal'));
+  await g('write', A); await expect(S, 'teller writes 4 statements', false, () => sub(A, { 0: 'a', 1: 'b', 2: 'c', 3: 'd' }));
+  await g('write', A); await expect(S, 'teller writes a 121-char statement', false, () => sub(A, { 0: 'x'.repeat(121), 1: 'b', 2: 'c' }));
+  await g('write', A); await expect(S, 'teller writes lieIdx 3', false, () => sub(A, null, 3));
+  await g('write', A); await expect(S, 'teller changes the round', false, () => db[A].ref(b + 'round').set(5));
+  await g('write', A, 'finished'); await expect(S, 'teller submits after the game finished', false, () => sub(A));
+  await g('write', A); await expect(S, 'host still moves the phase (reveal/next round)', true, () => db[H].ref().update({ [b + 'phase']: 'pick', [b + 'statements']: null, [b + 'lieIdx']: null }));
 }
 
 main().then(() => {
