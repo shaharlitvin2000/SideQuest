@@ -8431,9 +8431,12 @@ function rpsSubmitChoice(choice){
   try{ roomGameRenderTab(); }catch(e){}
   roomFn('rpsMove')({roomCode:_roomCode,op:'pick',choice:choice}).catch(function(e){console.error('[RPS] choice',e);});
 }
-var _rpsMyPick=null;
+var _rpsMyPick=null, _rpsRevAt={};
+// retried every 1.5 s while the match is still 'choose' (a failed or too-early call must not freeze the match)
 function rpsHostReveal(m){
-  var g=_roomGame; if(!g||!rpsOnce('rev:'+g.startedAt+':'+(m.r||0)+'_'+(m.i||0)+'_'+(m.sub||0))) return;
+  var g=_roomGame; if(!g) return;
+  var k=g.startedAt+':'+(m.r||0)+'_'+(m.i||0)+'_'+(m.sub||0), t=Date.now();
+  if(_rpsRevAt[k]&&t-_rpsRevAt[k]<1500) return; _rpsRevAt[k]=t;
   roomFn('rpsMove')({roomCode:_roomCode,op:'reveal'}).catch(function(e){console.error('[RPS] reveal',e);});
 }
 function rpsHostTick(){
@@ -8627,7 +8630,7 @@ function rpsRenderActive(g){
   } else if(m.status==='choose'){
     var myChoice=isP1?m.p1c:isP2?m.p2c:null;
     var _pk=g.startedAt+'_'+(m.r||0)+'_'+(m.i||0)+'_'+(m.sub||0);
-    if(isPlayer&&_rpsMyPick&&_rpsMyPick.k===_pk) myChoice=myChoice||_rpsMyPick.c; else if(myChoice==='x'&&_rpsMyPick&&_rpsMyPick.k===_pk) myChoice=_rpsMyPick.c;
+    if(_rpsMyPick&&_rpsMyPick.k===_pk&&(!myChoice||myChoice==='x')) myChoice=_rpsMyPick.c;
     if(myChoice==='x') myChoice='?';   // picked on another device: no button highlighted
     if(isPlayer&&!myChoice&&_annBusy){ _annQ.length=0; roomAnnounceSkip(); }   // the how-to and match cards would hide the buttons for the whole 4 seconds
     if(isPlayer&&!myChoice) html+='<div class="rps-turn">'+escHtml(_t('rpsYourTurn'))+'</div>';

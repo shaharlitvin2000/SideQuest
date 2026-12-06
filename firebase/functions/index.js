@@ -3783,23 +3783,24 @@ async function rpsMoveImpl(data, uid, now) {
     const sec = await secretRef.child(field).transaction(cur => (cur ? undefined : choice));
     if (!sec.committed) return { ok: false, reason: 'already' };
     // the marker only into an empty slot of the same sub-round
-    await db.ref(`${base}/rps/match`).transaction(cur => {
+    const tx = await db.ref(`${base}/rps/match`).transaction(cur => {
       if (cur === null) return null;   // first call runs on an empty local cache; the real value comes on the retry
-      if (cur.status !== 'choose' || (cur.sub || 0) !== (m.sub || 0) || cur[field]) return undefined;
+      if (cur.status !== 'choose' || (cur.sub || 0) !== (m.sub || 0) || (cur.r || 0) !== (m.r || 0) || (cur.i || 0) !== (m.i || 0) || cur[field]) return undefined;
       cur[field] = 'x';
       return cur;
     });
-    return { ok: true };
+    const after = tx.snapshot && tx.snapshot.val();
+    return { ok: !!(tx.committed && after && after[field] === 'x') };
   }
 
   // reveal: the host only, once both picked or the 4 seconds are over (server clock, small allowance)
   if (hostSnap.val() !== uid) throw new functions.https.HttpsError('permission-denied', 'Only the host');
   const bothIn = !!m.p1c && !!m.p2c;
-  if (!bothIn && !(typeof m.subStartedAt === 'number' && now - m.subStartedAt >= 3500)) return { ok: false, reason: 'too-early' };
+  if (!bothIn && !(typeof m.subStartedAt === 'number' && now - m.subStartedAt >= 3000)) return { ok: false, reason: 'too-early' };
   const secret = (await secretRef.once('value')).val() || {};
   const res = await db.ref(`${base}/rps/match`).transaction(cur => {
     if (cur === null) return null;   // empty local cache on the first call; retried with the real value
-    if (cur.status !== 'choose' || (cur.sub || 0) !== (m.sub || 0)) return undefined;
+    if (cur.status !== 'choose' || (cur.sub || 0) !== (m.sub || 0) || (cur.r || 0) !== (m.r || 0) || (cur.i || 0) !== (m.i || 0)) return undefined;
     cur.p1c = RPS_PICKS.includes(secret.p1c) ? secret.p1c : 'timeout';
     cur.p2c = m.p2 ? (RPS_PICKS.includes(secret.p2c) ? secret.p2c : 'timeout') : null;
     cur.status = 'reveal';
