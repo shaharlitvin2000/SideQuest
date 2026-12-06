@@ -4054,7 +4054,7 @@ function roomCreate(){
       logEv('room_create');
       roomOpen(code,true);
       if(pendingName){
-        firebase.functions().httpsCallable('setRoomName')({roomCode:code,name:pendingName}).catch(function(){});
+        roomFn('setRoomName')({roomCode:code,name:pendingName}).catch(function(){});
       }
     })
     .catch(function(){ toast(_t('roomCreateFail')); });
@@ -4087,7 +4087,7 @@ function roomNameSave(){
   var nm=_rcNormName(inp&&inp.value), ek=_rcNameErr(nm);
   if(ek){ toast(_t(ek)); return; }
   var btn=document.querySelector('#room-name-sheet .room-sheet-save'); btnLoading(btn);
-  firebase.functions().httpsCallable('setRoomName')({roomCode:_roomCode,name:nm}).then(function(){
+  roomFn('setRoomName')({roomCode:_roomCode,name:nm}).then(function(){
     roomSheetClose();   // header updates itself via the meta listener
     toast(_t('saved'));
   }).catch(function(e){
@@ -4227,10 +4227,11 @@ function roomOpen(code, isHost){
   // running keeps ticking (and the auto-join / host auto-transition still fire) while browsing
   // Videos or the tier list, per שחר's explicit "leaving the tab doesn't leave the game" requirement.
   if(_roomGameRef){try{_roomGameRef.off();}catch(e){}}
+  if(_roomGameRaf){ cancelAnimationFrame(_roomGameRaf); _roomGameRaf=0; }
   _roomGame=null; _roomJoinPromptFor=null; _roomGameLastRenderKey=null; roomJoinPromptHide();
   clearTimeout(_roomGameActiveTimer);
   _roomGameRef=db.ref('rooms/'+code+'/games/current');
-  _roomGameRef.on('value',function(s){ roomGameOnUpdate(s.val()); },function(){});
+  _roomGameRef.on('value',function(s){ _roomGameQueue(s.val()); },function(){});
   // host's shared game selection (rooms/<code>/games/pick): everyone sees the same glowing card
   if(_roomPickRef){try{_roomPickRef.off();}catch(e){}}
   _roomPick=null;
@@ -4489,13 +4490,13 @@ function roomMissionSave(){
   var isNew=_roomMissionIsNew;
   var viewSeq=_roomViewSeq!==null?_roomViewSeq:_roomMissionSeq;
   if(isNew){
-    firebase.functions().httpsCallable('setRoomMission')({
+    roomFn('setRoomMission')({
       roomCode:_roomCode, mission:newMission, addMission:true,
       announceText:'🆕 '+_t('roomMissionChanged').replace('{m}',newMission)
     }).catch(function(){});
   } else {
     var changed=(newMission!==(_roomMissions[viewSeq]?_roomMissions[viewSeq].text:_roomMission));
-    firebase.functions().httpsCallable('setRoomMission')({
+    roomFn('setRoomMission')({
       roomCode:_roomCode, mission:newMission, editMission:true, targetSeq:viewSeq,
       announceText:changed?('🔄 '+_t('roomMissionChanged').replace('{m}',newMission)):''
     }).catch(function(){});
@@ -4505,7 +4506,7 @@ function roomMissionSave(){
 function roomMissionSetActive(){
   if(!_roomIsHost||!_roomCode) return;
   var viewSeq=_roomViewSeq!==null?_roomViewSeq:_roomMissionSeq;
-  firebase.functions().httpsCallable('setRoomMission')({
+  roomFn('setRoomMission')({
     roomCode:_roomCode, switchMission:true, targetSeq:viewSeq,
     announceText:'📌 '+_t('roomMissionChanged').replace('{m}',_roomMissions[viewSeq]?_roomMissions[viewSeq].text:'')
   }).catch(function(){});
@@ -4521,7 +4522,7 @@ function roomMissionDelete(){
     confirmLabel:_t('delete')||'Delete',
     danger:true,
     onConfirm:function(){
-      firebase.functions().httpsCallable('setRoomMission')({
+      roomFn('setRoomMission')({
         roomCode:_roomCode, deleteMission:true, targetSeq:viewSeq
       }).catch(function(){});
       _roomViewSeq=null;
@@ -5257,7 +5258,7 @@ function roomInviteSend(){
   if(!_roomCode) return;
   var btn=document.getElementById('room-invite-send-btn');
   if(btn) btn.disabled=true;
-  var fn=firebase.functions().httpsCallable('sendRoomInvite');
+  var fn=roomFn('sendRoomInvite');
   fn({roomCode:_roomCode,targetUids:uids}).then(function(){
     logEv('invite_send',{count:uids.length});
     toast(_t('roomInviteSent'));
@@ -5339,6 +5340,16 @@ function roomJoinPrompt(){
 function roomJoinPromptHide(){ var el=document.getElementById('room-join-sheet'); if(el) el.classList.remove('show'); }
 function roomJoinLater(){ roomJoinPromptHide(); _roomGameLastRenderKey=null; roomGameRenderTab(); }
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') roomJoinPrompt(); });
+// Many players in a room = a burst of games/current snapshots (each vote, join, flip); handling and re-rendering every one
+// in a row is what made busy rooms feel behind. Only the newest snapshot of a burst is handled, once per frame; a hidden
+// page (no frames) handles each at once so the host's game steps keep running in the background.
+var _roomGameNext,_roomGameRaf=0;
+function _roomGameQueue(g){
+  _roomGameNext=g;
+  if(document.hidden||typeof requestAnimationFrame!=='function'){ if(_roomGameRaf){ cancelAnimationFrame(_roomGameRaf); _roomGameRaf=0; } roomGameOnUpdate(g); return; }
+  if(_roomGameRaf) return;
+  _roomGameRaf=requestAnimationFrame(function(){ _roomGameRaf=0; if(_roomGameRef) roomGameOnUpdate(_roomGameNext); });   // the room may have closed meanwhile
+}
 function roomGameOnUpdate(g){
   // a stored game of a removed type (potato/trivia/carlly/wchain) is treated as no game at all
   if(g&&(ROOM_GAMES_REMOVED[g.type]||(g.type==='bball'&&!BBALL_ON))) g=null;   // Hoops with the gate off: not shown, not joined, nothing loaded
@@ -5652,7 +5663,7 @@ function roomGameEndGame(btn){
       var base='rooms/'+_roomCode+'/games/current/';
       var upd={};upd[base+'status']='finished';upd[base+'finishedAt']=firebase.database.ServerValue.TIMESTAMP;
       db.ref().update(upd).then(function(){
-        firebase.functions().httpsCallable('finishRoomGame')({roomCode:_roomCode}).catch(function(){});
+        roomFn('finishRoomGame')({roomCode:_roomCode}).catch(function(){});
       }).catch(function(){});
     }
     else db.ref('rooms/'+_roomCode+'/games/current/status').set('cancelled').catch(function(){ toast(_t('roomPostFail')); });
@@ -5679,7 +5690,7 @@ function roomGameFinishScoring(clickedBtn){
   _roomGameFinishInFlight=true;
   var btns=document.querySelectorAll('#room-tab-games button'); btns.forEach(function(b){ if(b!==clickedBtn) b.disabled=true; });
   btnLoading(clickedBtn);
-  firebase.functions().httpsCallable('finishRoomGame')({roomCode:_roomCode})
+  roomFn('finishRoomGame')({roomCode:_roomCode})
     .catch(function(e){
       console.error('[Game] finish failed',e);
       toast(_t('roomPostFail'));
@@ -6032,7 +6043,7 @@ function _partyGameFinish(type){
   updates[base+'status']='finished';
   updates[base+'finishedAt']=firebase.database.ServerValue.TIMESTAMP;
   db.ref().update(updates).then(function(){
-    firebase.functions().httpsCallable('finishRoomGame')({roomCode:_roomCode}).catch(function(e){console.error('['+type+'] finishRoomGame',e);});
+    roomFn('finishRoomGame')({roomCode:_roomCode}).catch(function(e){console.error('['+type+'] finishRoomGame',e);});
   }).catch(function(){});
 }
 // ═══════════════════════════ MEMORY GAME ═══════════════════════
@@ -6076,7 +6087,7 @@ function roomMemoryStartConfirm(){
     roomSheetClose();
   }).catch(function(){ _roomStartPending=false; toast(_t('roomPostFail')); });
 }
-function memoryCall(data){ return firebase.functions().httpsCallable('memoryMove')(data); }
+function memoryCall(data){ return roomFn('memoryMove')(data); }
 // host, at the end of the start grace: the server builds the board and flips the game to active
 function memoryHostBegin(startedAt){
   var code=_roomCode;
@@ -8911,7 +8922,7 @@ function digRequestFinish(code,key){
   function step(){
     if(f.done||_digFin!==f||_roomCode!==code) return;
     f.tries++;
-    firebase.functions().httpsCallable('finishDigGame')({roomCode:code}).then(function(res){
+    roomFn('finishDigGame')({roomCode:code}).then(function(res){
       var r=res&&res.data&&res.data.digResult;
       if(r){ f.done=true; digShowOfficial(r); } else retry(4000);
     }).catch(function(e){
@@ -9187,7 +9198,7 @@ function bballLaunch(g){
     else { bballWaitHide(); toast(_t('bballLoadFail')); }
   }).then(function(){ if(_bballLaunching===key) _bballLaunching=null; });
 }
-function bballFinishCall(){ return firebase.functions().httpsCallable('finishBballGame'); }
+function bballFinishCall(){ return roomFn('finishBballGame'); }
 function bballBegin(g,cfg){
   var code=_roomCode, key=g.startedAt;
   var players=Object.keys(cfg.players).map(function(u){ return {uid:u,idx:cfg.players[u].i,name:cfg.players[u].name||''}; });
@@ -9604,9 +9615,9 @@ function roomRenderAll(){
     if(!posts.length){
       // distinguish "this room has no videos at all" from "none match the current filters" --
       // the latter needs a different empty state so it's clear filters (not the room) are why.
-      vids.innerHTML=emptyState(EMPTY_IC.video, _t(hasAnyMedia?'roomNoVideosFiltered':'roomNoVideos'));
+      _setHtmlIfChanged(vids,emptyState(EMPTY_IC.video, _t(hasAnyMedia?'roomNoVideosFiltered':'roomNoVideos')));
     } else {
-      vids.innerHTML=posts.map(function(p,i){
+      var _vidsChanged=_setHtmlIfChanged(vids,posts.map(function(p,i){
         var nm=p.name||'', uid=p.uid||'';
         var init=escHtml((nm||'?').charAt(0).toUpperCase());
         var col=(typeof getUserColor==='function')?getUserColor(nm||uid||'?'):'var(--accent)';
@@ -9629,10 +9640,9 @@ function roomRenderAll(){
         return '<div class="room-vid-card" data-vidx="'+i+'" data-uid="'+escHtml(uid)+'" data-name="'+escHtml(nm)+'" title="'+escHtml(p.caption||'')+'">'+media+del+appr
           +'<div class="room-vid-info" data-role="author"><div class="room-vid-av" style="background:'+col+'">'+init+'</div><span class="room-vid-name">'+escHtml(nm)+premiumSlot(uid)+hostTag+modTag+'</span></div>'
           +'</div>';
-      }).join('');
+      }).join(''));
+      if(_vidsChanged){ gridThumbRetry(vids); try{hydratePremiumBadges(vids);}catch(e){} }
     }
-    gridThumbRetry(vids);
-    try{hydratePremiumBadges(vids);}catch(e){}
     // tap the name/avatar -> that user's profile; tap the video -> fullscreen viewer
     vids.onclick=function(e){
       var db2=e.target.closest('[data-role="del"]'); if(db2){ roomDeleteVideo(db2.dataset.pid); return; }
@@ -9650,9 +9660,9 @@ function roomRenderAll(){
     textOnly.forEach(function(p){ msgs.push({uid:p.uid,name:p.name,text:'📝 '+(p.caption||''),at:p.at}); });
     msgs.sort(function(a,b){ return (a.at||0)-(b.at||0); });
     if(!msgs.length){
-      chat.innerHTML='<div class="room-chat-empty">'+_t('roomChatEmpty')+'</div>';
+      _setHtmlIfChanged(chat,'<div class="room-chat-empty">'+_t('roomChatEmpty')+'</div>');
     } else {
-      chat.innerHTML=msgs.map(function(c){
+      var _chatChanged=_setHtmlIfChanged(chat,msgs.map(function(c){
         var nm=c.name||'', uid=c.uid||'', txt=c.text||'';
         if(txt.indexOf('🔄 ')===0){ return '<div class="rcm rcm-sys">'+escHtml(txt)+'</div>'; }
         var col=(typeof getUserColor==='function')?getUserColor(nm||uid||'?'):'var(--accent)';
@@ -9665,9 +9675,9 @@ function roomRenderAll(){
         var timeStr='';
         if(c.at){var d=new Date(c.at);timeStr='<span class="rcm-time">'+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')+'</span>';}
         return '<div class="rcm" data-uid="'+escHtml(uid)+'" data-name="'+escHtml(nm)+'"><span class="rcm-name" style="color:'+col+'">'+crown+escHtml(nm)+timeStr+'</span>'+premiumSlot(uid)+modC+'<span class="rcm-text">'+escHtml(txt)+'</span>'+delMsg+'</div>';
-      }).join('');
+      }).join(''));
+      if(_chatChanged){ try{hydratePremiumBadges(chat);}catch(e){} }
     }
-    try{hydratePremiumBadges(chat);}catch(e){}
     _roomTapWire(chat);
     if(_roomChatOpen && (nearBottom||true)) chat.scrollTop=chat.scrollHeight;
     // unread badge on the Chat button when the chat screen is closed
@@ -9678,9 +9688,21 @@ function roomRenderAll(){
     }
   }
 }
+// Room callables run in europe-west1, next to the database: from us-central1 each database step inside them crossed the Atlantic.
+(function(){
+  function noAc(el){ if(!el||el._noAc||!el.matches||!el.matches('input:not([type]),input[type="text"],input[type="search"],textarea')) return; el._noAc=1; el.setAttribute('autocomplete','sm-'+(el.id||'field')); el.setAttribute('data-lpignore','true'); el.setAttribute('data-form-type','other'); }
+  document.addEventListener('focusin',function(e){ noAc(e.target); },true);
+  document.addEventListener('pointerdown',function(e){ noAc(e.target); },true);
+  function all(){ try{ document.querySelectorAll('input,textarea').forEach(noAc); }catch(e){} }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',all); else all();
+})();
+var _roomFns=null;
+function roomFn(name){ if(!_roomFns) _roomFns=firebase.app().functions('europe-west1'); return _roomFns.httpsCallable(name); }
+// Only touch the DOM when the markup really changed: a chat line or a join used to rebuild the whole video grid (every thumbnail reloaded).
+function _setHtmlIfChanged(el,html){ if(el._lastHtml===html) return false; el._lastHtml=html; el.innerHTML=html; return true; }
 function roomChatDeleteMsg(mid){
   if(!mid||!_roomCode||!roomCanMod()) return;
-  firebase.functions().httpsCallable('roomDeleteChatMessage')({roomCode:_roomCode,messageId:mid})
+  roomFn('roomDeleteChatMessage')({roomCode:_roomCode,messageId:mid})
     .then(function(){ toast(_t('roomMsgDeleted')); })
     .catch(function(){ toast(_t('roomPostFail')); });
 }
@@ -9701,7 +9723,7 @@ function roomChatSend(){
   var tempId='_pending_'+Date.now()+'_'+Math.random().toString(36).slice(2);
   _roomChatArr.push({id:tempId, uid:userUID, name:myName(), text:sendText, at:Date.now()});
   roomRenderAll();
-  firebase.functions().httpsCallable('sendRoomChat')({roomCode:code, text:sendText})
+  roomFn('sendRoomChat')({roomCode:code, text:sendText})
     .then(function(){ if(inp) try{inp.focus();}catch(e){} })
     .catch(function(){
       toast(_t('chatSendFail'));

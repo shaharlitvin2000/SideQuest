@@ -3,6 +3,11 @@ const admin = require('firebase-admin');
 
 admin.initializeApp();
 const db = admin.database();
+// The room callables run in europe-west1 too, next to the database (europe-west1): from us-central1 every database
+// read/write inside them crossed the Atlantic (~100 ms each, 5-8 of them per chat message or memory flip), and the
+// players (Israel) are nearer Europe too. us-central1 stays for app copies still calling it; the site calls europe-west1.
+const ROOM_FN_REGIONS = ['us-central1', 'europe-west1'];
+const roomFns = functions.region(...ROOM_FN_REGIONS);
 
 // Best-effort delete of a Firebase-Storage-hosted file given its public download URL. Silently
 // no-ops for non-Storage URLs so it's safe to call unconditionally on any post's mediaURL/thumbnailURL.
@@ -2988,7 +2993,7 @@ exports.createFeedPost = functions
 // in the room, a per-uid rate limit, the shared abuse budget, the content filter, and a room-level cap on stored messages.
 const ROOM_CHAT_KEEP = 200;        // newest messages kept per room
 const ROOM_CHAT_PRUNE_EVERY = 25;  // prune check runs every N messages (one read of the newest KEEP, then a bounded delete)
-exports.sendRoomChat = functions.https.onCall(async (data, context) => {
+exports.sendRoomChat = roomFns.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
@@ -3067,7 +3072,7 @@ exports.sendRoomChat = functions.https.onCall(async (data, context) => {
 // write path, via the Admin SDK, same as every other room-chat mutation. Removing a single bad
 // message needed the same server-side path rather than a rules change opening chat up to direct
 // client deletes. Host+mods only, same gate roomDeleteVideo's own rule uses for posts.
-exports.roomDeleteChatMessage = functions.https.onCall(async (data, context) => {
+exports.roomDeleteChatMessage = roomFns.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
@@ -3091,7 +3096,7 @@ exports.roomDeleteChatMessage = functions.https.onCall(async (data, context) => 
   return { success: true };
 });
 
-exports.setRoomMission = functions.https.onCall(async (data, context) => {
+exports.setRoomMission = roomFns.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
@@ -3742,7 +3747,7 @@ exports.memoryWinner = memoryWinner;
 exports.memoryNewGame = memoryNewGame;
 exports.memoryShuffle = memoryShuffle;
 
-exports.memoryMove = functions.https.onCall(async (data, context) => {
+exports.memoryMove = roomFns.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;               // guests (anonymous auth) may play
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
@@ -3825,7 +3830,7 @@ exports.memoryMove = functions.https.onCall(async (data, context) => {
   return op === 'flip' ? { ok: true, face: out.face, finished: !!out.finished } : { ok: true, finished: !!out.finished };
 });
 
-exports.finishRoomGame = functions.https.onCall(async (data, context) => {
+exports.finishRoomGame = roomFns.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
@@ -4276,7 +4281,7 @@ exports.finishDigGameCore = finishDigGameCore; // exposed for the test scripts o
 // the same result. The 5-minute sweep (cleanupEmptyRooms) is the fallback when every phone died.
 // Guests (anonymous) may call it: the caller only triggers the judging (membership + server-time gate in finishRoomMatchCore);
 // who gets paid never depends on the caller, and awardRoomMatchWin pays real (non-anonymous) accounts only.
-exports.finishDigGame = functions.https.onCall(async (data, context) => {
+exports.finishDigGame = roomFns.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
@@ -4297,7 +4302,7 @@ function finishBballGameCore(roomCode, callerUid, opts) { return finishRoomMatch
 exports.finishBballGameCore = finishBballGameCore;                                            // exposed for the test scripts only
 exports.bballSweepAction = (room, now) => roomMatchSweepAction(BBALL_MATCH, room, now);       // exposed for the test scripts only
 exports.sweepBballGames = (roomsVal, now) => sweepRoomMatches(BBALL_MATCH, roomsVal, now);    // exposed for the test scripts only
-exports.finishBballGame = functions.https.onCall(async (data, context) => {
+exports.finishBballGame = roomFns.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
@@ -4587,7 +4592,7 @@ exports.changeUsername = functions.https.onCall(async (data, context) => {
 // can't grab the same name in a race. The name doubles as the room's display label everywhere
 // (roomList entry, room header). An empty name is rejected.
 // The name's normalized form is the registry KEY, so it must avoid RTDB's forbidden key chars.
-exports.setRoomName = functions.https.onCall(async (data, context) => {
+exports.setRoomName = roomFns.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
@@ -4642,7 +4647,7 @@ exports.setRoomName = functions.https.onCall(async (data, context) => {
 // ROOM GAME — INVITE SPECIFIC USERS
 // ══════════════════════════════════════════════════════════════════
 
-exports.sendRoomInvite = functions.https.onCall(async (data, context) => {
+exports.sendRoomInvite = roomFns.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
   if (!uid || isAnonymousCaller(context)) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
