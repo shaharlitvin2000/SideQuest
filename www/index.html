@@ -10225,7 +10225,7 @@ window.addEventListener('keydown',function(e){
 var _dg={active:false};
 var _dc,_dctx,_dW,_dH,_ddpr;
 var _dState,_dPlayer,_dObs,_dOrbs,_dParts,_dPopups,_dStars;
-var _dScoreF,_dScore,_dBest=0,_dSpeed,_dSpawnT,_dOrbT,_dSweepT,_dDiff;
+var _dScoreF,_dScore,_dBest=0,_dSpeed,_dSpawnT,_dOrbT,_dSweepT,_dDiff,_dEdgeT=0;
 var _dFrameId,_dLastT=0;
 var _dShakeX=0,_dShakeY=0,_dShakeD=0;
 var _dCombo=0,_dComboT=0,_dGameTime=0;
@@ -10314,7 +10314,7 @@ function _dInit(){
   _dPlayer={x:_dW*_dPX,y:_dH/2,trail:[],wingPhase:0,tilt:0,glow:0};
   _dObs=[];_dOrbs=[];_dParts=[];_dPopups=[];
   _dScoreF=0;_dScore=0;_dSpeed=_dBASE;
-  _dSpawnT=1.2;_dOrbT=2;_dSweepT=12;
+  _dSpawnT=1.2;_dOrbT=2;_dSweepT=12;_dEdgeT=0;
   _dDiff=0;_dGameTime=0;
   _dCombo=0;_dComboT=0;
   _dShakeX=0;_dShakeY=0;_dShakeD=0;
@@ -10356,17 +10356,25 @@ function _dVertClear(newOb){
 function _dSpawnOb(){
   var types=_dDiff<4?['saw']:_dDiff<10?['saw','barrier']:_dDiff<20?['saw','barrier','missile']:['saw','barrier','missile','mine'];
   var type=_dPick(types);
-  var m=40;var bs=Math.min(.25,_dDiff*.01);
+  var m=18;var bs=Math.min(.25,_dDiff*.01);   // obstacles reach the very top and bottom too, so hugging an edge is not a safe spot
   var rawY=m+Math.random()*(_dH-m*2);
   var biasedY=_dPlayer?_dLerp(rawY,_dPlayer.y,bs):rawY;
   var y=Math.max(m,Math.min(_dH-m,biasedY));
   var ob;
   if(type==='saw'){var r=16+Math.random()*10;ob={type:'saw',x:_dW+r+10,y:y,r:r,speed:1,rot:0};}
-  else if(type==='barrier'){var maxH=Math.min(140,70+_dDiff*3);var h=60+Math.random()*(maxH-60);var by=Math.max(m,Math.min(_dH-h-m,y-h/2));ob={type:'barrier',x:_dW+20,y:by,w:18,h:h,speed:.9,stripeOff:0};}
+  else if(type==='barrier'){var maxH=Math.min(140,70+_dDiff*3);var h=60+Math.random()*(maxH-60);var by=Math.max(0,Math.min(_dH-h,y-h/2));ob={type:'barrier',x:_dW+20,y:by,w:18,h:h,speed:.9,stripeOff:0};}
   else if(type==='missile') ob={type:'missile',x:_dW+30,y:y,speed:1.6+Math.random()*.4,size:14};
   else ob={type:'mine',x:_dW+20,y:y,r:12,speed:.7,pulsePhase:Math.random()*Math.PI*2};
   ob.hit=false;
   var nb=_dObBounds(ob);
+  for(var i=0;i<_dObs.length;i++){if(_dBoundsOvlp(nb,_dObBounds(_dObs[i]),40)) return false;}
+  if(!_dVertClear(ob)) return false;
+  _dObs.push(ob);return true;
+}
+
+function _dSpawnEdge(){
+  var r=18,y=Math.max(r+2,Math.min(_dH-r-2,_dPlayer.y));
+  var ob={type:'saw',x:_dW+r+10,y:y,r:r,speed:1.15,rot:0,hit:false},nb=_dObBounds(ob);
   for(var i=0;i<_dObs.length;i++){if(_dBoundsOvlp(nb,_dObBounds(_dObs[i]),40)) return false;}
   if(!_dVertClear(ob)) return false;
   _dObs.push(ob);return true;
@@ -10482,6 +10490,9 @@ function _dUpdate(dt){
   if(_dState==='playing'){
     _dSpawnT-=dt;if(_dSpawnT<=0){_dSpawnOb();var iv=.6-_dDiff*.01;_dSpawnT=Math.max(.32,iv)*(.8+Math.random()*.4);}
     _dOrbT-=dt;if(_dOrbT<=0){_dSpawnOrb();_dOrbT=2.5+Math.random()*1.5-_dDiff*.03;if(_dOrbT<1.2) _dOrbT=1.2;}
+    // hiding at the top or bottom edge: after a moment there a saw comes straight along that edge
+    if(_dPlayer.y<60||_dPlayer.y>_dH-60) _dEdgeT+=dt; else _dEdgeT=Math.max(0,_dEdgeT-dt*2);
+    if(_dEdgeT>1.2&&_dSpawnEdge()) _dEdgeT=0;
     _dSweepT-=dt;if(_dSweepT<=0&&_dDiff>6){_dSpawnSweep();_dSweepT=Math.max(5,12-_dDiff*.25)+Math.random()*3;}
     _dScoreF+=_dSpeed*dt*.12;_dScore=Math.floor(_dScoreF);
     document.getElementById('dodge-score').textContent=_dScore;
