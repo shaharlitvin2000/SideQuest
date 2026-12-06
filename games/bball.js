@@ -864,7 +864,7 @@ function createHud(rootEl, cfg) {
       html += '<h2>' + title + '</h2><div class="bb-res">';
       res.ranking.forEach(function (r) { html += '<div class="bb-rr' + (win[r.uid] ? ' win' : '') + '"><span class="rk">' + r.rank + '</span><i style="background:' + SEAT_COL[r.idx] + '"></i><b dir="auto">' + escapeHtml(cfg.names[r.idx]) + '</b><span class="sc">' + r.score + '</span></div>'; });
       html += '</div>';
-      if (fin.official || fin.unofficial || fin.pending) html += '<div class="bb-off' + (fin.unofficial ? ' bad' : '') + '">' + escapeHtml(fin.official ? S.official : fin.unofficial ? S.unofficial : S.checking) + '</div>';
+      if (fin.official || fin.unofficial) html += '<div class="bb-off' + (fin.unofficial ? ' bad' : '') + '">' + escapeHtml(fin.official ? S.official : fin.unofficial ? S.unofficial : S.checking) + '</div>';
       // online: the hash line only shows on a mismatch, and the room's own buttons (outside this module) replace Play again / the map buttons
       if (!(cfg.online && fin.info.ok)) html += '<div class="bb-hash' + (fin.info.ok ? '' : ' bad') + '">' + escapeHtml(fin.info.ok ? S.hashOk + ' ' + fin.info.finalHash : S.hashBad + ' ' + fin.info.finalHash + ' / ' + fin.info.resolveHash) + '</div>';
       if (!cfg.online) {
