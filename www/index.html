@@ -3351,10 +3351,15 @@ function homeTab(which){
   if(which==='me'){ try{syncFxToggle();}catch(e){} var pvt=document.getElementById('pv-toggle'); if(pvt) pvt.checked=gpvOn(); homeNickRender(); }
   if(which==='solo') soloBestRender();
 }
+// Solo best scores live only on this device. They are stored with a check value, so a number typed into
+// localStorage by hand is ignored (reads as 0). This stops casual edits; it cannot stop someone who reads the code.
+function _soloSig(k,n){var s=k+':'+n+':side-mission-best',h=5381;for(var i=0;i<s.length;i++){h=((h*33)^s.charCodeAt(i))>>>0;}return h.toString(36);}
+function soloBestGet(k){try{var v=localStorage.getItem(k+'_best2')||'',m=v.match(/^(\d{1,7})\.([0-9a-z]+)$/);return (m&&_soloSig(k,+m[1])===m[2])?+m[1]:0;}catch(e){return 0;}}
+function soloBestSet(k,n){try{localStorage.setItem(k+'_best2',n+'.'+_soloSig(k,n));}catch(e){}}
 function soloBestRender(){
   [['dodge','dodgeBest'],['tower','towerBest']].forEach(function(g){
     var el=document.getElementById('lp-best-'+g[0]); if(!el) return;
-    var n=0; try{ n=parseInt(localStorage.getItem(g[0]+'_best'),10)||0; }catch(e){}
+    var n=soloBestGet(g[0]);
     el.textContent=n>0?_t(g[1]).replace('{n}',n):'';
   });
 }
@@ -10217,12 +10222,13 @@ window.addEventListener('keydown',function(e){
 // ══════════ DODGE RUN (singleplayer) ══════════
 (function(){
 var _dg={active:false};
+var _dNow=performance.now.bind(performance),_dRealT0=0;   // anti-cheat: the real clock, kept before any console script can replace it
 var _dc,_dctx,_dW,_dH,_ddpr;
 var _dState,_dPlayer,_dObs,_dOrbs,_dParts,_dPopups,_dStars;
 var _dScoreF,_dScore,_dBest=0,_dSpeed,_dSpawnT,_dOrbT,_dSweepT,_dDiff;
 var _dFrameId,_dLastT=0;
 var _dShakeX=0,_dShakeY=0,_dShakeD=0;
-var _dCombo=0,_dComboT=0,_dGameTime=0;
+var _dCombo=0,_dComboT=0,_dGameTime=0,_dCheat=false;
 var _dBASE=190,_dPX=0.15;
 var _dS=1,_dT=0,_dScroll=0;
 var _dTouchLastY=null;
@@ -10307,7 +10313,7 @@ function _dInitStars(){
 function _dInit(){
   _dPlayer={x:_dW*_dPX,y:_dH/2,trail:[],wingPhase:0,tilt:0,glow:0};
   _dObs=[];_dOrbs=[];_dParts=[];_dPopups=[];
-  _dScoreF=0;_dScore=0;_dSpeed=_dBASE;
+  _dScoreF=0;_dScore=0;_dSpeed=_dBASE;_dCheat=false;_dRealT0=_dNow();
   _dSpawnT=1.2;_dOrbT=2;_dSweepT=12;
   _dDiff=0;_dGameTime=0;
   _dCombo=0;_dComboT=0;
@@ -10423,7 +10429,8 @@ function _dDie(){
   _dSpawnParts(_dPlayer.x,_dPlayer.y,15,'#fff',200,.4);
   _dSpawnParts(_dPlayer.x,_dPlayer.y,10,'#FFD23F',250,.5);
   var isNew=_dScore>_dBest;
-  if(isNew){_dBest=_dScore;try{localStorage.setItem('dodge_best2',String(_dBest));}catch(e){}}
+  if(_dImpossible()) isNew=false;
+  if(isNew){_dBest=_dScore;soloBestSet('dodge',_dBest);}
   setTimeout(function(){
     document.getElementById('dodge-death-msg').textContent=_dDeathMsg();
     document.getElementById('dodge-death-lbl').textContent=isNew?_t('dodgeNewBest'):_t('dodgeDistance');
@@ -10478,6 +10485,7 @@ function _dUpdate(dt){
     _dOrbT-=dt;if(_dOrbT<=0){_dSpawnOrb();_dOrbT=2.5+Math.random()*1.5-_dDiff*.03;if(_dOrbT<1.2) _dOrbT=1.2;}
     _dSweepT-=dt;if(_dSweepT<=0&&_dDiff>6){_dSpawnSweep();_dSweepT=Math.max(5,12-_dDiff*.25)+Math.random()*3;}
     _dScoreF+=_dSpeed*dt*.12;_dScore=Math.floor(_dScoreF);
+    if(_dSpeed>420||dt>.0501||_dGameTime>(_dNow()-_dRealT0)/1000+1||_dImpossible()){_dCheat=true;_dDie();return;}
     document.getElementById('dodge-score').textContent=_dScore;
   }
   for(var i=_dPopups.length-1;i>=0;i--){var p=_dPopups[i];p.y-=40*dt;p.life-=dt;if(p.life<=0) _dPopups.splice(i,1);}
@@ -10575,7 +10583,7 @@ function _dDraw(){
 
 function _dLoop(now){
   _dFrameId=requestAnimationFrame(_dLoop);
-  var dt=Math.min((now-_dLastT)/1000,.05);_dLastT=now;
+  var dt=(now-_dLastT)/1000;if(dt>.05)dt=.05;if(!(dt>0))dt=0;_dLastT=now;
   _dT+=dt;_dScroll+=(_dState==='playing'?_dSpeed:40)*dt;
   _dUpdate(dt);_dDraw();
 }
@@ -10637,7 +10645,7 @@ window.openDodgeGame=function(){
   _dg._resizeHandler=function(){if(_dg.active) _dResize();};
   window.addEventListener('resize',_dg._resizeHandler);
   _dBindListeners();
-  try{localStorage.removeItem('dodge_best');var sb=localStorage.getItem('dodge_best2');if(sb) _dBest=parseInt(sb,10)||0;}catch(e){}
+  try{localStorage.removeItem('dodge_best');}catch(e){}_dBest=soloBestGet('dodge');
   try{var ss=localStorage.getItem('dodge_sfx');if(ss!==null) _dSfxOn=ss!=='0';}catch(e){}
   var sfxToggle=document.getElementById('dodge-sfx-toggle');
   if(sfxToggle){sfxToggle.className='dodge-toggle'+(_dSfxOn?' on':'');sfxToggle.onclick=function(){_dSfxOn=!_dSfxOn;this.className='dodge-toggle'+(_dSfxOn?' on':'');try{localStorage.setItem('dodge_sfx',_dSfxOn?'1':'0');}catch(e){}};}
@@ -10665,7 +10673,10 @@ window.openDodgeGame=function(){
   try{applyTranslations();}catch(e){}
 };
 
-function _dSaveBest(){if(_dScore>_dBest){_dBest=_dScore;try{localStorage.setItem('dodge_best2',String(_dBest));}catch(e){}}}
+function _dSaveBest(){if(_dScore>_dBest&&!_dImpossible()){_dBest=_dScore;soloBestSet('dodge',_dBest);}}
+// Anti-cheat: the most a run can score in _dGameTime seconds (top speed the whole time plus an unbroken orb combo).
+// A run above it was changed from outside the game (debugger or script), so it ends at once and never becomes a best score.
+function _dImpossible(){var t=_dGameTime||0,n=Math.floor(t/1.2)+2;return _dCheat||_dScore>420*.12*t+15*n*(n+1)/2+20;}
 window.closeDodgeGame=function(){
   if(_dState==='playing'){_dPause();return;}
   document.getElementById('dodge-overlay').classList.remove('in-run');
@@ -10685,7 +10696,8 @@ var _twg={active:false};
 var _twc,_twctx,_twW,_twH,_twdpr;
 var _twS=1,_twVW=0,_twOX=0;
 var _twState,_twPlayer,_twPlats,_twParts,_twPopups,_twStars,_twClouds;
-var _twScore,_twBest=0,_twCamY,_twMaxY,_twGameTime;
+var _twNow=performance.now.bind(performance),_twRealT0=0;   // anti-cheat: the real clock, kept before any console script can replace it
+var _twScore,_twBest=0,_twCamY,_twMaxY,_twGameTime,_twBounceY=0,_twCheat=false;
 var _twFrameId,_twLastT=0;
 var _twShakeX=0,_twShakeY=0,_twShakeD=0;
 var _twAudioCtx=null,_twSfxOn=true,_twSettingsFrom='start';
@@ -10823,7 +10835,7 @@ function _twInit(){
   _twPlats.push({x:_twW/2-60,y:startY,w:120,type:'normal',phase:0,ox:0,crumbleT:0,dead:false});
   _twLastPlat={cx:_twW/2,w:120};
   _twPlayer.y=startY-14;
-  _twPlayer.vy=_twJUMP;
+  _twPlayer.vy=_twJUMP;_twBounceY=_twPlayer.y;_twCheat=false;_twRealT0=_twNow();
   _twGenPlatforms(startY-_twH*2);
   document.getElementById('tower-score').textContent='0m';
   var tce=document.getElementById('tower-combo');if(tce)tce.style.opacity='0';
@@ -10894,7 +10906,7 @@ function _twUpdate(dt){
         var platX=p.type==='moving'?p.x+Math.sin(_twGameTime*(p.spd||2)+p.phase)*60:p.x;
         if(px2>platX&&px1<platX+p.w&&py>=p.y&&py-_twPlayer.vy*dt<=p.y+8){
           _twPlayer.y=p.y-pb;
-          _twPlayer.vy=_twJUMP;
+          _twPlayer.vy=_twJUMP;_twBounceY=_twPlayer.y;
           _twPlayer.squash=1;_twPlayer.squashT=.15;
           _twSfx('jump');
           _twSpawnParts(_twPlayer.x,p.y,5,'#FFFFFF',70,.22);
@@ -10920,6 +10932,9 @@ function _twUpdate(dt){
       }
     }
 
+    // Anti-cheat ("flying"): a jump can never rise faster than the jump speed or higher than its arc above the last
+    // platform (680^2 / (2*1400) = 165px). Anything past that was changed from outside the game, so the run ends at once and never sets a best.
+    if(_twPlayer.vy<-681||_twPlayer.y<_twBounceY-190||_twGRAV!==1400||_twJUMP!==-680||dt>.0501||_twGameTime>(_twNow()-_twRealT0)/1000+1){_twCheat=true;_twDie();return;}
     if(_twPlayer.y<_twMaxY) _twMaxY=_twPlayer.y;
     var targetCam=_twMaxY-_twH*.65;
     if(targetCam<_twCamY) _twCamY+=(targetCam-_twCamY)*5*dt;
@@ -10969,7 +10984,8 @@ function _twDie(){
   _twSpawnParts(_twPlayer.x,_twPlayer.y,30,'#FF6B4A',300,.6);
   _twSpawnParts(_twPlayer.x,_twPlayer.y,15,'#fff',200,.4);
   var isNew=_twScore>_twBest;
-  if(isNew){_twBest=_twScore;try{localStorage.setItem('tower_best2',String(_twBest));}catch(e){}}
+  if(_twCheat) isNew=false;
+  if(isNew){_twBest=_twScore;soloBestSet('tower',_twBest);}
   setTimeout(function(){
     document.getElementById('tower-death-msg').textContent=_twDeathMsg();
     document.getElementById('tower-death-lbl').textContent=isNew?_t('towerNewBest'):_t('towerHeight');
@@ -11079,7 +11095,7 @@ function _twDraw(){
 
 function _twLoop(now){
   _twFrameId=requestAnimationFrame(_twLoop);
-  var dt=Math.min((now-_twLastT)/1000,.05);_twLastT=now;
+  var dt=(now-_twLastT)/1000;if(dt>.05)dt=.05;if(!(dt>0))dt=0;_twLastT=now;
   _twUpdate(dt);_twDraw();
 }
 
@@ -11175,7 +11191,7 @@ window.openTowerGame=function(){
   _twg._resizeHandler=function(){if(_twg.active) _twResize();};
   window.addEventListener('resize',_twg._resizeHandler);
   _twBindListeners();
-  try{localStorage.removeItem('tower_best');var sb=localStorage.getItem('tower_best2');if(sb) _twBest=parseInt(sb,10)||0;}catch(e){}
+  try{localStorage.removeItem('tower_best');}catch(e){}_twBest=soloBestGet('tower');
   try{var ss=localStorage.getItem('tower_sfx');if(ss!==null) _twSfxOn=ss!=='0';}catch(e){}
   var sfxToggle=document.getElementById('tower-sfx-toggle');
   if(sfxToggle){sfxToggle.className='tower-toggle'+(_twSfxOn?' on':'');sfxToggle.onclick=function(){_twSfxOn=!_twSfxOn;this.className='tower-toggle'+(_twSfxOn?' on':'');try{localStorage.setItem('tower_sfx',_twSfxOn?'1':'0');}catch(e){}};}
@@ -11203,7 +11219,7 @@ window.openTowerGame=function(){
   try{applyTranslations();}catch(e){}
 };
 
-function _twSaveBest(){if(_twScore>_twBest){_twBest=_twScore;try{localStorage.setItem('tower_best2',String(_twBest));}catch(e){}}}
+function _twSaveBest(){if(_twScore>_twBest&&!_twCheat){_twBest=_twScore;soloBestSet('tower',_twBest);}}
 window.closeTowerGame=function(){
   if(_twState==='playing'){_twPause();return;}
   document.getElementById('tower-overlay').classList.remove('in-run');
