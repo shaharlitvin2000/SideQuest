@@ -34,7 +34,7 @@ var STRINGS = {
   biome2: 'Stone depths', biome3: 'The deep', goldRush: 'Gold Rush!', powerSurge: 'Power Surge!', jackpot: 'Jackpot!', finalSeconds: 'Final 20 seconds', youAlone: "You're alone", youAloneExit: "You're alone — exit and win!",
   leaveQ: 'Leave match?', leave: 'Leave', stay: 'Stay', exitLabel: 'Leave match', left: 'left',
   waiting: 'Waiting for results', checking: 'checking', youWon: 'You won!', youWonTie: 'You won! Tied for first', winner: 'Winner',
-  watching: 'Watching', hintTouch: 'Drag to steer. Tap the button to use a power-up.', hintKeys: 'Arrows or WASD to steer. Space uses a power-up.'
+  watching: 'Watching', hintTouch: 'Drag to steer. Tap the button to use a power-up.', hintKeys: 'Hold the mouse button to dig toward the cursor, or use arrows / WASD. Right-click or Space uses a power-up.'
 };
 
 var PAD_TOP = 64, PAD_BOTTOM = 190;                                         // CSS px kept clear for the HUD above and the phone's controls below (landscape = desktop: bottom pad 40)
@@ -236,7 +236,7 @@ function start(opts) {
   var evs, evI, schedule, schedI, cdShown, fx, fxLow = false, fxCostN = 0, fxCostSum = 0, fxMaps = {}, fxRay = {}, pulls, anyLeft, alone, ann, annQ, annFree, annLog, aclk, finalSaid, leaveOpen, boardH = 0, api;
   var vw = 1, vh = 1, dpr = 1, scale = 1, res = 1, rubblePat = null, ox = 0;   // ox: screen px of dark wall on each side of the shaft
   var chunks = new Map(), CH = 16, CHPX = CH * CELL;
-  var input = { x: 0, y: 0 }, keys = {}, stick = null, hintTimer = 0;
+  var input = { x: 0, y: 0 }, keys = {}, stick = null, hintTimer = 0, mouse = null;   // mouse: { id, sx, sy } while the left button is held (screen px in the root)
   var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);   // no flashes, rays, ring, shards or shake: only the slow wash
   var online = opts.mode === 'online', watch = online && !!opts.watch, fol = null, folPin = null, net = online ? opts.net : null, clock = opts.clock || Date.now, t0Ms = opts.t0 || 0, resolveFn = opts.resolve || C.resolveMatch;
   var catching = false, matchN = 1, byUid = {}, waveCache = {}, offs = [], L, tried, acked, useQ, lostSeen, claimsMap, lastRes, dirty, lastResolve, resolveCost, checkUntil, official, claimsCount, hashMismatch, lastPoseSent, lastPoseV, lastStale, handlers;
@@ -461,7 +461,7 @@ function start(opts) {
     for (var i = 0; i < players.length; i++) {
       var p = players[i]; if (p.left) continue;
       if (p.remote) { remoteTimers(p); continue; }
-      var inp = p.bot ? botInput(p, dt) : catching ? { x: 0, y: 0 } : (kx || ky ? { x: kx, y: ky } : input);
+      var inp = p.bot ? botInput(p, dt) : catching ? { x: 0, y: 0 } : (kx || ky ? { x: kx, y: ky } : mouse && p === me ? mouseInput(p) : input);
       stepPlayer(p, inp.x, inp.y, dt);
     }
     fuseBombs();
@@ -1008,11 +1008,14 @@ function start(opts) {
     if (watch) { if (phase !== 'over' && !elEnd.contains(e.target)) { cycleFol(); e.preventDefault(); } return; }   // a watcher only taps to switch drills
     if (e.target === elPower || elPower.contains(e.target)) { usePower(me); e.preventDefault(); return; }
     if (elExit.contains(e.target) || elAlone.contains(e.target) || elLeave.contains(e.target)) return;
-    if (e.pointerType === 'mouse' || stick || phase === 'over' || elEnd.contains(e.target)) return;
+    if (phase === 'over' || elEnd.contains(e.target)) return;
+    if (e.pointerType === 'mouse') { onMouseDown(e); return; }
+    if (stick) return;
     var b = root.getBoundingClientRect(); stick = { id: e.pointerId, x: e.clientX - b.left, y: e.clientY - b.top };
     elStick.style.left = stick.x + 'px'; elStick.style.top = stick.y + 'px'; elStick.classList.add('on'); e.preventDefault();
   }
   function onMove(e) {
+    if (mouse && e.pointerId === mouse.id) { var mb = root.getBoundingClientRect(); mouse.sx = e.clientX - mb.left; mouse.sy = e.clientY - mb.top; return; }
     if (!stick || e.pointerId !== stick.id) return;
     // Full speed is reached STICK_R px from where the thumb landed, but the thumb cannot go past the edge of the screen: in each
     // direction the full-speed distance is shortened to the room that is really left (minus STICK_EDGE, the bezel / gesture bar), so a
@@ -1025,9 +1028,24 @@ function start(opts) {
     if (m < STICK_DEAD) { input.x = 0; input.y = 0; } else { input.x = nx; input.y = ny; }
   }
   function onUp(e) {
+    if (mouse && e.pointerId === mouse.id) { mouse = null; return; }
     if (!stick || e.pointerId !== stick.id) return;
     stick = null; input.x = 0; input.y = 0; elKnob.style.transform = ''; elStick.classList.remove('on');
     elStick.style.left = '76px'; elStick.style.top = (vh - 84) + 'px';
+  }
+  // mouse: hold the left button and the drill heads for the cursor (full speed MOUSE_FULL world px or more away, easing in closer); right button uses the power
+  var MOUSE_FULL = 40, MOUSE_DEAD = 4;
+  function mouseInput(p) {
+    var wx = (mouse.sx - ox) / scale, wy = mouse.sy / scale + viewTop(), dx = wx - p.x, dy = wy - p.y, d = hyp(dx, dy);
+    if (d < MOUSE_DEAD) return { x: 0, y: 0 };
+    var k = Math.min(1, d / MOUSE_FULL) / d; return { x: dx * k, y: dy * k };
+  }
+  function onMouseDown(e) {
+    if (e.button === 2) { if (phase === 'play') usePower(me); e.preventDefault(); return; }
+    if (e.button !== 0) return;
+    var b = root.getBoundingClientRect(); mouse = { id: e.pointerId, sx: e.clientX - b.left, sy: e.clientY - b.top };
+    try { root.setPointerCapture(e.pointerId); } catch (er) {}
+    e.preventDefault();
   }
   var MOVE_KEYS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1 };
   function onKey(e) {
@@ -1037,9 +1055,10 @@ function start(opts) {
     if (!MOVE_KEYS[e.code]) return;
     keys[e.code] = e.type === 'keydown'; e.preventDefault();
   }
-  function onBlur() { for (var k in keys) keys[k] = false; }   // a key held while the window loses focus never gets its keyup
+  function onBlur() { for (var k in keys) keys[k] = false; mouse = null; }   // a key held while the window loses focus never gets its keyup
   root.addEventListener('pointerdown', onDown); root.addEventListener('pointermove', onMove);
   root.addEventListener('pointerup', onUp); root.addEventListener('pointercancel', onUp);
+  root.addEventListener('contextmenu', function (e) { if (!watch) e.preventDefault(); });   // the right button is the power button
   window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey); window.addEventListener('resize', resize); window.addEventListener('blur', onBlur);
   if (online) elEnd.classList.add('online');   // online, what comes after the results is the host page's job (onEnd)
   $('.dig-end button').addEventListener('click', function () { if (!online) newMatch((Math.random() * 1e9) | 0); });
