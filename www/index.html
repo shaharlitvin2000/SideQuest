@@ -6145,7 +6145,9 @@ function memoryHostBegin(startedAt){
     if(_roomCode===code&&_roomGame&&_roomGame.status==='inviting'&&_roomGame.startedAt===startedAt) db.ref('rooms/'+code+'/games/current/status').set('cancelled').catch(function(){});
   });
 }
-var _memT=null,_memOff=0,_memOffOn=false,_memPend=null,_memBusy=false,_memLast=null,_memSkipFor=null,_memJit=0,_memJitFor=null;
+var _memT=null,_memOff=0,_memOffOn=false,_memPend=null,_memBusy=false,_memLast=null,_memSkipFor=null,_memJit=0,_memJitFor=null,_memPingFor=null,_memPingAt=0;
+// wakes the server function before this player's flip, so the flip does not wait for a cold start (reveals nothing)
+function memoryPing(){ var t=Date.now(); if(!_roomCode||t-_memPingAt<20000) return; _memPingAt=t; memoryCall({roomCode:_roomCode,op:'ping'}).catch(function(){}); }
 function memoryNow(){ return Date.now()+_memOff; }
 function memoryStop(){ if(_memT){ clearInterval(_memT); _memT=null; } _memPend=null; _memBusy=false; _memLast=null; _memSkipFor=null; }
 function memoryPresent(uid){ return !_roomMembersList.length||_roomMembersList.some(function(m){return m.uid===uid;}); }
@@ -6167,6 +6169,7 @@ function memoryRenderArena(g){
   if(_roomIsHost) html+='<div class="room-draw-submit-row"><button class="room-sheet-cancel is-danger" onclick="roomGameEndGame(this)">'+_t('roomGameEndGame')+'</button></div>';
   html+='</div>';
   if(!_memT) _memT=setInterval(memoryTick,250);
+  if(mem.order.indexOf(userUID)>=0) memoryPing();
   setTimeout(function(){ memoryRefreshArena(_roomGame); },0);
   return html;
 }
@@ -6196,7 +6199,9 @@ function memoryRefreshArena(g){
     if(face!=null&&f.getAttribute('data-f')!==String(face)){ f.setAttribute('data-f',face); f.innerHTML=MEMORY_FACES[face]||'?'; }
     if(face==null&&f.hasAttribute('data-f')){ f.removeAttribute('data-f'); f.innerHTML=''; }
   }
-  var mine=cur===userUID, tt=mine?_t('roomMemoryYourTurn'):_t('roomMemoryWaiting').replace('{name}',names[cur]||_t('playerFallback'));
+  var mine=cur===userUID;
+  if(mine&&g.status==='active'&&_memPingFor!==mem.turnAt){ _memPingFor=mem.turnAt; if(!Object.keys(up).length) memoryPing(); }
+  var tt=mine?_t('roomMemoryYourTurn'):_t('roomMemoryWaiting').replace('{name}',names[cur]||_t('playerFallback'));
   var tEl=document.getElementById('memory-turn-t'); if(tEl.textContent!==tt) tEl.textContent=tt;
   document.getElementById('memory-turn').classList.toggle('my-turn',mine);
   var limit=(memoryPresent(cur)?20:5)*1000;

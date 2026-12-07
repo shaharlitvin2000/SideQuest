@@ -3831,14 +3831,24 @@ exports.memoryMove = roomFns.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError('invalid-argument', 'Invalid room code');
   }
   const op = data.op;
+  // 'ping' only wakes this function's instance (the client sends it when a game opens and when a turn starts), so
+  // the real flip does not pay a cold start: it reads and writes nothing and reveals nothing.
+  if (op === 'ping') return { ok: true };
   if (op !== 'start' && op !== 'flip' && op !== 'skip') {
     throw new functions.https.HttpsError('invalid-argument', 'Invalid op');
   }
-  if (await checkActionRateLimit(uid, op === 'start' ? 'mem_start' : 'mem_move', op === 'start' ? 10 : 60)) {
+  const base = `rooms/${roomCode}/games/current`;
+  // The rate limit, the members and (for flip/skip) the private deck are read in parallel: each one is a database
+  // round trip, and one after another they were most of the wait before a flipped card showed its face.
+  const [limited, membersSnap, deckSnap] = await Promise.all([
+    checkActionRateLimit(uid, op === 'start' ? 'mem_start' : 'mem_move', op === 'start' ? 10 : 60),
+    db.ref(`rooms/${roomCode}/members`).once('value'),
+    op === 'start' ? null : db.ref(`memoryDecks/${roomCode}`).once('value')
+  ]);
+  if (limited) {
     throw new functions.https.HttpsError('resource-exhausted', 'Too many requests. Please wait a moment.');
   }
-  const base = `rooms/${roomCode}/games/current`;
-  const members = (await db.ref(`rooms/${roomCode}/members`).once('value')).val() || {};
+  const members = membersSnap.val() || {};
   if (!members[uid]) {
     throw new functions.https.HttpsError('permission-denied', 'Not a member of this room');
   }
@@ -3879,7 +3889,7 @@ exports.memoryMove = roomFns.https.onCall(async (data, context) => {
     return { ok: true, n: pairs, order: built.memory.order };
   }
 
-  const deck = (await db.ref(`memoryDecks/${roomCode}`).once('value')).val();
+  const deck = deckSnap.val();
   if (!deck) {
     throw new functions.https.HttpsError('failed-precondition', 'No memory game is running');
   }
