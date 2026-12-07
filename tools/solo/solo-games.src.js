@@ -6,7 +6,7 @@
 // localStorage by hand is ignored (reads as 0). This stops casual edits; it cannot stop someone who reads the code.
 function _soloSig(k,n){var s=k+':'+n+':side-mission-best',h=5381;for(var i=0;i<s.length;i++){h=((h*33)^s.charCodeAt(i))>>>0;}return h.toString(36);}
 function soloBestGet(k){try{var v=localStorage.getItem(k+'_best2')||'',m=v.match(/^(\d{1,7})\.([0-9a-z]+)$/);return (m&&_soloSig(k,+m[1])===m[2])?+m[1]:0;}catch(e){return 0;}}
-function soloBestSet(k,n){try{localStorage.setItem(k+'_best2',n+'.'+_soloSig(k,n));}catch(e){}}
+function soloBestSet(k,n){if(!_soloWOk())return;try{localStorage.setItem(k+'_best2',n+'.'+_soloSig(k,n));}catch(e){}}
 function soloBestRender(){
   [['dodge','dodgeBest'],['tower','towerBest']].forEach(function(g){
     var el=document.getElementById('lp-best-'+g[0]); if(!el) return;
@@ -19,6 +19,13 @@ window.__soloBR=soloBestRender;
 // Tamper lock. When a run sees impossible play, or the page's clock or Math functions were replaced from the console,
 // the player is taken out of the game and the solo games stay locked until the page is reloaded clean.
 var _soloLocked=false, _soloKick=[], _soloTick=0;
+// A second, independent clock: a Web Worker reports its own elapsed time. A script that speeds up the page's clock before
+// the site loads (a userscript) does not reach the worker, so a run that is ahead of it was sped up. Without the worker
+// (it could not start) a run can still be played, but it never saves a best score.
+var _soloW=null, _soloWT=0;
+try{ _soloW=new Worker(URL.createObjectURL(new Blob(['var t0=performance.now();setInterval(function(){postMessage(performance.now()-t0)},200);'],{type:'text/javascript'}))); _soloW.onmessage=function(e){ if(typeof e.data==='number'&&e.data>=_soloWT) _soloWT=e.data; }; }catch(e){ _soloW=null; }
+function _soloWOk(){ return !!_soloW&&_soloWT>0; }
+function _soloAhead(gameT,w0){ return _soloWOk()&&gameT>(_soloWT-w0)/1000+1.5; }
 var _soloFnStr=Function.prototype.toString;
 function _soloNative(f){ try{ return typeof f==='function' && _soloFnStr.call(f).indexOf('[native code]')>=0; }catch(e){ return false; } }
 function _soloClean(){ return /* requestAnimationFrame is wrapped by Sentry, so it is not checked here; a faster loop is caught by the real-clock check in each game */ _soloNative(performance.now) && _soloNative(Date.now) && _soloNative(Math.min) && _soloNative(Math.max) && _soloNative(Math.floor); }
@@ -44,7 +51,7 @@ var _dState,_dPlayer,_dObs,_dOrbs,_dParts,_dPopups,_dStars;
 var _dScoreF,_dScore,_dBest=0,_dSpeed,_dSpawnT,_dOrbT,_dSweepT,_dDiff,_dEdgeT=0;
 var _dFrameId,_dLastT=0;
 var _dShakeX=0,_dShakeY=0,_dShakeD=0;
-var _dCombo=0,_dComboT=0,_dGameTime=0,_dCheat=false;
+var _dCombo=0,_dComboT=0,_dGameTime=0,_dCheat=false,_dW0=0;
 var _dBASE=190,_dPX=0.15;
 var _dS=1,_dT=0,_dScroll=0;
 var _dTouchLastY=null;
@@ -129,7 +136,7 @@ function _dInitStars(){
 function _dInit(){
   _dPlayer={x:_dW*_dPX,y:_dH/2,trail:[],wingPhase:0,tilt:0,glow:0};
   _dObs=[];_dOrbs=[];_dParts=[];_dPopups=[];
-  _dScoreF=0;_dScore=0;_dSpeed=_dBASE;_dCheat=false;_dRealT0=_dNow();
+  _dScoreF=0;_dScore=0;_dSpeed=_dBASE;_dCheat=false;_dRealT0=_dNow();_dW0=_soloWT;
   _dSpawnT=1.2;_dOrbT=2;_dSweepT=12;_dEdgeT=0;
   _dDiff=0;_dGameTime=0;
   _dCombo=0;_dComboT=0;
@@ -312,7 +319,7 @@ function _dUpdate(dt){
     if(_dEdgeT>1.2&&_dSpawnEdge()) _dEdgeT=0;
     _dSweepT-=dt;if(_dSweepT<=0&&_dDiff>6){_dSpawnSweep();_dSweepT=Math.max(5,12-_dDiff*.25)+Math.random()*3;}
     _dScoreF+=_dSpeed*dt*.12;_dScore=Math.floor(_dScoreF);
-    if(_dSpeed>420||dt>.0501||_dGameTime>(_dNow()-_dRealT0)/1000+1||_dImpossible()){_dCheat=true;_dDie();_soloTamper();return;}
+    if(_dSpeed>420||dt>.0501||_dGameTime>(_dNow()-_dRealT0)/1000+1||_soloAhead(_dGameTime,_dW0)||_dImpossible()){_dCheat=true;_dDie();_soloTamper();return;}
     document.getElementById('dodge-score').textContent=_dScore;
   }
   for(var i=_dPopups.length-1;i>=0;i--){var p=_dPopups[i];p.y-=40*dt;p.life-=dt;if(p.life<=0) _dPopups.splice(i,1);}
@@ -527,7 +534,7 @@ var _twg={active:false};
 var _twc,_twctx,_twW,_twH,_twdpr;
 var _twS=1,_twVW=0,_twOX=0;
 var _twState,_twPlayer,_twPlats,_twParts,_twPopups,_twStars,_twClouds;
-var _twNow=performance.now.bind(performance),_twRealT0=0;   // anti-cheat: the real clock, kept before any console script can replace it
+var _twNow=performance.now.bind(performance),_twRealT0=0,_twW0=0;   // anti-cheat: the real clock, kept before any console script can replace it
 var _twScore,_twBest=0,_twCamY,_twMaxY,_twGameTime,_twBounceY=0,_twCheat=false;
 var _twFrameId,_twLastT=0;
 var _twShakeX=0,_twShakeY=0,_twShakeD=0;
@@ -666,7 +673,7 @@ function _twInit(){
   _twPlats.push({x:_twW/2-60,y:startY,w:120,type:'normal',phase:0,ox:0,crumbleT:0,dead:false});
   _twLastPlat={cx:_twW/2,w:120};
   _twPlayer.y=startY-14;
-  _twPlayer.vy=_twJUMP;_twBounceY=_twPlayer.y;_twCheat=false;_twRealT0=_twNow();
+  _twPlayer.vy=_twJUMP;_twBounceY=_twPlayer.y;_twCheat=false;_twRealT0=_twNow();_twW0=_soloWT;
   _twGenPlatforms(startY-_twH*2);
   document.getElementById('tower-score').textContent='0m';
   var tce=document.getElementById('tower-combo');if(tce)tce.style.opacity='0';
@@ -765,7 +772,7 @@ function _twUpdate(dt){
 
     // Anti-cheat ("flying"): a jump can never rise faster than the jump speed or higher than its arc above the last
     // platform (680^2 / (2*1400) = 165px). Anything past that was changed from outside the game, so the run ends at once and never sets a best.
-    if(_twPlayer.vy<-681||_twPlayer.y<_twBounceY-190||_twGRAV!==1400||_twJUMP!==-680||dt>.0501||_twGameTime>(_twNow()-_twRealT0)/1000+1){_twCheat=true;_twDie();_soloTamper();return;}
+    if(_twPlayer.vy<-681||_twPlayer.y<_twBounceY-190||_twGRAV!==1400||_twJUMP!==-680||dt>.0501||_twGameTime>(_twNow()-_twRealT0)/1000+1||_soloAhead(_twGameTime,_twW0)){_twCheat=true;_twDie();_soloTamper();return;}
     if(_twPlayer.y<_twMaxY) _twMaxY=_twPlayer.y;
     var targetCam=_twMaxY-_twH*.65;
     if(targetCam<_twCamY) _twCamY+=(targetCam-_twCamY)*5*dt;
