@@ -8036,7 +8036,7 @@ function nhieRenderQuestion(g){
 }
 // ═══════════════════════════ END NEVER HAVE I EVER ═══════════════════════
 // ═══════════════════════════ TWO TRUTHS AND A LIE ═══════════════════════
-var _ttalRounds=3, _ttalMode='random', _ttalSpecific=[];
+var _ttalRounds=3, _ttalMode='random', _ttalSpecific=[]; var _ttalAutoPickKey='';
 function roomTtalStart(){
   if(!_roomIsHost) return;
   _ttalRounds=3; _ttalMode='random'; _ttalSpecific=[];
@@ -8255,20 +8255,13 @@ function ttalRenderPhase(g){
   html+='<div class="ttal-counter">'+(round+1)+' / '+total+'</div>';
   if(phase==='pick'){
     html+='<div class="ttal-title">'+_t('ttalPickTitle')+'</div>';
-    if(_roomIsHost){
-      html+='<div class="ttal-pick-actions">';
-      html+='<button class="ttal-pick-btn" onclick="ttalPickRandom()">🎲 '+_t('ttalPickRandom')+'</button>';
-      html+='<div class="ttal-pick-divider">'+_t('roomTtalOr')+'</div>';
-      html+='<div class="ttal-pick-list">';
-      var used=tt.usedTellers||{};
-      Object.keys(joined).forEach(function(uid){
-        var name=(joined[uid]&&joined[uid].name)||'';
-        var wasUsed=!!used[uid];
-        html+='<button class="ttal-pick-player'+(wasUsed?' used':'')+'" onclick="ttalPickTeller(\''+escJsAttr(uid)+'\')">'+escHtml(name)+(wasUsed?' ✓':'')+'</button>';
-      });
-      html+='</div></div>';
-    } else {
-      html+='<div class="ttal-waiting">'+_t('roomTtalHostPicking')+'</div>';
+    // The host already chose random / chosen players at setup, so the writer is drawn automatically
+    // (from the chosen players, or everyone) instead of asking the host a second time.
+    html+='<div class="ttal-waiting" style="font-size:2rem">🎲</div>';
+    var pickKey=(g.startedAt||'')+':'+round;
+    if(_roomIsHost&&g.status==='active'&&_ttalAutoPickKey!==pickKey){
+      _ttalAutoPickKey=pickKey;
+      setTimeout(function(){var cg=_roomGame;if(cg&&cg.type==='ttal'&&cg.ttal&&cg.ttal.phase==='pick'&&(cg.ttal.round||0)===round) ttalPickRandom();},700);
     }
   } else if(phase==='write'){
     var isTeller=tt.tellerUid===userUID;
