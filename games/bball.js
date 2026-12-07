@@ -235,9 +235,9 @@ function createBots(sim, seats, seed) {
 function resolveCfg(opts, S) {
   opts = opts || {}; S = S || STRINGS;
   if (opts.online) {   // the match cfg as stored in rooms/<code>/bball/cfg; players [{uid, idx, name}]; no bots, no map override
-    var O = opts.online, on = { n: clampN(opts.n), t0: opts.t0, seed: opts.seed, mySeat: -1, bots: [], names: [], players: [], clock: O.clock, online: true, S: S }, j;
-    for (j = 0; j < on.n; j++) on.names.push('—');
-    O.players.forEach(function (p) { on.players.push({ uid: p.uid, idx: p.idx }); if (p.idx >= 0 && p.idx < on.n) on.names[p.idx] = p.uid === O.myUid ? S.you : String(p.name || '').slice(0, 40); if (p.uid === O.myUid) on.mySeat = p.idx; });
+    var O = opts.online, on = { n: clampN(opts.n), t0: opts.t0, seed: opts.seed, mySeat: -1, bots: [], names: [], tags: [], players: [], clock: O.clock, online: true, S: S }, j;
+    for (j = 0; j < on.n; j++) { on.names.push('—'); on.tags.push(''); }
+    O.players.forEach(function (p) { on.players.push({ uid: p.uid, idx: p.idx }); if (p.idx >= 0 && p.idx < on.n) { on.names[p.idx] = p.uid === O.myUid ? S.you : String(p.name || '').slice(0, 40); on.tags[p.idx] = String(p.name || '').slice(0, 40) || on.names[p.idx]; } if (p.uid === O.myUid) on.mySeat = p.idx; });
     return on;
   }
   var n = clampN(opts.n || 4), t0 = opts.t0 !== undefined ? opts.t0 : DEFAULT_T0, seed = opts.seed !== undefined ? opts.seed : Math.floor(Math.random() * 1000000);
@@ -645,6 +645,9 @@ function createRenderer(canvas) {
       ctx.translate(ox2, oy2);
       ctx.fillStyle = 'rgba(8,14,32,.78)'; ctx.strokeStyle = col; ctx.lineWidth = me ? 3.4 : 2; ctx.globalAlpha = me ? 1 : 0.7;   // mine: full cup; the others: small simple cups
       ctx.beginPath(); ctx.arc(sx, LAUNCH_Y + 3, me ? 17 : 12, 0, PI); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
+      var tg = G.tags && G.tags[i];                                          // every player's name under their cup; mine in gold
+      if (tg) { ctx.font = '800 12px Assistant,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(8,14,32,.85)'; ctx.fillStyle = me ? GOLD_COL : '#fff';
+        ctx.strokeText(tg, sx, LAUNCH_Y + 30); ctx.fillText(tg, sx, LAUNCH_Y + 30); }
       if (bs !== 'flying' && !(G.lag && G.lag[i].d > 0)) {
         var pk = 0, p = 0, ux = 0, uy = 1, rec = bs === 'windup' ? sim.pendingRec(i) : null;
         if (rec) { pk = rec.k; var pl2 = Math.sqrt(rec.x * rec.x + rec.y * rec.y) || 1; ux = rec.x / pl2; uy = rec.y / pl2; p = (pl2 / MAXP) * (0.75 + 0.25 * clamp(1 - (pk - (st.tick - 1 + a)) / WINDUP, 0, 1)); }
@@ -925,7 +928,7 @@ function mount(container, opts) {
   sim.onTick = bots.think;
   var dbg = { tick: 0, hash: '--------', hashTick: 0, mapName: sim.world.map.name, seed: cfg.seed, n: cfg.n, myAcc: 0, myRej: 0, allAcc: 0, allRej: 0, fps: 0, simMs: 0, simMax: 0, drawMs: 0, drawMax: 0,
     finalHash: null, resolveHash: null, parity: null, rollbacks: 0, dpr: 1, clock: 0 };
-  var G = { sim: sim, fx: fx, mySeat: cfg.mySeat, aim: null, warnSlot: -1, warnAt: 0, recoil: [], fade: [], last: [], lag: [] };
+  var G = { sim: sim, fx: fx, mySeat: cfg.mySeat, aim: null, warnSlot: -1, warnAt: 0, recoil: [], fade: [], last: [], lag: [], tags: (cfg.tags || cfg.names || []).map(function (t) { return String(t || '').slice(0, 12); }) };
   for (var gi = 0; gi < cfg.n; gi++) { G.lag.push({ born: -1, d: 0, pend: 0 }); G.recoil.push({ on: 0, age: 0, ux: 0, uy: 1 }); G.fade.push({ l: 0, x: 0, y: 0 }); G.last.push({ x: 0, y: 0 }); }
   var dprCap = 2, raf = 0, lastTs = 0, dead = false, ended = false, finished = null, finReq = null;
   var logIdx = 0, appear = [-C.GHOST_TICKS, -C.GHOST_TICKS, -C.GHOST_TICKS, -C.GHOST_TICKS], cc = [0, 0, 0, 0], tmp = { x: 0, y: 0 };
