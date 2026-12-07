@@ -277,8 +277,9 @@ function _dDie(){
 
 function _dUpdate(dt){
   if(_dState!=='playing'&&_dState!=='dead') return;
-  _dGameTime+=dt;_dDiff=_dGameTime*.35;
-  _dSpeed=_dBASE+_dDiff*7;if(_dSpeed>420) _dSpeed=420;
+  var mv=_dState==='playing'?1:0;   // after death the world stops: no scrolling, obstacles, orbs or stars moving
+  if(mv){_dGameTime+=dt;_dDiff=_dGameTime*.35;
+  _dSpeed=_dBASE+_dDiff*7;if(_dSpeed>420) _dSpeed=420;}
   if(_dShakeD>0){_dShakeX=(Math.random()-.5)*_dShakeD*2;_dShakeY=(Math.random()-.5)*_dShakeD*2;_dShakeD*=.86;if(_dShakeD<.3){_dShakeD=0;_dShakeX=0;_dShakeY=0;}}
   if(_dComboT>0){_dComboT-=dt;if(_dComboT<=0){if(_dCombo>1)_dSfx('comboBreak');_dCombo=0;document.getElementById('dodge-combo').style.opacity='0';}}
   if(_dState==='playing'){
@@ -291,7 +292,7 @@ function _dUpdate(dt){
   }
   var hadNear=false;
   for(var i=_dObs.length-1;i>=0;i--){
-    var ob=_dObs[i];ob.x-=_dSpeed*ob.speed*dt;
+    var ob=_dObs[i];ob.x-=_dSpeed*ob.speed*dt*mv;
     if(ob.type==='saw') ob.rot+=dt*6;
     if(ob.type==='mine') ob.pulsePhase+=dt*4;
     if(ob.type==='barrier') ob.stripeOff=(ob.stripeOff+dt*60)%20;
@@ -303,7 +304,7 @@ function _dUpdate(dt){
   }
   if(hadNear&&_dState==='playing'){_dShake(2);_dPlayer.glow=1;_dSfx('near');}
   for(var i=_dOrbs.length-1;i>=0;i--){
-    var orb=_dOrbs[i];orb.x-=_dSpeed*.85*dt;orb.pulse+=dt*5;orb.rot+=dt*3;for(var s=0;s<orb.sparkles.length;s++) orb.sparkles[s].a+=dt*orb.sparkles[s].s;
+    var orb=_dOrbs[i];orb.x-=_dSpeed*.85*dt*mv;orb.pulse+=dt*5;orb.rot+=dt*3;for(var s=0;s<orb.sparkles.length;s++) orb.sparkles[s].a+=dt*orb.sparkles[s].s;
     if(orb.x<-30){_dOrbs.splice(i,1);continue;}
     if(!orb.collected&&_dState==='playing'){
       var dx=_dPlayer.x-orb.x,dy=_dPlayer.y-orb.y,d=Math.hypot(dx,dy);
@@ -324,7 +325,7 @@ function _dUpdate(dt){
   }
   for(var i=_dPopups.length-1;i>=0;i--){var p=_dPopups[i];p.y-=40*dt;p.life-=dt;if(p.life<=0) _dPopups.splice(i,1);}
   for(var i=_dParts.length-1;i>=0;i--){var p=_dParts[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0) _dParts.splice(i,1);}
-  for(var i=0;i<_dStars.length;i++){var s=_dStars[i];s.x-=_dSpeed*s.speed*dt;s.y-=(8+s.size*6)*dt;if(s.x<-4||s.y<-4){s.x=Math.random()*_dW*1.1;s.y=_dH+Math.random()*20;}}
+  for(var i=0;i<_dStars.length;i++){var s=_dStars[i];s.x-=_dSpeed*s.speed*dt*mv;s.y-=(8+s.size*6)*dt*mv;if(s.x<-4||s.y<-4){s.x=Math.random()*_dW*1.1;s.y=_dH+Math.random()*20;}}
 }
 
 function _dDrawPlayer(){
@@ -419,7 +420,7 @@ function _dLoop(now){
   _dFrameId=requestAnimationFrame(_dLoop);
   var dt=(now-_dLastT)/1000;if(dt>.05)dt=.05;if(!(dt>0))dt=0;_dLastT=now;
   if(_dState==='playing'&&((++_soloTick)%60===0)&&!_soloClean()){ _soloTamper(); return; }
-  _dT+=dt;_dScroll+=(_dState==='playing'?_dSpeed:40)*dt;
+  _dT+=dt;_dScroll+=(_dState==='playing'?_dSpeed:_dState==='menu'?40:0)*dt;
   _dUpdate(dt);_dDraw();
 }
 
