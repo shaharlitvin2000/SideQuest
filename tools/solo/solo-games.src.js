@@ -6,7 +6,7 @@
 // localStorage by hand is ignored (reads as 0). This stops casual edits; it cannot stop someone who reads the code.
 function _soloSig(k,n){var s=k+':'+n+':side-mission-best',h=5381;for(var i=0;i<s.length;i++){h=((h*33)^s.charCodeAt(i))>>>0;}return h.toString(36);}
 function soloBestGet(k){try{var v=localStorage.getItem(k+'_best2')||'',m=v.match(/^(\d{1,7})\.([0-9a-z]+)$/);return (m&&_soloSig(k,+m[1])===m[2])?+m[1]:0;}catch(e){return 0;}}
-function soloBestSet(k,n){if(!_soloWOk())return;try{localStorage.setItem(k+'_best2',n+'.'+_soloSig(k,n));}catch(e){}}
+function soloBestSet(k,n){if(!_soloWOk()||_soloWStale)return;try{localStorage.setItem(k+'_best2',n+'.'+_soloSig(k,n));}catch(e){}}
 function soloBestRender(){
   [['dodge','dodgeBest'],['tower','towerBest']].forEach(function(g){
     var el=document.getElementById('lp-best-'+g[0]); if(!el) return;
@@ -22,10 +22,13 @@ var _soloLocked=false, _soloKick=[], _soloTick=0;
 // A second, independent clock: a Web Worker reports its own elapsed time. A script that speeds up the page's clock before
 // the site loads (a userscript) does not reach the worker, so a run that is ahead of it was sped up. Without the worker
 // (it could not start) a run can still be played, but it never saves a best score.
-var _soloW=null, _soloWT=0;
-try{ _soloW=new Worker(URL.createObjectURL(new Blob(['var t0=performance.now();setInterval(function(){postMessage(performance.now()-t0)},200);'],{type:'text/javascript'}))); _soloW.onmessage=function(e){ if(typeof e.data==='number'&&e.data>=_soloWT) _soloWT=e.data; }; }catch(e){ _soloW=null; }
+var _soloW=null, _soloWT=0, _soloWAt=0, _soloWStale=false, _soloRNow=performance.now.bind(performance);
+try{ _soloW=new Worker(URL.createObjectURL(new Blob(['var t0=performance.now();setInterval(function(){postMessage(performance.now()-t0)},200);'],{type:'text/javascript'}))); _soloW.onmessage=function(e){ if(typeof e.data==='number'&&e.data>=_soloWT){ _soloWT=e.data; _soloWAt=_soloRNow(); } }; }catch(e){ _soloW=null; }
+document.addEventListener('visibilitychange',function(){ if(!document.hidden) _soloWAt=_soloRNow(); });   // back from the background: give the worker time to report again
 function _soloWOk(){ return !!_soloW&&_soloWT>0; }
-function _soloAhead(gameT,w0){ return _soloWOk()&&gameT>(_soloWT-w0)/1000+1.5; }
+// A phone can pause or stop the worker while the site is in the background. If it has not reported for 2 s, its clock is
+// not trusted: the run is not ended (that took players out of the game when they came back), it just can't save a best.
+function _soloAhead(gameT,w0){ if(!_soloWOk()) return false; if(_soloRNow()-_soloWAt>2000){ _soloWStale=true; return false; } return gameT>(_soloWT-w0)/1000+1.5; }
 var _soloFnStr=Function.prototype.toString;
 function _soloNative(f){ try{ return typeof f==='function' && _soloFnStr.call(f).indexOf('[native code]')>=0; }catch(e){ return false; } }
 function _soloClean(){ return /* requestAnimationFrame is wrapped by Sentry, so it is not checked here; a faster loop is caught by the real-clock check in each game */ _soloNative(performance.now) && _soloNative(Date.now) && _soloNative(Math.min) && _soloNative(Math.max) && _soloNative(Math.floor); }
@@ -136,7 +139,7 @@ function _dInitStars(){
 function _dInit(){
   _dPlayer={x:_dW*_dPX,y:_dH/2,trail:[],wingPhase:0,tilt:0,glow:0};
   _dObs=[];_dOrbs=[];_dParts=[];_dPopups=[];
-  _dScoreF=0;_dScore=0;_dSpeed=_dBASE;_dCheat=false;_dRealT0=_dNow();_dW0=_soloWT;
+  _dScoreF=0;_dScore=0;_dSpeed=_dBASE;_dCheat=false;_dRealT0=_dNow();_dW0=_soloWT;_soloWStale=false;
   _dSpawnT=1.2;_dOrbT=2;_dSweepT=12;_dEdgeT=0;
   _dDiff=0;_dGameTime=0;
   _dCombo=0;_dComboT=0;
@@ -438,6 +441,7 @@ function _dResume(){
   _dLastT=performance.now();
 }
 window._dPause=_dPause;
+document.addEventListener('visibilitychange',function(){ if(document.hidden) _dPause(); });   // left the site mid-run: come back to the pause menu, not a crash
 
 function _dStartGame(){
   if(!_soloCanPlay()){ _soloTamper(); return; }
@@ -674,7 +678,7 @@ function _twInit(){
   _twPlats.push({x:_twW/2-60,y:startY,w:120,type:'normal',phase:0,ox:0,crumbleT:0,dead:false});
   _twLastPlat={cx:_twW/2,w:120};
   _twPlayer.y=startY-14;
-  _twPlayer.vy=_twJUMP;_twBounceY=_twPlayer.y;_twCheat=false;_twRealT0=_twNow();_twW0=_soloWT;
+  _twPlayer.vy=_twJUMP;_twBounceY=_twPlayer.y;_twCheat=false;_twRealT0=_twNow();_twW0=_soloWT;_soloWStale=false;
   _twGenPlatforms(startY-_twH*2);
   document.getElementById('tower-score').textContent='0m';
   var tce=document.getElementById('tower-combo');if(tce)tce.style.opacity='0';
@@ -955,6 +959,7 @@ function _twResume(){
   _twLastT=performance.now();
 }
 window._twPause=_twPause;
+document.addEventListener('visibilitychange',function(){ if(document.hidden) _twPause(); });
 
 function _twStartGame(){
   if(!_soloCanPlay()){ _soloTamper(); return; }

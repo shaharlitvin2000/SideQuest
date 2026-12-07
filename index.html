@@ -2891,6 +2891,11 @@ function tryInitFirebase(attempts){
           }
         } else {
           showPage('p-landing');
+          // A phone often throws away a page left in the background (to free memory) and loads it fresh on return. Put the
+          // player straight back into the room they were in, if they were there in the last 15 minutes and did not leave it
+          // themselves (roomClose() clears fa_lastRoom; a ban or kick is still checked by the join).
+          var lastRoom='',lastRoomAt=0; try{ lastRoom=localStorage.getItem('fa_lastRoom')||''; lastRoomAt=+localStorage.getItem('fa_lastRoomAt')||0; }catch(e){}
+          if(lastRoom&&userName&&userName.trim()&&Date.now()-lastRoomAt<900000) setTimeout(function(){ if(!_roomCode) roomJoinByCode(lastRoom); },300);
         }
         applyTranslations();
         loadTopRooms();
@@ -4277,7 +4282,7 @@ function roomOpen(code, isHost){
     // graceful leave so it doesn't also fire redundantly right after.
     db.ref('rooms/'+code+'/members/'+userUID).onDisconnect().remove();
   }
-  try{localStorage.setItem('fa_lastRoom',code);}catch(e){}
+  try{localStorage.setItem('fa_lastRoom',code);localStorage.setItem('fa_lastRoomAt',String(Date.now()));}catch(e){}
   try{roomUpdateReturnChip();}catch(e){}
 }
 // After a connection drop the server-side onDisconnect().remove() (above) has deleted our members/<uid>
@@ -10279,7 +10284,7 @@ if('serviceWorker' in navigator){
   // reload, but only outside a room (a reload would drop the player out of the room or game); in a room it waits until they leave.
   navigator.serviceWorker.register('/service-worker.js').then(function(reg){
     var hadCtl=!!navigator.serviceWorker.controller, ready=false;
-    function apply(){ if(ready&&!_roomCode){ ready=false; location.reload(); } }
+    function apply(){ if(ready&&!_roomCode&&!document.querySelector('#dodge-overlay.open,#tower-overlay.open')){ ready=false; location.reload(); } }
     navigator.serviceWorker.addEventListener('controllerchange',function(){ if(!hadCtl){ hadCtl=true; return; } ready=true; apply(); });
     document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'){ try{ reg.update(); }catch(e){} apply(); } });
     setInterval(function(){ try{ reg.update(); }catch(e){} apply(); },60000);
@@ -10288,7 +10293,7 @@ if('serviceWorker' in navigator){
 
 // Keyboard / visibility handlers
 document.addEventListener('visibilitychange',function(){
-  if(document.visibilityState==='hidden') stopTopRoomsListener();
+  if(document.visibilityState==='hidden'){ stopTopRoomsListener(); if(_roomCode){ try{localStorage.setItem('fa_lastRoomAt',String(Date.now()));}catch(e){} } }
   else if(!_roomCode){ var pl=document.getElementById('p-landing'); if(pl&&pl.classList.contains('active')) loadTopRooms(); }
   if(document.visibilityState==='visible'&&_roomCode&&db&&userUID){
     roomRestoreMembership();
