@@ -36,6 +36,9 @@ var STRINGS = {
 var STEP = C.STEP_MS, WINDUP = C.WINDUP_TICKS, MIN_GAP = C.MIN_GAP_TICKS, END = C.END_TICK, MATCH = C.MATCH_TICKS, LEAD = C.LEAD_MS;
 var W = C.W, H = C.H, MAXP = C.MAXP, LAUNCH_Y = C.LAUNCH_Y, BALL_R = C.BALL_R, TIERS = C.TIERS;
 var SNAP_EVERY = 25, SNAP_KEEP = 300, MAX_DT = 16 * STEP;        // catch-up cap: at most 16 ticks per frame
+// another player's launch often reaches this phone after its tick (network): the sim takes it in by rollback, so the ball EXISTS already mid-air.
+// Display only: such a ball is drawn LAG_MIN+ ticks behind, from the cup along its real path (sim.hist), and catches up at 1 + LAG_CATCH speed.
+var HIST_N = 512, LAG_MIN = 4, LAG_MAX = 150, LAG_CATCH = 0.6;
 var DEFAULT_T0 = 1700000000000;                                   // offline: a fixed virtual server start, so the seed alone fixes the match
 var DEAD_PX = 15, PULL_FRAC = 0.25, PARTICLES = 220;           // full power = 25% of the width of the fitted world
 var CEIL_H = 46, BOTTOM_PAD = 0.12, EDGE_PX = 24, MIN_EFF = 0.5;            // 12% of the height stays free under the launchers; 24 px kept clear of the gesture bar; a full pull is never shorter than 50% of the normal one
@@ -59,7 +62,7 @@ function nowMs() { return (root.performance && performance.now) ? performance.no
 function clampN(n) { n = Math.floor(+n); return n >= 2 && n <= 4 ? n : 4; }
 function seedForMap(seed, t0, map) {
   if (map === null || map === undefined || map === '') return seed;
-  for (var i = 0; i < 1000; i++) if (C.mapOf(C.effSeedOf(seed + i, t0)) === map) return seed + i;
+  for (var i = 0; i < 1000; i++) if (C.mapOf(seed + i) === map) return seed + i;
   return seed;
 }
 // the pull (pixels from the press point) -> the core's integer quarter-unit vector; null = cancelled (dead zone)
@@ -81,7 +84,8 @@ function createSim(cfg) {
   var world = C.createWorld({ seed: cfg.seed, t0: t0, n: n, players: players });
   world.log = [];
   var sim = { world: world, n: n, t0: t0, seed: cfg.seed, players: players, rec: {}, l: {}, nextS: [], lastK: [], accN: [], rejN: [], accepted: [], rejected: [],
-    clockMs: -LEAD, base: t0 + LEAD, snaps: [], onTick: null, ptr: 0, rollbacks: 0, clock: cfg.clock || null, seatUid: [], uidSeat: {} };
+    clockMs: -LEAD, base: t0 + LEAD, snaps: [], onTick: null, ptr: 0, rollbacks: 0, clock: cfg.clock || null, seatUid: [], uidSeat: {},
+    hist: new Float64Array(HIST_N * 4 * 4) };   // per tick and seat: x, y, on, born after that tick (rewritten by a rollback's replay); display only
   for (i = 0; i < n; i++) { sim.nextS.push(0); sim.lastK.push(-1e9); sim.accN.push(0); sim.rejN.push(0); sim.seatUid.push(null); }
   world.players.forEach(function (p) { sim.seatUid[p.idx] = p.uid; sim.uidSeat[p.uid] = p.idx; });
 
@@ -90,6 +94,8 @@ function createSim(cfg) {
     if (t % SNAP_EVERY === 0) { var ix = t / SNAP_EVERY; sim.snaps[ix] = C.snapshot(world); if (ix >= SNAP_KEEP) sim.snaps[ix - SNAP_KEEP] = undefined; }
     if (hook && sim.onTick) sim.onTick(t);
     C.step(world);
+    var hb = (world.st.tick % HIST_N) * 16, j, bb;
+    for (j = 0; j < n; j++) { bb = world.st.balls[j]; sim.hist[hb + j * 4] = bb.x; sim.hist[hb + j * 4 + 1] = bb.y; sim.hist[hb + j * 4 + 2] = bb.on ? 1 : 0; sim.hist[hb + j * 4 + 3] = bb.born; }
     if (hook && sim.afterStep) sim.afterStep(world);
   }
   // advance by real elapsed milliseconds (the caller passes the frame delta); the cap stops a spiral after a stall
@@ -101,6 +107,14 @@ function createSim(cfg) {
   };
   sim.runToEnd = function () { if (sim.clockMs < 0) sim.clockMs = 0; while (world.st.tick <= END) stepOnce(true); };
   sim.done = function () { return world.st.tick > END; };
+  // where seat's ball `born` was at (fractional) tick td: the cup before it left, null once it ended (or td is out of the history)
+  sim.ballAtTick = function (seat, td, born, out) {
+    var cur = world.st.tick, k0 = Math.floor(td), f = td - k0, sx = world.seatX[seat], x0, y0, x1, y1, o;
+    if (td <= born + 1) { x0 = sx; y0 = LAUNCH_Y; } else { if (k0 > cur || k0 < cur - HIST_N + 2) return null; o = (k0 % HIST_N) * 16 + seat * 4; if (!sim.hist[o + 2] || sim.hist[o + 3] !== born) return null; x0 = sim.hist[o]; y0 = sim.hist[o + 1]; }
+    if (k0 + 1 > cur) { out.x = x0; out.y = y0; return out; }
+    if (k0 + 1 <= born) { x1 = sx; y1 = LAUNCH_Y; } else { o = ((k0 + 1) % HIST_N) * 16 + seat * 4; if (!sim.hist[o + 2] || sim.hist[o + 3] !== born) return null; x1 = sim.hist[o]; y1 = sim.hist[o + 1]; }
+    out.x = x0 + (x1 - x0) * f; out.y = y0 + (y1 - y0) * f; return out;
+  };
   sim.alpha = function () { var a = (sim.clockMs - (world.st.tick - 1) * STEP) / STEP; return a < 0 ? 0 : a > 1 ? 1 : a; };
 
   // late-input rollback: restore the newest snapshot at or before k, drop the log past it, replay to where we were
@@ -631,7 +645,7 @@ function createRenderer(canvas) {
       ctx.translate(ox2, oy2);
       ctx.fillStyle = 'rgba(8,14,32,.78)'; ctx.strokeStyle = col; ctx.lineWidth = me ? 3.4 : 2; ctx.globalAlpha = me ? 1 : 0.7;   // mine: full cup; the others: small simple cups
       ctx.beginPath(); ctx.arc(sx, LAUNCH_Y + 3, me ? 17 : 12, 0, PI); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
-      if (bs !== 'flying') {
+      if (bs !== 'flying' && !(G.lag && G.lag[i].d > 0)) {
         var pk = 0, p = 0, ux = 0, uy = 1, rec = bs === 'windup' ? sim.pendingRec(i) : null;
         if (rec) { pk = rec.k; var pl2 = Math.sqrt(rec.x * rec.x + rec.y * rec.y) || 1; ux = rec.x / pl2; uy = rec.y / pl2; p = (pl2 / MAXP) * (0.75 + 0.25 * clamp(1 - (pk - (st.tick - 1 + a)) / WINDUP, 0, 1)); }
         else if (me && A.on && A.valid) { var al = Math.sqrt(A.x * A.x + A.y * A.y) || 1; ux = A.x / al; uy = A.y / al; p = al / MAXP; }
@@ -649,8 +663,18 @@ function createRenderer(canvas) {
     for (i = 0; i < w.n; i++) {
       b = st.balls[i]; var tb = i * TR * 2, fd = G.fade[i];
       if (fd.l > 0) drawBall(fd.x, fd.y, i, clamp(fd.l / FADE_S, 0, 1) * 0.9);                    // fade out ONLY after the core ended the ball
-      if (!b.on) { trN[i] = 0; continue; }
-      ballAt(b, a, tmp); G.last[i].x = tmp.x; G.last[i].y = tmp.y;
+      var lg = G.lag && i !== G.mySeat ? G.lag[i] : null, late = false;
+      if (lg) {                                                              // someone else's ball that reached us late: drawn behind, catching up (see LAG_CATCH)
+        if (b.on && b.born !== lg.born) { var age = st.tick - 1 + a - b.born; lg.born = b.born; lg.d = age > LAG_MIN ? Math.min(age, LAG_MAX) : 0; lg.pend = 0; trN[i] = 0; }
+        if (lg.d > 0) {
+          if (sim.ballAtTick(i, st.tick - 1 + a - lg.d, lg.born, tmp)) late = true;
+          else { lg.d = 0; if (lg.pend) { lg.pend = 0; fd.l = FADE_S; fd.x = G.last[i].x; fd.y = G.last[i].y; } }
+        }
+      }
+      if (late) { G.last[i].x = tmp.x; G.last[i].y = tmp.y; }
+      else if (!b.on) { trN[i] = 0; continue; }
+      else { ballAt(b, a, tmp); G.last[i].x = tmp.x; G.last[i].y = tmp.y; }
+      var cur = b.on && (!lg || b.born === lg.born);                        // the decorations below read the live ball
       var lightOn = st.tick < b.lightUntil, sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy) / (C.VMAX_T * 0.6), spd = sp > 1 ? 1 : sp;
       tr.copyWithin(tb, tb + 2, tb + TR * 2); tr[tb + TR * 2 - 2] = tmp.x; tr[tb + TR * 2 - 1] = tmp.y; if (trN[i] < TR) trN[i]++;
       var nn = trN[i], q;
@@ -672,6 +696,7 @@ function createRenderer(canvas) {
       }
       // a ball that scored stays solid: it can still score through another hoop on the way down
       var sAge = b.scored ? st.tick - b.scoredAt : 0, sAl = 1;
+      if (!cur) { drawBall(tmp.x, tmp.y, i, sAl); continue; }
       if (b.scored) {                                                        // a soft glow and a few sparkles right after the basket
         if (sAge < 45) { ctx.fillStyle = SEAT_COL[i]; ctx.globalAlpha = 0.25 * sAl; ctx.beginPath(); ctx.arc(tmp.x, tmp.y, BALL_R + 6, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
         if (sAge < 30 && (R.fc & 3) === 0) fx.sparkle(tmp.x, tmp.y, (R.fc & 4) ? '#FFE98A' : SEAT_COL[i]);
@@ -892,7 +917,7 @@ function mount(container, opts) {
   for (sk in STRINGS) STR[sk] = STRINGS[sk];
   if (opts.strings) for (sk in opts.strings) if (opts.strings[sk] !== undefined && opts.strings[sk] !== null && opts.strings[sk] !== '') STR[sk] = opts.strings[sk];
   var cfg = resolveCfg(opts, STR);
-  cfg.mapName = STR.maps[C.mapOf(C.effSeedOf(cfg.seed, cfg.t0))];
+  cfg.mapName = STR.maps[C.mapOf(cfg.seed)];
   var rootEl = el('div', 'bb-root'), canvas = document.createElement('canvas');
   rootEl.appendChild(canvas); container.appendChild(rootEl);
   var probe = el('div'); probe.style.cssText = 'position:absolute;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none'; rootEl.appendChild(probe);   // reads the safe-area inset
@@ -900,8 +925,8 @@ function mount(container, opts) {
   sim.onTick = bots.think;
   var dbg = { tick: 0, hash: '--------', hashTick: 0, mapName: sim.world.map.name, seed: cfg.seed, n: cfg.n, myAcc: 0, myRej: 0, allAcc: 0, allRej: 0, fps: 0, simMs: 0, simMax: 0, drawMs: 0, drawMax: 0,
     finalHash: null, resolveHash: null, parity: null, rollbacks: 0, dpr: 1, clock: 0 };
-  var G = { sim: sim, fx: fx, mySeat: cfg.mySeat, aim: null, warnSlot: -1, warnAt: 0, recoil: [], fade: [], last: [] };
-  for (var gi = 0; gi < cfg.n; gi++) { G.recoil.push({ on: 0, age: 0, ux: 0, uy: 1 }); G.fade.push({ l: 0, x: 0, y: 0 }); G.last.push({ x: 0, y: 0 }); }
+  var G = { sim: sim, fx: fx, mySeat: cfg.mySeat, aim: null, warnSlot: -1, warnAt: 0, recoil: [], fade: [], last: [], lag: [] };
+  for (var gi = 0; gi < cfg.n; gi++) { G.lag.push({ born: -1, d: 0, pend: 0 }); G.recoil.push({ on: 0, age: 0, ux: 0, uy: 1 }); G.fade.push({ l: 0, x: 0, y: 0 }); G.last.push({ x: 0, y: 0 }); }
   var dprCap = 2, raf = 0, lastTs = 0, dead = false, ended = false, finished = null, finReq = null;
   var logIdx = 0, appear = [-C.GHOST_TICKS, -C.GHOST_TICKS, -C.GHOST_TICKS, -C.GHOST_TICKS], cc = [0, 0, 0, 0], tmp = { x: 0, y: 0 };
   var nFrames = 0, fN = 0, fSim = 0, fSimMax = 0, fDraw = 0, fDrawMax = 0, fT = 0, ema = 16.7, lastHashT = -1e9;
@@ -970,7 +995,8 @@ function mount(container, opts) {
         if (ev.seat === cfg.mySeat) vib(15);
         break;
       }
-      case 'end': { var lp = G.last[ev.seat]; if (lp.y < H + 20) { var fd = G.fade[ev.seat]; fd.l = FADE_S; fd.x = lp.x; fd.y = lp.y; } break; }   // fade out only when the core really ended the ball
+      case 'end': { if (ev.seat !== cfg.mySeat && G.lag[ev.seat].d > 0) { G.lag[ev.seat].pend = 1; break; }   // still drawn behind: it fades where the late copy ends
+        var lp = G.last[ev.seat]; if (lp.y < H + 20) { var fd = G.fade[ev.seat]; fd.l = FADE_S; fd.x = lp.x; fd.y = lp.y; } break; }   // fade out only when the core really ended the ball
     }
   }
   // renderer-only impact detection: a sharp velocity change of a ball between two ticks is a hit (bank, platform, bumper, ceiling, rim). Never feeds the sim.
@@ -1025,7 +1051,7 @@ function mount(container, opts) {
     if (!ended) { sim.advance(dt); consumeLog(); }
     var t2 = nowMs();
     fx.update(dt > 100 ? 0.1 : dt / 1000);
-    for (var ri = 0; ri < cfg.n; ri++) { G.recoil[ri].age += fx.dtEff; if (G.fade[ri].l > 0) G.fade[ri].l -= fx.dtEff; }
+    for (var ri = 0; ri < cfg.n; ri++) { if (G.lag[ri].d > 0) G.lag[ri].d = Math.max(0, G.lag[ri].d - LAG_CATCH * fx.dtEff * 1000 / STEP); G.recoil[ri].age += fx.dtEff; if (G.fade[ri].l > 0) G.fade[ri].l -= fx.dtEff; }
     R.netStep(fx.dtEff);
     input.refresh(); hud.update(sim); R.draw(G);
     var t3 = nowMs();

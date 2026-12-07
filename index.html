@@ -9157,7 +9157,7 @@ function roomBballHostBegin(joinedSnap){
       db.ref('rooms/'+code+'/games/current/status').set('cancelled').catch(function(){});
       toast(_t('roomGameNoJoiners')); return;
     }
-    var seed=Math.floor(Math.random()*1e9);
+    var seed=Bball.seedForMap(Math.floor(Math.random()*1e9),0,bballMapFor(startedAt));   // the map the waiting room already showed (the map comes from the seed alone)
     var ackDone; _bballStartP=new Promise(function(res){ ackDone=res; });   // set BEFORE the write: the local events it raises run bballLaunch synchronously
     var wp=db.ref().update(BballNet.startUpdates(code,seed,list,firebase.database.ServerValue.TIMESTAMP));
     wp.then(ackDone,ackDone);
@@ -9169,6 +9169,8 @@ function roomBballHostBegin(joinedSnap){
 // Hoops waiting room: whoever joined waits INSIDE the game screen (how many are in, who), the host starts it from there,
 // and the match opens with its own 3-2-1 for everyone at once (the game code is already loaded while they wait)
 var _bballWaitHidden=null,_bballLobby=null;
+// the match's map is fixed when the host opens the waiting room (from games/current/startedAt, which everyone sees), so the court you wait on is the court you play on
+function bballMapFor(startedAt){ return typeof startedAt==='number'&&isFinite(startedAt)?((Math.floor(startedAt)%3)+3)%3:0; }
 function bballWaitHide(){ if(_bballLobby){ try{ _bballLobby.destroy(); }catch(e){} _bballLobby=null; } var w=document.getElementById('bball-wait'); if(w) w.remove(); }
 // the court's seats: everyone who joined (in join order) plus empty seats up to the people in the room (at most BBALL_MAX_PLAYERS)
 function bballWaitSeats(g){
@@ -9197,9 +9199,10 @@ function bballWaitRender(g){
     var key=g.startedAt; w.querySelector('.bw-x').onclick=function(){ _bballWaitHidden=key; bballWaitHide(); };
   }
   var S=bballWaitSeats(g), full=S.n>=S.cap;
+  w._lo=w._lo||{map:0,seats:[]}; w._lo.map=bballMapFor(g.startedAt); w._lo.seats=S.seats;   // the lobby reads opts.map every frame (startedAt can still settle from the local estimate to the server's value)
   if(!_bballLobby&&!w._loading){
     w._loading=true;
-    bballLoad().then(function(){ if(!document.body.contains(w)||_bballLobby) return; _bballLobby=Bball.lobby(w.querySelector('.bw-court'),{map:0,seats:w._seats||[]}); }).catch(function(){});
+    bballLoad().then(function(){ if(!document.body.contains(w)||_bballLobby) return; _bballLobby=Bball.lobby(w.querySelector('.bw-court'),w._lo); }).catch(function(){});
   }
   w._seats=S.seats; if(_bballLobby) _bballLobby.set(S.seats);
   var top='<div class="bw-n"><b>'+S.n+'</b><span>/ '+S.cap+'</span></div><div class="bw-msg">'

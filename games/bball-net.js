@@ -23,7 +23,7 @@
 (function (root) {
 'use strict';
 var NetCore = root.NetCore || (typeof require !== 'undefined' ? require('./net-core.js') : null);
-var VER = 2;                     // cfg.ver: bump with any state-affecting change in bball-core.js or an incompatible rules change (the rules pin it)
+var VER = 3;                     // cfg.ver: bump with any state-affecting change in bball-core.js or an incompatible rules change (the rules pin it)
 var Q_BURST = 6, Q_EVERY_MS = 1000, S_MAX = 999, NAME_MAX = 40;   // must match firebase/rules-tests-bball/bball-rules-gen.js (its --check verifies)
 
 function config(o) {

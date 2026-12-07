@@ -4326,7 +4326,7 @@ const DIG_MATCH = {
 // UNRANKED for now: points 0, so the shared skeleton pays nobody (no users/, leaderboard/ or stats write). To rank it later, set points.
 const BballCore = require('./bball-core.js');
 // Must equal VER in games/bball-net.js (the rules pin cfg.ver to it too: firebase/rules-tests-bball/bball-rules-gen.js checks both agree).
-const BBALL_VER = 2;
+const BBALL_VER = 3;
 // The finish is allowed once the last simulated tick (END_TICK, buzzer included: match clock 123 s) has passed in server time. Launch
 // writes close at match clock 121 s (k <= MATCH_TICKS, rules window [now - 1 s, now + 1.5 s]), and a leave written after 120 s changes nothing
 // (left = leave before 0:00), so the stored data is final 2 s before this point: no extra grace is needed for clock skew.

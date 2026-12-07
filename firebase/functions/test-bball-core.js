@@ -112,8 +112,8 @@ else console.log('SKIP | firebase/functions/bball-core.js does not exist yet (ph
 // ── 4. seeds, seats, maps ──
 {
   const counts = [0, 0, 0];
-  for (let i = 0; i < 3000; i++) counts[B.mapOf(B.effSeedOf(i, T0 + i * 17))]++;
-  ok(counts.every(c => c > 900), 'effSeed % 3 spreads matches over the 3 maps', counts.join('/'));
+  for (let i = 0; i < 3000; i++) counts[B.mapOf(i * 7919 + 13)]++;
+  ok(counts.every(c => c > 900), 'mapOf(seed) spreads matches over the 3 maps', counts.join('/'));
   ok(B.effSeedOf(5, T0) !== B.effSeedOf(5, T0 + 1) && B.effSeedOf(5, T0) !== B.effSeedOf(6, T0) && B.effSeedOf(5, T0) === B.effSeedOf(5, T0), 'effSeed mixes both seed and t0 (also above 2^32), and is stable');
   let perm = true;
   for (let i = 0; i < 300; i++) for (const n of [2, 3, 4]) { const xs = B.seatXs(B.effSeedOf(i, T0), n); if (xs.slice().sort((a, b) => a - b).join() !== B.SEAT_X[n].slice().sort((a, b) => a - b).join()) perm = false; }

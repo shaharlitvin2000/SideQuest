@@ -31,7 +31,7 @@
  * last tick neither scores nor breaks its streak.
  *
  * API (all pure; a world is plain data):
- *   effSeedOf(seed, t0) -> uint32          mapOf(effSeed) -> map index        seatXs(effSeed, n) -> launcher x per seat index
+ *   effSeedOf(seed, t0) -> uint32          mapOf(seed) -> map index (seed only: the room picks the map before t0 exists)        seatXs(effSeed, n) -> launcher x per seat index
  *   acceptInputs({t0, n, players, in, l}) -> {accepted:[{k, seat, s, x, y, uid}] in (k, seat, s) order, rejected:[{kind:'l', id, uid, reason}]}
  *   createWorld({seed, t0, n, players, inputs?, map?}) -> world   (`map` forces a map: tests / prototype only, resolveMatch never passes it)
  *   setInputs(world, accepted)   step(world)   runTo(world, tick)   runToEnd(world)
@@ -185,7 +185,8 @@ function effSeedOf(seed, t0) {
   var s = isNum(seed) ? seed : 0, t = isNum(t0) ? t0 : 0;
   return mix32(mix32(mix32(mix32(0x2545F491, lo32(s)), hi32(s)), lo32(t)), hi32(t)) >>> 0;
 }
-function mapOf(effSeed) { return (effSeed >>> 0) % MAPS.length; }
+// the map depends on the seed ALONE (not t0): the waiting room shows the match's map before the server's t0 exists (cfg.ver 3)
+function mapOf(seed) { var s = isNum(seed) ? seed : 0; return (mix32(mix32(0x6D2B79F5, lo32(s)), hi32(s)) >>> 0) % MAPS.length; }
 function clampN(n) { n = isInt(n) ? n : 2; return n < 2 ? 2 : n > 4 ? 4 : n; }
 // launcher x for each seat index 0..n-1: a seeded permutation of SEAT_X[n]
 function seatXs(effSeed, n) {
@@ -297,7 +298,7 @@ function acceptInputs(opts) {
 function newBall() { return { on: 0, s: -1, x: 0, y: 0, vx: 0, vy: 0, px: 0, py: 0, born: 0, scored: 0, scoredAt: -1, slot: -1, sm: 0, light: 0, lightUntil: -1, rest: 0, up: [-1, -1, -1, -1] }; }
 function newPlayer() { return { score: 0, streak: 0, best: 0, baskets: 0, shots: 0, misses: 0, lastWinTick: -1 }; }
 function createWorld(cfg) {
-  var n = clampN(cfg.n), eff = effSeedOf(cfg.seed, cfg.t0), mapIdx = isInt(cfg.map) && cfg.map >= 0 && cfg.map < MAPS.length ? cfg.map : mapOf(eff);
+  var n = clampN(cfg.n), eff = effSeedOf(cfg.seed, cfg.t0), mapIdx = isInt(cfg.map) && cfg.map >= 0 && cfg.map < MAPS.length ? cfg.map : mapOf(cfg.seed);
   var w = { n: n, effSeed: eff, mapIdx: mapIdx, map: MAPS[mapIdx], t0: cfg.t0, seatX: seatXs(eff, n), players: normPlayers(cfg.players, n), inputs: [], log: null,
     hOn: [0, 0, 0, 0], hx: [0, 0, 0, 0], hy: [0, 0, 0, 0], hlx: [0, 0, 0, 0], hly: [0, 0, 0, 0], hit: [0, 0, 0, 0],
     dvx: [], dvy: [], dpx: [], dpy: [], _p: { x: 0, y: 0 } };

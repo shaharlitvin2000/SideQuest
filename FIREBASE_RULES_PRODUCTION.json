@@ -811,7 +811,7 @@
             "seed": { ".validate": "newData.isNumber()" },
             "t0": { ".validate": "newData.val() === now" },
             "n": { ".validate": "newData.isNumber() && (newData.val() + '').matches(/^[2-4]$/)" },
-            "ver": { ".validate": "newData.isNumber() && newData.val() === 2" },
+            "ver": { ".validate": "newData.isNumber() && newData.val() === 3" },
             "players": {
               "$uid": {
                 ".validate": "newData.hasChildren(['i','name']) && root.child('rooms').child($code).child('games').child('current').child('joined').child($uid).exists() && root.child('rooms').child($code).child('members').child($uid).exists()",
