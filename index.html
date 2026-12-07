@@ -249,6 +249,8 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .room-draw-topbar.res span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;unicode-bidi:isolate}
 .room-draw-topbar.res span:last-child{flex:none}
 .room-draw-topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:14px;font-weight:600;color:var(--ink);flex-shrink:0}
+.room-draw-word{display:flex;align-items:center;gap:8px;font-size:clamp(20px,5.5vw,30px);font-weight:800;line-height:1.2;color:var(--gold);min-width:0;overflow-wrap:anywhere}
+.room-draw-topbar .room-draw-timer{font-size:18px;flex:none;margin-inline-start:10px}
 .room-draw-timer{font-weight:800;color:var(--acc);font-variant-numeric:tabular-nums}
 .room-draw-timer.low{color:var(--red)}
 /* The drawing UI fills the panel's visible height as a flex column so the toolbar + Submit stay put
@@ -704,6 +706,8 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .game-header-bar .ghb-dot{width:6px;height:6px;border-radius:50%;background:var(--green-ic);animation:ghbPulse 1.4s ease infinite}
 @keyframes ghbPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
 .room-tab-panel.game-active.game-drawing{overflow:hidden}
+.room-tab-panel.game-result>*{flex-shrink:0}
+.room-tab-panel.game-result .potato-arena{flex:none}
 .room-tier-trash{display:none;position:fixed;bottom:80px;left:50%;transform:translateX(-50%);width:64px;height:64px;background:rgba(255,60,60,.15);border:2px dashed rgba(255,60,60,.5);border-radius:var(--r);align-items:center;justify-content:center;z-index:900;color:rgba(255,60,60,.7)}
 .room-tier-trash.show{display:flex}
 .room-tier-trash svg{width:28px;height:28px}
@@ -4242,7 +4246,7 @@ function roomOpen(code, isHost){
   _roomPickRef.on('value',function(s){
     _roomPick=s.val();
     _roomGameSel=roomPickValid(_roomPick)?_roomPick.t:'dig';
-    if(_roomGameLastRenderKey&&(_roomGameLastRenderKey.indexOf('idle')===0||_roomGameLastRenderKey.indexOf('result')===0)){ _roomGameLastRenderKey=''; roomGameRenderTab(); }
+    if(_roomGameLastRenderKey&&(_roomGameLastRenderKey.indexOf('idle')===0||_roomGameLastRenderKey.indexOf('result')===0||_roomGameLastRenderKey.indexOf('live')===0)){ _roomGameLastRenderKey=''; roomGameRenderTab(); }
     var _pis=document.getElementById('room-pick-invite-sheet'); if(_pis&&_pis.classList.contains('show')) roomPickInviteRender();
   },function(){});
   // if the host kicks me, leave immediately and forget the room
@@ -5435,6 +5439,14 @@ function roomGameHostTransition(){
   // moment of the window can still be sitting in-flight when this fires, so deciding from the
   // stale cached count wrongly cancelled a game a second player HAD actually joined.
   function stale(){ return !_roomGame||_roomGame.status!=='inviting'||_roomGame.startedAt!==gameStartedAt; }
+  // Drawing and the question games: when 2+ players are already in and nobody was singled out, start at once -- the
+  // fresh read below only guards against wrongly cancelling, and costs everyone a round trip before the game shows
+  var _fastT=_roomGame.type;
+  if((_fastT==='draw'||_fastT==='wyr'||_fastT==='nhie'||_fastT==='ttal')&&Object.keys(_roomGame.joined||{}).length>=2&&!roomGameInvited(_roomPick,_fastT,_roomMembersList)){
+    var fu={}; fu[base+'status']='active'; fu[base+'drawStartedAt']=firebase.database.ServerValue.TIMESTAMP;
+    db.ref().update(fu).catch(function(){ _roomJoinDone=false; });
+    return;
+  }
   db.ref(base+'joined').once('value').then(function(snap){
     if(stale()) return null;
     // specific invite: drop anyone else who joined (an older app still shows everyone a Join button); the host may clear joined/<uid>
@@ -5484,8 +5496,13 @@ function roomDrawSetupCanvas(){
   var ctx=canvas.getContext('2d');
   ctx.scale(dpr,dpr);
   ctx.lineCap='round'; ctx.lineJoin='round';
-  _roomDraw.ctx=ctx; _roomDraw.color='#000000'; _roomDraw.size=10; _roomDraw.history=[]; _roomDraw.erasing=false;
-  function posFromEvent(e){ var r=canvas.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; }
+  _roomDraw.ctx=ctx; _roomDraw.dpr=dpr; _roomDraw.color='#000000'; _roomDraw.size=10; _roomDraw.history=[]; _roomDraw.erasing=false;
+  // the canvas box can change size after this (layout settling, window resize), so map the pointer from the box's
+  // current on-screen size to the canvas's drawing units -- otherwise the line lands away from the mouse
+  function posFromEvent(e){ var r=canvas.getBoundingClientRect(), d=_roomDraw.dpr||1; return {x:(e.clientX-r.left)*(canvas.width/d)/(r.width||1), y:(e.clientY-r.top)*(canvas.height/d)/(r.height||1)}; }
+  if(_roomDraw.ro){ try{_roomDraw.ro.disconnect();}catch(err){} _roomDraw.ro=null; }
+  if(typeof ResizeObserver==='function'){ _roomDraw.ro=new ResizeObserver(function(){ if(!document.body.contains(canvas)){ _roomDraw.ro.disconnect(); _roomDraw.ro=null; return; } if(!_roomDraw.drawing) roomDrawRefitCanvas(); }); _roomDraw.ro.observe(wrap); }
+  else window.addEventListener('resize',function(){ if(document.body.contains(canvas)&&!_roomDraw.drawing) roomDrawRefitCanvas(); });
   canvas.addEventListener('pointerdown',function(e){
     e.preventDefault();
     var dpr2=window.devicePixelRatio||1;
@@ -5526,8 +5543,9 @@ function roomDrawRefitCanvas(){
   canvas.width=wantW; canvas.height=wantH;              // note: this resets the context transform
   var ctx=canvas.getContext('2d');
   ctx.scale(dpr,dpr); ctx.lineCap='round'; ctx.lineJoin='round';
-  _roomDraw.ctx=ctx;
+  _roomDraw.ctx=ctx; _roomDraw.dpr=dpr;
   if(prev) ctx.drawImage(prev,0,0,w,h);
+  _roomDraw.history=[];                                 // old snapshots are the old size
 }
 var PE_COLORS=['#ffffff','#000000','#FF5E3A','#f0566e','#FFBF00','#5b9bd5','#a78bfa','#34d399'];   // Draw palette (was defined by the removed photo editor)
 function roomDrawBuildColors(){
@@ -5558,7 +5576,7 @@ function roomDrawSetBrush(size,el){
 }
 function roomDrawClear(){
   var canvas=document.getElementById('room-draw-canvas'); if(!canvas||!_roomDraw.ctx) return;
-  var dpr=window.devicePixelRatio||1;
+  var dpr=_roomDraw.dpr||window.devicePixelRatio||1;
   try{var snap=_roomDraw.ctx.getImageData(0,0,canvas.width,canvas.height);_roomDraw.history.push(snap);if(_roomDraw.history.length>30)_roomDraw.history.shift();}catch(e){}
   _roomDraw.ctx.clearRect(0,0,canvas.width/dpr,canvas.height/dpr);
 }
@@ -5603,7 +5621,7 @@ function roomDrawSubmit(auto){
   _roomDraw.sentFor=g.startedAt;
   var btn=document.querySelector('.room-draw-submit-row .room-sheet-save'); btnLoading(btn);
   // sent at screen size (at most 720px), not at the phone's 2-3x pixels: far fewer bytes, so it uploads and shows on the other phones sooner
-  var dpr=window.devicePixelRatio||1, cw=canvas.width/dpr, ch=canvas.height/dpr, k=Math.min(1,720/Math.max(cw,ch,1));
+  var dpr=_roomDraw.dpr||window.devicePixelRatio||1, cw=canvas.width/dpr, ch=canvas.height/dpr, k=Math.min(1,720/Math.max(cw,ch,1));
   var out=document.createElement('canvas'); out.width=Math.max(1,Math.round(cw*k)); out.height=Math.max(1,Math.round(ch*k));
   var oc=out.getContext('2d'); oc.fillStyle='#ffffff'; oc.fillRect(0,0,out.width,out.height); oc.drawImage(canvas,0,0,out.width,out.height);
   out.toBlob(function(blob){
@@ -5696,7 +5714,7 @@ function roomScoreWaitRefresh(g){
 function roomGameExitResult(){
   _roomGameResultDismissed=true;
   _roomGameLastRenderKey='';
-  var panel=document.getElementById('room-tab-games'); if(panel) panel.classList.remove('game-active','game-drawing');
+  var panel=document.getElementById('room-tab-games'); if(panel) panel.classList.remove('game-active','game-drawing','game-result');
   var bb=document.getElementById('room-bottom-bar'); if(bb) bb.style.display='';
   roomGameRenderTab();
 }
@@ -9506,6 +9524,7 @@ function roomGameRenderTab(){
   var _gameFs=mode==='drawing'||mode==='memory-active'||mode==='wyr-active'||mode==='nhie-active'||mode==='ttal-active'||mode==='rps-active'||mode==='scoring-host'||mode==='scoring-wait'||mode==='result';
   panel.classList.toggle('game-active',_gameFs);
   panel.classList.toggle('game-drawing',mode==='drawing');
+  panel.classList.toggle('game-result',mode==='result');
   var _bb=document.getElementById('room-bottom-bar'); if(_bb) _bb.style.display=_gameFs?'none':'';
   // Delegated once per render: the rows themselves are replaced constantly by
   // roomGamePlayersRefresh, so per-button handlers would have to be re-bound every time.
@@ -9613,7 +9632,7 @@ function roomGameRenderTab(){
   } else if(mode==='drawing'){
     panel.innerHTML='<div class="room-draw-screen">'
       +voiceBarHtml()
-      +'<div class="room-draw-topbar"><span>'+_ic(_icBrush,14)+' '+escHtml(g.topic||'')+'</span><span class="room-draw-timer" id="room-draw-timer"></span></div>'
+      +'<div class="room-draw-topbar"><span class="room-draw-word">'+_ic(_icBrush,20)+' '+escHtml(g.topic||'')+'</span><span class="room-draw-timer" id="room-draw-timer"></span></div>'
       +'<div class="room-draw-canvas-wrap"><canvas id="room-draw-canvas"></canvas></div>'
       +'<div class="room-draw-toolbar">'
         +'<button type="button" class="room-draw-brush-btn" id="room-draw-brush-thin" onclick="roomDrawSetBrush(4,this)">●</button>'
