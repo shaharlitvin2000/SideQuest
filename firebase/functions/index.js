@@ -3779,9 +3779,9 @@ async function rpsMoveImpl(data, uid, now) {
     if (!RPS_PICKS.includes(choice)) throw new functions.https.HttpsError('invalid-argument', 'Invalid choice');
     const field = m.p1 === uid ? 'p1c' : (m.p2 === uid ? 'p2c' : null);
     if (!field) throw new functions.https.HttpsError('permission-denied', 'Not your match');
-    if (m[field]) return { ok: false, reason: 'already' };
-    const sec = await secretRef.child(field).transaction(cur => (cur ? undefined : choice));
-    if (!sec.committed) return { ok: false, reason: 'already' };
+    // a pick can be changed until the reveal (the 5 seconds are over): the latest one counts
+    await secretRef.child(field).set(choice);
+    if (m[field]) return { ok: true };
     // the marker only into an empty slot of the same sub-round
     const tx = await db.ref(`${base}/rps/match`).transaction(cur => {
       if (cur === null) return null;   // first call runs on an empty local cache; the real value comes on the retry
@@ -3793,10 +3793,9 @@ async function rpsMoveImpl(data, uid, now) {
     return { ok: !!(tx.committed && after && after[field] === 'x') };
   }
 
-  // reveal: the host only, once both picked or the 4 seconds are over (server clock, small allowance)
+  // reveal: the host only, once the 5 seconds are over (server clock, small allowance); picks can change until then
   if (hostSnap.val() !== uid) throw new functions.https.HttpsError('permission-denied', 'Only the host');
-  const bothIn = !!m.p1c && !!m.p2c;
-  if (!bothIn && !(typeof m.subStartedAt === 'number' && now - m.subStartedAt >= 3000)) return { ok: false, reason: 'too-early' };
+  if (!(typeof m.subStartedAt === 'number' && now - m.subStartedAt >= 4500)) return { ok: false, reason: 'too-early' };
   const secret = (await secretRef.once('value')).val() || {};
   const res = await db.ref(`${base}/rps/match`).transaction(cur => {
     if (cur === null) return null;   // empty local cache on the first call; retried with the real value

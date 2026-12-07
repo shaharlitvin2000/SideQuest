@@ -40,29 +40,31 @@ const reveal = (uid, now) => fns.rpsMoveImpl({ roomCode: P, op: 'reveal' }, uid,
   ok('A picks rock', (await pick(A, 'r')).ok === true);
   let m = await match();
   ok('the match shows only the marker, not the pick', m.p1c === 'x', m.p1c);
-  ok('A cannot pick again', (await pick(A, 'p')).ok === false);
+  ok('A changes to paper (allowed until the reveal)', (await pick(A, 'p')).ok === true);
+  ok('A changes back to rock', (await pick(A, 'r')).ok === true);
   ok('outsider cannot pick', await throws(() => pick(O, 'r')));
   ok('host (not in the match) cannot pick', await throws(() => pick(H, 'r')));
   ok('junk choice refused', await throws(() => pick(B, 'z')));
   ok('reveal by a non-host refused', await throws(() => reveal(A)));
   ok('reveal too early (only one picked) refused', (await reveal(H)).ok === false);
   ok('B picks paper', (await pick(B, 'p')).ok === true);
-  ok('reveal once both are in', (await reveal(H)).ok === true);
+  ok('no reveal before 5 s even with both in', (await reveal(H)).ok === false);
+  ok('reveal after 5 s', (await reveal(H, Date.now() + 5000)).ok === true);
   m = await match();
-  ok('both real picks shown at reveal', m.status === 'reveal' && m.p1c === 'r' && m.p2c === 'p', m);
+  ok('both real picks shown at reveal (the latest pick counts)', m.status === 'reveal' && m.p1c === 'r' && m.p2c === 'p', m);
   ok('secret removed after reveal', !(await db.ref('rpsSecret/' + P).once('value')).exists());
   ok('pick after reveal refused', (await pick(A, 's')).ok === false);
 
   await seed();
   await pick(A, 's');
-  ok('timeout reveal after 4 s fills the missing pick', (await reveal(H, Date.now() + 4000)).ok === true);
+  ok('timeout reveal after 5 s fills the missing pick', (await reveal(H, Date.now() + 5000)).ok === true);
   m = await match();
   ok('p1 real pick, p2 timeout', m.p1c === 's' && m.p2c === 'timeout', m);
 
   await seed({ sub: 1 });
   await pick(A, 'r');
   await db.ref(G + '/rps/match').update({ p1c: null, p2c: null, sub: 2, subStartedAt: Date.now() });   // host's new sub-round
-  ok('a pick from the old sub-round does not leak into the new one', (await reveal(H, Date.now() + 4000)).ok === true && (await match()).p1c === 'timeout');
+  ok('a pick from the old sub-round does not leak into the new one', (await reveal(H, Date.now() + 5000)).ok === true && (await match()).p1c === 'timeout');
 
   console.log('\n' + (passes + fails) + ' cases, ' + passes + ' passed, ' + fails + ' failed');
   await db.ref().set(null);
