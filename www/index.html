@@ -870,8 +870,12 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .me-skins.flash{animation:meSkinFlash 1s ease}
 @keyframes meSkinFlash{0%,100%{box-shadow:none}30%{box-shadow:0 0 0 4px var(--dom)}}
 .me-skins{padding:6px;border-radius:14px}
-.home-skin-btn{width:44px;height:44px;margin-inline-start:auto;margin-inline-end:8px;padding:2px;border:0;border-radius:50%;background:var(--bg2);cursor:pointer;flex-shrink:0}
-.home-skin-btn canvas{width:100%;height:100%;display:block}
+.home-skin-btn{position:relative;width:50px;height:50px;margin-inline-start:auto;margin-inline-end:10px;padding:0;border:2.5px solid var(--dom);border-radius:50%;background:#fff;cursor:pointer;flex-shrink:0;box-shadow:0 3px 10px rgba(34,22,58,.18);transition:transform .15s}
+.home-skin-btn:hover{transform:scale(1.06)}.home-skin-btn:active{transform:scale(.94)}
+.home-skin-btn::after{content:'';position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;background:var(--dom) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9'/%3E%3Cpath d='M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'/%3E%3C/svg%3E") center/11px no-repeat;border:2px solid var(--bg)}
+.home-skin-btn canvas{width:100%;height:100%;display:block;border-radius:50%;animation:skinBob 2.6s ease-in-out infinite}
+@keyframes skinBob{50%{transform:translateY(-2px)}}
+@media (prefers-reduced-motion:reduce){.home-skin-btn canvas{animation:none}}
 .me-list .me-row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:0 16px;border:0;border-radius:var(--r);background:var(--bg2);color:var(--ink);font-family:var(--font);font-size:15px;font-weight:700;text-align:start;text-decoration:none;cursor:pointer}
 .me-list .me-row .setting-lbl{font-size:inherit;font-weight:inherit}
 .me-row-val{margin-inline-start:auto;color:var(--muted);font-size:14px;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1405,7 +1409,7 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 <div class="page" id="p-landing">
   <div class="home-top">
     <a class="landing-nav-logo" href="#" dir="ltr">Side <span>Mission</span></a>
-    <button type="button" class="home-skin-btn" id="home-skin-btn" onclick="skinOpenPicker()" data-i-aria="meSkin" aria-label="Skin"><canvas width="96" height="96"></canvas></button>
+    <button type="button" class="home-skin-btn" id="home-skin-btn" onclick="skinOpenPicker()" data-i-aria="meSkin" aria-label="Skin"><canvas width="128" height="128"></canvas></button>
     <button class="home-nick-chip" id="home-nick-chip" onclick="nickSheetOpen(null)"><span class="home-nick-av" id="home-nick-av">?</span><span id="home-nick-name"></span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg></button>
   </div>
   <div class="home-panel active" id="home-panel-play">
@@ -3449,13 +3453,47 @@ function renderHomeGames(){
 
 // ── skins: colour sets for the cat (Tower) and its submarine (Dodge Run); picked in the Me tab, kept on this device ──
 var SKINS=[
-  {id:'classic',cat:'#FF6B4A',ear:'#FFB09A',cheek:'#FF9C86',collar:'#FFD23F',hull:'#FFD23F',belly:'#F2A93B'},
-  {id:'ocean',cat:'#4A9BFF',ear:'#A9CEFF',cheek:'#8FBFFF',collar:'#FF6B9A',hull:'#5FD3C6',belly:'#36B0A2'},
-  {id:'mint',cat:'#3DCB8A',ear:'#A6EBCB',cheek:'#7FDDB2',collar:'#FFD23F',hull:'#FF9B5E',belly:'#E57C3D'},
-  {id:'grape',cat:'#9B6BFF',ear:'#CDB6FF',cheek:'#B99BFF',collar:'#5FE0FF',hull:'#FF7AB8',belly:'#E25A9B'},
-  {id:'night',cat:'#4A4F63',ear:'#8D93AA',cheek:'#7A8099',collar:'#FFD23F',hull:'#C9D2DE',belly:'#A3AEBD'},
-  {id:'gold',cat:'#FFC233',ear:'#FFE29A',cheek:'#FFD27A',collar:'#FF5A5A',hull:'#FF5A5A',belly:'#D93E3E'}
+  {id:'classic',cat:'#FF6B4A',ear:'#FFB09A',cheek:'#FF9C86',collar:'#FFD23F',hull:'#FFD23F',belly:'#F2A93B',bg:'#FFE3D6'},
+  {id:'ninja',acc:'ninja',cat:'#4A4F63',ear:'#8D93AA',cheek:'#7A8099',collar:'#E5383B',hull:'#E5383B',belly:'#B92B2E',bg:'#E3E5EE'},
+  {id:'pirate',acc:'pirate',cat:'#F2A93B',ear:'#FFD9A0',cheek:'#FFC27A',collar:'#E5383B',hull:'#B8773E',belly:'#8E5A2B',bg:'#FDEBD0'},
+  {id:'king',acc:'king',cat:'#F4F1EA',ear:'#FFC7D1',cheek:'#FFB3C1',collar:'#E5383B',hull:'#9B6BFF',belly:'#7A4FE0',bg:'#FFF3C4'},
+  {id:'cool',acc:'cool',cat:'#4A9BFF',ear:'#A9CEFF',cheek:'#8FBFFF',collar:'#FFD23F',hull:'#5FD3C6',belly:'#36B0A2',bg:'#DCEBFF'},
+  {id:'wizard',acc:'wizard',cat:'#9AA7B4',ear:'#D3DAE2',cheek:'#BFC8D2',collar:'#FFD23F',hull:'#6C4CE0',belly:'#523AB8',bg:'#E7E0FF'}
 ];
+// a skin's extra: drawn on top of the cat, in the cat's own units (head top -12.5, ear tips -20, eyes around y -3)
+function _catAcc(c,a,L){
+  c.lineJoin='round';c.lineCap='round';c.lineWidth=2.4;c.strokeStyle=L;
+  if(a==='ninja'){
+    c.fillStyle='#E5383B';
+    c.beginPath();c.moveTo(11,-10.5);c.quadraticCurveTo(17,-14,21.5,-9.5);c.lineTo(19,-7.5);c.quadraticCurveTo(15.5,-10,11,-8.5);c.closePath();c.fill();c.stroke();
+    c.beginPath();c.moveTo(11,-9.5);c.quadraticCurveTo(17.5,-6,19.5,-0.5);c.lineTo(16.8,0);c.quadraticCurveTo(15,-5,11,-7.5);c.closePath();c.fill();c.stroke();
+    c.beginPath();c.rect(-13.6,-12.6,27.2,4.8);c.fill();c.stroke();
+    c.fillStyle='#fff';c.fillRect(-1.6,-11.4,3.2,2.4);
+  }else if(a==='pirate'){
+    c.fillStyle='#E5383B';
+    c.beginPath();c.moveTo(-13.6,-7.5);c.lineTo(-13,-12.5);c.quadraticCurveTo(0,-21,13,-12.5);c.lineTo(13.6,-7.5);c.closePath();c.fill();c.stroke();
+    c.beginPath();c.moveTo(-13,-10);c.lineTo(-19.5,-13.5);c.lineTo(-18.5,-7.5);c.closePath();c.fill();c.stroke();
+    c.fillStyle='#fff';c.beginPath();c.arc(-6,-11,1.1,0,6.283);c.arc(0,-13.4,1.1,0,6.283);c.arc(6,-11,1.1,0,6.283);c.fill();
+    c.lineWidth=1.6;c.beginPath();c.moveTo(-12.5,-7);c.lineTo(13,-0.5);c.stroke();
+    c.fillStyle=L;c.beginPath();c.ellipse(5.6,-3.2,4.3,4,0,0,6.283);c.fill();
+  }else if(a==='king'){
+    c.fillStyle='#FFD23F';
+    c.beginPath();c.moveTo(-8.5,-10.5);c.lineTo(-10,-21.5);c.lineTo(-5,-16.5);c.lineTo(0,-24);c.lineTo(5,-16.5);c.lineTo(10,-21.5);c.lineTo(8.5,-10.5);c.closePath();c.fill();c.stroke();
+    c.fillStyle='#E5383B';c.beginPath();c.arc(0,-14,1.9,0,6.283);c.fill();
+    c.fillStyle='#5FD3C6';c.beginPath();c.arc(-5.6,-13,1.3,0,6.283);c.arc(5.6,-13,1.3,0,6.283);c.fill();
+  }else if(a==='cool'){
+    c.fillStyle=L;c.beginPath();c.roundRect(-11,-8,9,7,2.8);c.roundRect(2,-8,9,7,2.8);c.fill();
+    c.lineWidth=2;c.beginPath();c.moveTo(-2.5,-6);c.lineTo(2.5,-6);c.moveTo(-11,-6.5);c.lineTo(-13.5,-7.5);c.moveTo(11,-6.5);c.lineTo(13.5,-7.5);c.stroke();
+    c.strokeStyle='#fff';c.lineWidth=1.3;c.beginPath();c.moveTo(-9.3,-6.4);c.lineTo(-7.3,-4.4);c.moveTo(3.7,-6.4);c.lineTo(5.7,-4.4);c.stroke();
+  }else if(a==='wizard'){
+    c.fillStyle='#6C4CE0';
+    c.beginPath();c.moveTo(-10,-12);c.quadraticCurveTo(-3,-20,3,-31);c.quadraticCurveTo(5.5,-21,10,-12);c.closePath();c.fill();c.stroke();
+    c.beginPath();c.ellipse(0,-12,15.5,3.3,0,0,6.283);c.fill();c.stroke();
+    c.fillStyle='#FFD23F';c.beginPath();
+    for(var i=0;i<10;i++){var r=i%2?1.3:3.2,an=-Math.PI/2+i*Math.PI/5;c.lineTo(1.5+Math.cos(an)*r,-20+Math.sin(an)*r);}
+    c.closePath();c.fill();
+  }
+}
 var _skinId=(function(){try{return localStorage.getItem('sq_skin')||'classic';}catch(e){return 'classic';}})();
 setTimeout(function(){ try{skinHomeRender();}catch(e){} },0);
 function _skinCur(){for(var i=0;i<SKINS.length;i++)if(SKINS[i].id===_skinId)return SKINS[i];return SKINS[0];}
@@ -3466,8 +3504,13 @@ function skinSet(id){
 }
 function skinHomeRender(){
   var b=document.getElementById('home-skin-btn'); if(!b) return;
-  var cv=b.querySelector('canvas'), c=cv.getContext('2d'); c.clearRect(0,0,96,96);
-  c.save(); c.translate(48,57); c.scale(2.4,2.4); _flatCat(c,{}); c.restore();
+  var K=_skinCur(), cv=b.querySelector('canvas'), c=cv.getContext('2d'), W=cv.width;
+  c.clearRect(0,0,W,W);
+  var g=c.createRadialGradient(W/2,W*0.42,W*0.05,W/2,W/2,W/2); g.addColorStop(0,'#fff'); g.addColorStop(1,K.bg||'#F2EEF8');
+  c.fillStyle=g; c.beginPath(); c.arc(W/2,W/2,W/2,0,6.283); c.fill();
+  c.save(); c.beginPath(); c.arc(W/2,W/2,W/2,0,6.283); c.clip();
+  c.save(); c.translate(W/2,W*0.66); c.scale(W/52,W/52); _flatCat(c,{skin:K}); c.restore();
+  c.restore();
 }
 // home: tap your skin -> the Me tab, scrolled to the skin picker
 function skinOpenPicker(){
@@ -3482,8 +3525,8 @@ function skinPickerRender(){
       var b=document.createElement('button'); b.type='button'; b.className='me-skin'; b.dataset.skin=k.id;
       b.setAttribute('aria-label',k.id); b.onclick=function(){ skinSet(k.id); };
       var cv=document.createElement('canvas'); cv.width=144; cv.height=144; b.appendChild(cv); el.appendChild(b);
-      var c=cv.getContext('2d'); c.save(); c.translate(72,54); c.scale(2.2,2.2); _flatCat(c,{skin:k}); c.restore();
-      _flatSub(c,{x:76,y:114,s:1.15,skin:k});
+      var c=cv.getContext('2d'); c.save(); c.translate(72,70); c.scale(1.95,1.95); _flatCat(c,{skin:k}); c.restore();
+      _flatSub(c,{x:76,y:120,s:1.05,skin:k});
     });
   }
   skinHomeRender();
@@ -3508,6 +3551,7 @@ function _flatCat(c,o){
   if(mood==='down'){c.fillStyle=L;c.beginPath();c.arc(ex*.5,2.6,1.7,0,Math.PI*2);c.fill();}
   else{c.lineWidth=1.6;c.beginPath();c.moveTo(-2.6+ex*.5,1.8);c.quadraticCurveTo(-1.3+ex*.5,3.6,ex*.5,1.8);c.quadraticCurveTo(1.3+ex*.5,3.6,2.6+ex*.5,1.8);c.stroke();c.lineWidth=2.4;}
   c.fillStyle=K.collar;c.beginPath();c.rect(-13.6,5,27.2,4.6);c.fill();c.stroke();
+  if(K.acc) _catAcc(c,K.acc,L);
   c.restore();
 }
 
@@ -10372,6 +10416,6 @@ window.addEventListener('keydown',function(e){
 
 
 </script>
-<script src="/solo-games.js?v=244"></script>
+<script src="/solo-games.js?v=245"></script>
 </body>
 </html>
