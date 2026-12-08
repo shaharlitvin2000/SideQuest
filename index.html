@@ -865,7 +865,13 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .me-skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:10px}
 .me-skin{aspect-ratio:1;padding:4px;border:3px solid transparent;border-radius:16px;background:var(--bg);cursor:pointer}
 .me-skin canvas{width:100%;height:100%;display:block}
-.me-skin.on{border-color:var(--dom)}
+.me-skin{transition:transform .15s}
+.me-skin.on{border-color:var(--dom);transform:scale(1.12);position:relative;z-index:1}
+.me-skins.flash{animation:meSkinFlash 1s ease}
+@keyframes meSkinFlash{0%,100%{box-shadow:none}30%{box-shadow:0 0 0 4px var(--dom)}}
+.me-skins{padding:6px;border-radius:14px}
+.home-skin-btn{width:44px;height:44px;margin-inline-start:auto;margin-inline-end:8px;padding:2px;border:0;border-radius:50%;background:var(--bg2);cursor:pointer;flex-shrink:0}
+.home-skin-btn canvas{width:100%;height:100%;display:block}
 .me-list .me-row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:0 16px;border:0;border-radius:var(--r);background:var(--bg2);color:var(--ink);font-family:var(--font);font-size:15px;font-weight:700;text-align:start;text-decoration:none;cursor:pointer}
 .me-list .me-row .setting-lbl{font-size:inherit;font-weight:inherit}
 .me-row-val{margin-inline-start:auto;color:var(--muted);font-size:14px;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1399,6 +1405,7 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 <div class="page" id="p-landing">
   <div class="home-top">
     <a class="landing-nav-logo" href="#" dir="ltr">Side <span>Mission</span></a>
+    <button type="button" class="home-skin-btn" id="home-skin-btn" onclick="skinOpenPicker()" data-i-aria="meSkin" aria-label="Skin"><canvas width="96" height="96"></canvas></button>
     <button class="home-nick-chip" id="home-nick-chip" onclick="nickSheetOpen(null)"><span class="home-nick-av" id="home-nick-av">?</span><span id="home-nick-name"></span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg></button>
   </div>
   <div class="home-panel active" id="home-panel-play">
@@ -3450,11 +3457,23 @@ var SKINS=[
   {id:'gold',cat:'#FFC233',ear:'#FFE29A',cheek:'#FFD27A',collar:'#FF5A5A',hull:'#FF5A5A',belly:'#D93E3E'}
 ];
 var _skinId=(function(){try{return localStorage.getItem('sq_skin')||'classic';}catch(e){return 'classic';}})();
+setTimeout(function(){ try{skinHomeRender();}catch(e){} },0);
 function _skinCur(){for(var i=0;i<SKINS.length;i++)if(SKINS[i].id===_skinId)return SKINS[i];return SKINS[0];}
 function skinSet(id){
   _skinId=id; try{localStorage.setItem('sq_skin',id);}catch(e){}
   skinPickerRender();
   try{_dDrawStartBird();}catch(e){} try{_twDrawStartChar();}catch(e){}
+}
+function skinHomeRender(){
+  var b=document.getElementById('home-skin-btn'); if(!b) return;
+  var cv=b.querySelector('canvas'), c=cv.getContext('2d'); c.clearRect(0,0,96,96);
+  c.save(); c.translate(48,57); c.scale(2.4,2.4); _flatCat(c,{}); c.restore();
+}
+// home: tap your skin -> the Me tab, scrolled to the skin picker
+function skinOpenPicker(){
+  try{homeTab('me');}catch(e){}
+  var el=document.getElementById('me-skins'); if(!el) return;
+  setTimeout(function(){ try{el.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){} el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); },60);
 }
 function skinPickerRender(){
   var el=document.getElementById('me-skins'); if(!el) return;
@@ -3467,6 +3486,7 @@ function skinPickerRender(){
       _flatSub(c,{x:76,y:114,s:1.15,skin:k});
     });
   }
+  skinHomeRender();
   [].forEach.call(el.children,function(b){ var on=b.dataset.skin===_skinId; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); });
 }
 // ── the Side Mission cat: flat colours, one dark outline weight, shared by both solo games ──
@@ -10352,6 +10372,6 @@ window.addEventListener('keydown',function(e){
 
 
 </script>
-<script src="/solo-games.js?v=243"></script>
+<script src="/solo-games.js?v=244"></script>
 </body>
 </html>
