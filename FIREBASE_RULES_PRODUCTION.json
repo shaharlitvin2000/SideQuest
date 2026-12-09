@@ -856,7 +856,7 @@
                 ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 400"
               },
               "f": {
-                ".validate": "newData.isNumber() && (newData.val() + '').matches(/^[0-7]$/)"
+                ".validate": "newData.isNumber() && (newData.val() + '').matches(/^([0-9]|1[0-5])$/)"
               },
               "at": {
                 ".validate": "newData.val() === now"
