@@ -2181,20 +2181,55 @@ const israelHour = () => israelDate().getUTCHours();
 // Wizard Duel (online) strings, all seven languages (the wiz* game texts are handed to games/wiz.js at mount)
 (function(){
   var add={
-    en:{roomGameWizName:'Wizard Duel',roomGameWizDesc:'Move, aim and cast spells. Most kills in 2 minutes wins.',homeFeatSub_wiz:'Spell battle, 2 to 8 players',wizWaitPrev:'The last match is still closing. Starting in a moment…',wizLeaveQ:'Leave the match?',wizLeave:'Leave',wizAgain:'Play again',wizLoadFail:'Could not load the game. Check your connection.',wizUpdateApp:'This match needs a newer version. Refresh the page.',
-      wizFfa:'FREE FOR ALL',wizGo:'Fight!',wizYou:'You',wizStormIn:'Storm in {s}',wizStormClosing:'Storm closing!',wizDied:'Defeated',wizBack:'Back in {s}',wizResults:'Results',wizWinner:'Winner',wizKills:'kills',wizBoost:'Dash',wizShield:'Shield',wizBomb:'Bomb',wizHintKeys:'WASD to move · mouse to aim · click to cast · Shift dash · Q shield · E or right-click bomb',wizHintTouch:'Left thumb moves · drag the fire button to aim, tap it to auto-aim',wizYouWon:'You won!',wizStorm:'storm'},
-    he:{roomGameWizName:'קרב קוסמים',roomGameWizDesc:'זזים, מכוונים ויורים כישופים. מי שמפיל הכי הרבה ב-2 דקות מנצח.',homeFeatSub_wiz:'קרב כישופים, 2 עד 8 שחקנים',wizWaitPrev:'המשחק הקודם עדיין נסגר. מתחילים תוך רגע…',wizLeaveQ:'לעזוב את המשחק?',wizLeave:'עזיבה',wizAgain:'שחקו שוב',wizLoadFail:'לא הצלחנו לטעון את המשחק. בדקו את החיבור.',wizUpdateApp:'המשחק הזה צריך גרסה חדשה יותר. רעננו את הדף.',
-      wizFfa:'כולם נגד כולם',wizGo:'קרב!',wizYou:'אני',wizStormIn:'סערה בעוד {s}',wizStormClosing:'הסערה נסגרת!',wizDied:'הופלת',wizBack:'חוזר בעוד {s}',wizResults:'תוצאות',wizWinner:'מנצח',wizKills:'הפלות',wizBoost:'דהירה',wizShield:'מגן',wizBomb:'פצצה',wizHintKeys:'WASD לזוז · עכבר לכוון · קליק לירות · Shift דהירה · Q מגן · E או קליק ימני פצצה',wizHintTouch:'אגודל שמאל מזיז · גוררים את כפתור הירי כדי לכוון, נגיעה מכוונת לבד',wizYouWon:'ניצחת!',wizStorm:'סערה'},
-    es:{roomGameWizName:'Duelo de magos',roomGameWizDesc:'Muévete, apunta y lanza hechizos. Gana quien más derribe en 2 minutos.',homeFeatSub_wiz:'Batalla de hechizos, de 2 a 8 jugadores',wizWaitPrev:'La última partida aún se está cerrando. Empezamos en un momento…',wizLeaveQ:'¿Salir de la partida?',wizLeave:'Salir',wizAgain:'Jugar otra vez',wizLoadFail:'No se pudo cargar el juego. Revisa tu conexión.',wizUpdateApp:'Esta partida necesita una versión más nueva. Recarga la página.',
-      wizFfa:'TODOS CONTRA TODOS',wizGo:'¡A pelear!',wizYou:'Tú',wizStormIn:'Tormenta en {s}',wizStormClosing:'¡La tormenta se cierra!',wizDied:'Derribado',wizBack:'Vuelves en {s}',wizResults:'Resultados',wizWinner:'Ganador',wizKills:'bajas',wizBoost:'Impulso',wizShield:'Escudo',wizBomb:'Bomba',wizHintKeys:'WASD para moverte · ratón para apuntar · clic para lanzar · Shift impulso · Q escudo · E o clic derecho bomba',wizHintTouch:'El pulgar izquierdo mueve · arrastra el botón de fuego para apuntar, tócalo para apuntar solo',wizYouWon:'¡Ganaste!',wizStorm:'tormenta'},
-    fr:{roomGameWizName:'Duel de sorciers',roomGameWizDesc:'Bouge, vise et lance des sorts. Le plus d’éliminations en 2 minutes gagne.',homeFeatSub_wiz:'Bataille de sorts, 2 à 8 joueurs',wizWaitPrev:'La dernière partie se termine encore. On démarre dans un instant…',wizLeaveQ:'Quitter la partie ?',wizLeave:'Quitter',wizAgain:'Rejouer',wizLoadFail:'Impossible de charger le jeu. Vérifie ta connexion.',wizUpdateApp:'Cette partie demande une version plus récente. Recharge la page.',
-      wizFfa:'CHACUN POUR SOI',wizGo:'Combat !',wizYou:'Toi',wizStormIn:'Tempête dans {s}',wizStormClosing:'La tempête se resserre !',wizDied:'Éliminé',wizBack:'Retour dans {s}',wizResults:'Résultats',wizWinner:'Gagnant',wizKills:'élim.',wizBoost:'Élan',wizShield:'Bouclier',wizBomb:'Bombe',wizHintKeys:'WASD pour bouger · souris pour viser · clic pour lancer · Shift élan · Q bouclier · E ou clic droit bombe',wizHintTouch:'Le pouce gauche déplace · glisse le bouton de tir pour viser, touche-le pour viser seul',wizYouWon:'Tu as gagné !',wizStorm:'tempête'},
-    ru:{roomGameWizName:'Битва магов',roomGameWizDesc:'Двигайся, целься и колдуй. Побеждает тот, кто больше всех победит за 2 минуты.',homeFeatSub_wiz:'Битва заклинаний, 2–8 игроков',wizWaitPrev:'Прошлый матч ещё закрывается. Начнём через мгновение…',wizLeaveQ:'Выйти из матча?',wizLeave:'Выйти',wizAgain:'Играть снова',wizLoadFail:'Не удалось загрузить игру. Проверь соединение.',wizUpdateApp:'Для этого матча нужна новая версия. Обнови страницу.',
-      wizFfa:'КАЖДЫЙ САМ ЗА СЕБЯ',wizGo:'В бой!',wizYou:'Ты',wizStormIn:'Буря через {s}',wizStormClosing:'Буря сжимается!',wizDied:'Повержен',wizBack:'Возврат через {s}',wizResults:'Итоги',wizWinner:'Победитель',wizKills:'побед',wizBoost:'Рывок',wizShield:'Щит',wizBomb:'Бомба',wizHintKeys:'WASD — движение · мышь — прицел · клик — заклинание · Shift рывок · Q щит · E или ПКМ бомба',wizHintTouch:'Левый палец — движение · тяни кнопку огня, чтобы целиться, нажми — автоприцел',wizYouWon:'Ты победил!',wizStorm:'буря'},
-    ar:{roomGameWizName:'معركة السحرة',roomGameWizDesc:'تحرّك وصوّب وأطلق التعاويذ. الفائز من يُسقط أكثر في دقيقتين.',homeFeatSub_wiz:'معركة تعاويذ، من 2 إلى 8 لاعبين',wizWaitPrev:'المباراة السابقة ما زالت تُغلق. نبدأ بعد لحظة…',wizLeaveQ:'مغادرة المباراة؟',wizLeave:'مغادرة',wizAgain:'العب مرة أخرى',wizLoadFail:'تعذّر تحميل اللعبة. تحقّق من الاتصال.',wizUpdateApp:'هذه المباراة تحتاج إصدارًا أحدث. حدّث الصفحة.',
-      wizFfa:'الكل ضد الكل',wizGo:'قتال!',wizYou:'أنت',wizStormIn:'العاصفة بعد {s}',wizStormClosing:'العاصفة تقترب!',wizDied:'سقطت',wizBack:'تعود بعد {s}',wizResults:'النتائج',wizWinner:'الفائز',wizKills:'إسقاط',wizBoost:'اندفاع',wizShield:'درع',wizBomb:'قنبلة',wizHintKeys:'WASD للتحرك · الفأرة للتصويب · انقر للإطلاق · Shift اندفاع · Q درع · E أو النقر الأيمن قنبلة',wizHintTouch:'الإبهام الأيسر للتحرك · اسحب زر الإطلاق للتصويب، والمس للتصويب التلقائي',wizYouWon:'فزت!',wizStorm:'العاصفة'},
-    pt:{roomGameWizName:'Duelo de magos',roomGameWizDesc:'Mova-se, mire e lance feitiços. Quem derrubar mais em 2 minutos vence.',homeFeatSub_wiz:'Batalha de feitiços, de 2 a 8 jogadores',wizWaitPrev:'A última partida ainda está terminando. Começamos em instantes…',wizLeaveQ:'Sair da partida?',wizLeave:'Sair',wizAgain:'Jogar de novo',wizLoadFail:'Não foi possível carregar o jogo. Verifique sua conexão.',wizUpdateApp:'Esta partida precisa de uma versão mais nova. Recarregue a página.',
-      wizFfa:'TODOS CONTRA TODOS',wizGo:'Lutem!',wizYou:'Você',wizStormIn:'Tempestade em {s}',wizStormClosing:'A tempestade está fechando!',wizDied:'Derrubado',wizBack:'Volta em {s}',wizResults:'Resultados',wizWinner:'Vencedor',wizKills:'abates',wizBoost:'Impulso',wizShield:'Escudo',wizBomb:'Bomba',wizHintKeys:'WASD para mover · mouse para mirar · clique para lançar · Shift impulso · Q escudo · E ou botão direito bomba',wizHintTouch:'O polegar esquerdo move · arraste o botão de fogo para mirar, toque para mirar sozinho',wizYouWon:'Você venceu!',wizStorm:'tempestade'}
+    en:{roomGameWizName:'Wizard Duel',roomGameWizDesc:'Spell battle in rounds. Last wizard standing wins the round; pick a new power every round.',homeFeatSub_wiz:'Spell battle, 2 to 8 players',wizLeaveQ:'Leave the match?',wizLeave:'Leave',wizAgain:'Play again',wizLoadFail:'Could not load the game. Check your connection.',wizUpdateApp:'This match needs the newest version. Reload the page.',
+      wizGo:'Fight!',wizYou:'You',wizRound:'Round {n}',wizPick:'Pick a power',wizPicked:'Waiting for the others…',wizRoundWin:'{name} wins the round!',wizYouRound:'You win the round!',wizDraw:'Nobody survived!',wizOut:'Out until the next round',wizAlone:'Everyone else left the match',
+      wizResults:'Results',wizWinner:'Winner',wizWins:'wins',wizKills:'kills',wizBoost:'Dash',wizShield:'Shield',wizBomb:'Bomb',wizStorm:'storm',wizStormClosing:'Storm closing!',wizYouWon:'You won!',
+      wizHintKeys:'WASD to move · mouse to aim · click to cast · Shift dash · Q shield · E or right-click bomb',wizHintTouch:'Left thumb moves · drag the fire button to aim, tap it to auto-aim',wizRarity0:'Common',wizRarity1:'Rare',wizRarity2:'Epic',
+      wizPSwift:'Swift Boots',wizDSwift:'Move 12% faster',wizPVigor:'Vigor',wizDVigor:'+20 max health',wizPQuick:'Quick Cast',wizDQuick:'Cast 12% faster',wizPPower:'Power',wizDPower:'Spells hit 15% harder',
+      wizPTwin:'Twin Bolt',wizDTwin:'+1 spell per cast',wizPBounce:'Bouncy Spells',wizDBounce:'Spells bounce off walls',wizPBig:'Big Orb',wizDBig:'Bigger spells, 10% harder',wizPDash:'Blink',wizDDash:'Dash more often and farther',
+      wizPTriple:'Triple Storm',wizDTriple:'+2 spells per cast',wizPFortress:'Fortress',wizDFortress:'Longer shield, more often, +10 health',wizPHoming:'Seeker',wizDHoming:'Spells curve toward enemies',wizPMeteor:'Meteor',wizDMeteor:'Huge, faster bombs'},
+    he:{roomGameWizName:'קרב קוסמים',roomGameWizDesc:'קרב כישופים בסבבים. הקוסם האחרון שנשאר מנצח בסבב, ובכל סבב בוחרים כוח חדש.',homeFeatSub_wiz:'קרב כישופים, 2 עד 8 שחקנים',wizLeaveQ:'לצאת מהמשחק?',wizLeave:'יציאה',wizAgain:'עוד משחק',wizLoadFail:'לא הצלחנו לטעון את המשחק. בדקו את החיבור.',wizUpdateApp:'המשחק הזה דורש את הגרסה החדשה. טענו מחדש את הדף.',
+      wizGo:'קרב!',wizYou:'אני',wizRound:'סבב {n}',wizPick:'בחרו כוח',wizPicked:'מחכים לשאר…',wizRoundWin:'{name} ניצח בסבב!',wizYouRound:'ניצחת בסבב!',wizDraw:'אף אחד לא שרד!',wizOut:'בחוץ עד הסבב הבא',wizAlone:'כל השאר יצאו מהמשחק',
+      wizResults:'תוצאות',wizWinner:'מנצח',wizWins:'ניצחונות',wizKills:'הפלות',wizBoost:'דהירה',wizShield:'מגן',wizBomb:'פצצה',wizStorm:'סערה',wizStormClosing:'הסערה נסגרת!',wizYouWon:'ניצחת!',
+      wizHintKeys:'WASD לזוז · עכבר לכוון · קליק לירות · Shift דהירה · Q מגן · E או קליק ימני פצצה',wizHintTouch:'אגודל שמאל מזיז · גררו את כפתור הירי לכיוון, הקשה מכוונת לבד',wizRarity0:'רגיל',wizRarity1:'נדיר',wizRarity2:'אגדי',
+      wizPSwift:'מגפי מהירות',wizDSwift:'זזים 12% מהר יותר',wizPVigor:'חוסן',wizDVigor:'+20 חיים',wizPQuick:'כישוף מהיר',wizDQuick:'יורים 12% מהר יותר',wizPPower:'עוצמה',wizDPower:'הכישופים פוגעים 15% חזק יותר',
+      wizPTwin:'כישוף כפול',wizDTwin:'+1 כישוף בכל ירייה',wizPBounce:'כישופים קופצים',wizDBounce:'הכישופים ניתזים מהקירות',wizPBig:'כדור ענק',wizDBig:'כישופים גדולים ו-10% חזקים יותר',wizPDash:'שיגור',wizDDash:'דהירה רחוקה יותר ולעתים קרובות',
+      wizPTriple:'סערה משולשת',wizDTriple:'+2 כישופים בכל ירייה',wizPFortress:'מבצר',wizDFortress:'מגן ארוך ותכוף יותר, +10 חיים',wizPHoming:'מחפש',wizDHoming:'הכישופים מתעקלים לעבר האויב',wizPMeteor:'מטאור',wizDMeteor:'פצצות ענקיות ומהירות'},
+    es:{roomGameWizName:'Duelo de magos',roomGameWizDesc:'Batalla de hechizos por rondas. El último mago en pie gana la ronda; elige un poder nuevo cada ronda.',homeFeatSub_wiz:'Batalla de hechizos, de 2 a 8 jugadores',wizLeaveQ:'¿Salir de la partida?',wizLeave:'Salir',wizAgain:'Jugar otra vez',wizLoadFail:'No se pudo cargar el juego. Revisa tu conexión.',wizUpdateApp:'Esta partida necesita la versión más nueva. Recarga la página.',
+      wizGo:'¡A pelear!',wizYou:'Tú',wizRound:'Ronda {n}',wizPick:'Elige un poder',wizPicked:'Esperando a los demás…',wizRoundWin:'¡{name} gana la ronda!',wizYouRound:'¡Ganas la ronda!',wizDraw:'¡Nadie sobrevivió!',wizOut:'Fuera hasta la próxima ronda',wizAlone:'Todos los demás salieron',
+      wizResults:'Resultados',wizWinner:'Ganador',wizWins:'victorias',wizKills:'bajas',wizBoost:'Impulso',wizShield:'Escudo',wizBomb:'Bomba',wizStorm:'tormenta',wizStormClosing:'¡La tormenta se cierra!',wizYouWon:'¡Ganaste!',
+      wizHintKeys:'WASD para moverte · ratón para apuntar · clic para lanzar · Shift impulso · Q escudo · E o clic derecho bomba',wizHintTouch:'El pulgar izquierdo mueve · arrastra el botón de disparo para apuntar, tócalo para apuntar solo',wizRarity0:'Común',wizRarity1:'Raro',wizRarity2:'Épico',
+      wizPSwift:'Botas veloces',wizDSwift:'12% más rápido',wizPVigor:'Vigor',wizDVigor:'+20 de vida',wizPQuick:'Lanzamiento rápido',wizDQuick:'Lanzas 12% más rápido',wizPPower:'Poder',wizDPower:'Hechizos 15% más fuertes',
+      wizPTwin:'Rayo doble',wizDTwin:'+1 hechizo por disparo',wizPBounce:'Hechizos rebotantes',wizDBounce:'Rebotan en las paredes',wizPBig:'Orbe grande',wizDBig:'Hechizos más grandes, 10% más fuertes',wizPDash:'Destello',wizDDash:'Impulso más seguido y más lejos',
+      wizPTriple:'Tormenta triple',wizDTriple:'+2 hechizos por disparo',wizPFortress:'Fortaleza',wizDFortress:'Escudo más largo y frecuente, +10 de vida',wizPHoming:'Buscador',wizDHoming:'Los hechizos persiguen al enemigo',wizPMeteor:'Meteoro',wizDMeteor:'Bombas enormes y rápidas'},
+    fr:{roomGameWizName:'Duel de sorciers',roomGameWizDesc:'Bataille de sorts en manches. Le dernier sorcier debout gagne la manche ; choisis un nouveau pouvoir à chaque manche.',homeFeatSub_wiz:'Bataille de sorts, 2 à 8 joueurs',wizLeaveQ:'Quitter la partie ?',wizLeave:'Quitter',wizAgain:'Rejouer',wizLoadFail:'Impossible de charger le jeu. Vérifie ta connexion.',wizUpdateApp:'Cette partie demande la dernière version. Recharge la page.',
+      wizGo:'Combat !',wizYou:'Toi',wizRound:'Manche {n}',wizPick:'Choisis un pouvoir',wizPicked:'On attend les autres…',wizRoundWin:'{name} gagne la manche !',wizYouRound:'Tu gagnes la manche !',wizDraw:'Personne n’a survécu !',wizOut:'Éliminé jusqu’à la prochaine manche',wizAlone:'Tous les autres sont partis',
+      wizResults:'Résultats',wizWinner:'Gagnant',wizWins:'victoires',wizKills:'élim.',wizBoost:'Élan',wizShield:'Bouclier',wizBomb:'Bombe',wizStorm:'tempête',wizStormClosing:'La tempête se resserre !',wizYouWon:'Tu as gagné !',
+      wizHintKeys:'WASD pour bouger · souris pour viser · clic pour lancer · Shift élan · Q bouclier · E ou clic droit bombe',wizHintTouch:'Le pouce gauche déplace · glisse le bouton de tir pour viser, touche-le pour viser seul',wizRarity0:'Commun',wizRarity1:'Rare',wizRarity2:'Épique',
+      wizPSwift:'Bottes rapides',wizDSwift:'12 % plus rapide',wizPVigor:'Vigueur',wizDVigor:'+20 de vie',wizPQuick:'Sort rapide',wizDQuick:'Lance 12 % plus vite',wizPPower:'Puissance',wizDPower:'Sorts 15 % plus forts',
+      wizPTwin:'Double éclair',wizDTwin:'+1 sort par tir',wizPBounce:'Sorts rebondissants',wizDBounce:'Rebondissent sur les murs',wizPBig:'Grand orbe',wizDBig:'Sorts plus gros, 10 % plus forts',wizPDash:'Clignement',wizDDash:'Élan plus souvent et plus loin',
+      wizPTriple:'Triple tempête',wizDTriple:'+2 sorts par tir',wizPFortress:'Forteresse',wizDFortress:'Bouclier plus long et fréquent, +10 de vie',wizPHoming:'Traqueur',wizDHoming:'Les sorts suivent l’ennemi',wizPMeteor:'Météore',wizDMeteor:'Bombes énormes et rapides'},
+    ru:{roomGameWizName:'Битва магов',roomGameWizDesc:'Битва заклинаний по раундам. Последний выживший маг выигрывает раунд; каждый раунд выбирай новую силу.',homeFeatSub_wiz:'Битва заклинаний, 2–8 игроков',wizLeaveQ:'Выйти из матча?',wizLeave:'Выйти',wizAgain:'Ещё раз',wizLoadFail:'Не удалось загрузить игру. Проверь соединение.',wizUpdateApp:'Для этого матча нужна новая версия. Перезагрузи страницу.',
+      wizGo:'В бой!',wizYou:'Ты',wizRound:'Раунд {n}',wizPick:'Выбери силу',wizPicked:'Ждём остальных…',wizRoundWin:'{name} выигрывает раунд!',wizYouRound:'Ты выиграл раунд!',wizDraw:'Никто не выжил!',wizOut:'Выбыл до следующего раунда',wizAlone:'Все остальные вышли',
+      wizResults:'Итоги',wizWinner:'Победитель',wizWins:'побед',wizKills:'сбито',wizBoost:'Рывок',wizShield:'Щит',wizBomb:'Бомба',wizStorm:'буря',wizStormClosing:'Буря сжимается!',wizYouWon:'Ты победил!',
+      wizHintKeys:'WASD — движение · мышь — прицел · клик — заклинание · Shift рывок · Q щит · E или правый клик бомба',wizHintTouch:'Левый палец двигает · тяни кнопку огня, чтобы целиться, нажми для автоприцела',wizRarity0:'Обычная',wizRarity1:'Редкая',wizRarity2:'Эпическая',
+      wizPSwift:'Быстрые сапоги',wizDSwift:'На 12% быстрее',wizPVigor:'Стойкость',wizDVigor:'+20 здоровья',wizPQuick:'Быстрые чары',wizDQuick:'Колдуешь на 12% быстрее',wizPPower:'Мощь',wizDPower:'Заклинания на 15% сильнее',
+      wizPTwin:'Двойной заряд',wizDTwin:'+1 заклинание за выстрел',wizPBounce:'Прыгучие чары',wizDBounce:'Отскакивают от стен',wizPBig:'Большая сфера',wizDBig:'Крупнее и на 10% сильнее',wizPDash:'Скачок',wizDDash:'Рывок чаще и дальше',
+      wizPTriple:'Тройной шторм',wizDTriple:'+2 заклинания за выстрел',wizPFortress:'Крепость',wizDFortress:'Щит дольше и чаще, +10 здоровья',wizPHoming:'Искатель',wizDHoming:'Заклинания летят за врагом',wizPMeteor:'Метеор',wizDMeteor:'Огромные быстрые бомбы'},
+    ar:{roomGameWizName:'معركة السحرة',roomGameWizDesc:'معركة تعاويذ على جولات. آخر ساحر صامد يفوز بالجولة، واختر قوة جديدة في كل جولة.',homeFeatSub_wiz:'معركة تعاويذ، من 2 إلى 8 لاعبين',wizLeaveQ:'الخروج من المباراة؟',wizLeave:'خروج',wizAgain:'العب مجددًا',wizLoadFail:'تعذّر تحميل اللعبة. تحقّق من الاتصال.',wizUpdateApp:'هذه المباراة تحتاج أحدث إصدار. أعد تحميل الصفحة.',
+      wizGo:'قتال!',wizYou:'أنت',wizRound:'الجولة {n}',wizPick:'اختر قوة',wizPicked:'بانتظار الآخرين…',wizRoundWin:'{name} يفوز بالجولة!',wizYouRound:'فزت بالجولة!',wizDraw:'لم ينجُ أحد!',wizOut:'خارج اللعب حتى الجولة التالية',wizAlone:'غادر الجميع المباراة',
+      wizResults:'النتائج',wizWinner:'الفائز',wizWins:'انتصارات',wizKills:'إسقاط',wizBoost:'اندفاع',wizShield:'درع',wizBomb:'قنبلة',wizStorm:'العاصفة',wizStormClosing:'العاصفة تقترب!',wizYouWon:'فزت!',
+      wizHintKeys:'WASD للتحرك · الفأرة للتصويب · نقرة للإطلاق · Shift اندفاع · Q درع · E أو نقرة يمنى قنبلة',wizHintTouch:'الإبهام الأيسر للتحرك · اسحب زر الإطلاق للتصويب، والمس للتصويب التلقائي',wizRarity0:'عادية',wizRarity1:'نادرة',wizRarity2:'ملحمية',
+      wizPSwift:'حذاء السرعة',wizDSwift:'حركة أسرع 12%',wizPVigor:'قوة التحمل',wizDVigor:'+20 صحة',wizPQuick:'إلقاء سريع',wizDQuick:'إطلاق أسرع 12%',wizPPower:'القوة',wizDPower:'تعاويذ أقوى 15%',
+      wizPTwin:'تعويذة مزدوجة',wizDTwin:'+1 تعويذة في كل إطلاق',wizPBounce:'تعاويذ مرتدة',wizDBounce:'ترتد عن الجدران',wizPBig:'كرة ضخمة',wizDBig:'تعاويذ أكبر وأقوى 10%',wizPDash:'وميض',wizDDash:'اندفاع أكثر وأبعد',
+      wizPTriple:'عاصفة ثلاثية',wizDTriple:'+2 تعويذة في كل إطلاق',wizPFortress:'حصن',wizDFortress:'درع أطول وأكثر تكرارًا، +10 صحة',wizPHoming:'الباحث',wizDHoming:'التعاويذ تلاحق الأعداء',wizPMeteor:'نيزك',wizDMeteor:'قنابل ضخمة وسريعة'},
+    pt:{roomGameWizName:'Duelo de magos',roomGameWizDesc:'Batalha de feitiços em rodadas. O último mago de pé vence a rodada; escolha um poder novo a cada rodada.',homeFeatSub_wiz:'Batalha de feitiços, de 2 a 8 jogadores',wizLeaveQ:'Sair da partida?',wizLeave:'Sair',wizAgain:'Jogar de novo',wizLoadFail:'Não foi possível carregar o jogo. Verifique a conexão.',wizUpdateApp:'Esta partida precisa da versão mais nova. Recarregue a página.',
+      wizGo:'Lutem!',wizYou:'Você',wizRound:'Rodada {n}',wizPick:'Escolha um poder',wizPicked:'Esperando os outros…',wizRoundWin:'{name} vence a rodada!',wizYouRound:'Você venceu a rodada!',wizDraw:'Ninguém sobreviveu!',wizOut:'Fora até a próxima rodada',wizAlone:'Todos os outros saíram',
+      wizResults:'Resultados',wizWinner:'Vencedor',wizWins:'vitórias',wizKills:'abates',wizBoost:'Impulso',wizShield:'Escudo',wizBomb:'Bomba',wizStorm:'tempestade',wizStormClosing:'A tempestade está fechando!',wizYouWon:'Você venceu!',
+      wizHintKeys:'WASD para mover · mouse para mirar · clique para lançar · Shift impulso · Q escudo · E ou botão direito bomba',wizHintTouch:'O polegar esquerdo move · arraste o botão de disparo para mirar, toque para mirar sozinho',wizRarity0:'Comum',wizRarity1:'Raro',wizRarity2:'Épico',
+      wizPSwift:'Botas velozes',wizDSwift:'12% mais rápido',wizPVigor:'Vigor',wizDVigor:'+20 de vida',wizPQuick:'Lançamento rápido',wizDQuick:'Lança 12% mais rápido',wizPPower:'Poder',wizDPower:'Feitiços 15% mais fortes',
+      wizPTwin:'Raio duplo',wizDTwin:'+1 feitiço por disparo',wizPBounce:'Feitiços saltitantes',wizDBounce:'Ricocheteiam nas paredes',wizPBig:'Orbe grande',wizDBig:'Feitiços maiores, 10% mais fortes',wizPDash:'Lampejo',wizDDash:'Impulso mais vezes e mais longe',
+      wizPTriple:'Tempestade tripla',wizDTriple:'+2 feitiços por disparo',wizPFortress:'Fortaleza',wizDFortress:'Escudo mais longo e frequente, +10 de vida',wizPHoming:'Buscador',wizDHoming:'Os feitiços perseguem o inimigo',wizPMeteor:'Meteoro',wizDMeteor:'Bombas enormes e rápidas'}
   };
   Object.keys(add).forEach(function(lang){
     if(T[lang]) Object.assign(T[lang],add[lang]);
@@ -9554,8 +9589,9 @@ function bballWatch(g){
 // ═══════════════════════════ WIZARD DUEL (online room match) ═══════════════════════════
 // The game is games/wiz.js (WizGame: the arena, input and drawing; WizNet: the schema under rooms/<code>/wiz). Loaded only when a match is started or joined.
 // Lobby, status and result live in games/current like every room game. There is no server judge: every phone counts kills from the same death
-// records, and the host writes games/current/wizResult + status 'finished' once the clock has run out (or everyone left). Unranked: no points.
-var WIZ_MAX_PLAYERS=8, WIZ_V=246;
+// records and round ends (e/<n>). Rounds go on until only one player is left in the match; then the host writes games/current/wizResult +
+// status 'finished'. Unranked: no points.
+var WIZ_MAX_PLAYERS=8, WIZ_V=247;
 var _wizStartP=null, _wizLoadP=null, _wiz=null, _wizLaunching=null, _wizDone=null, _wizStartBusy=false, _wizRetries=0, _wizFinBusy=null;
 function wizLoad(){
   if(_wizLoadP) return _wizLoadP;
@@ -9568,22 +9604,12 @@ function wizLoad(){
 function wizWarm(){ wizLoad().catch(function(){}); }
 function wizStrings(){
   var o={};
-  ['ffa','go','you','stormIn','stormClosing','died','back','results','winner','kills','boost','shield','bomb','hintKeys','hintTouch','youWon','storm'].forEach(function(k){ o[k]=_t('wiz'+k.charAt(0).toUpperCase()+k.slice(1)); });
+  ['go','you','round','pick','picked','roundWin','youRound','draw','out','alone','results','winner','wins','kills','boost','shield','bomb','storm','stormClosing','youWon','hintKeys','hintTouch','rarity0','rarity1','rarity2'].forEach(function(k){ o[k]=_t('wiz'+k.charAt(0).toUpperCase()+k.slice(1)); });
+  ['swift','vigor','quick','power','twin','bounce','big','dash','triple','fortress','homing','meteor'].forEach(function(k){ var K=k.charAt(0).toUpperCase()+k.slice(1); o['p_'+k]=_t('wizP'+K); o['d_'+k]=_t('wizD'+K); });
   return o;
 }
-function wizEndAt(cfg){ return cfg.t0+4500+120000; }   // WizNet.LEAD_MS + MATCH_SEC (also known before the script loads)
-// ── host: pick Wizard Duel, then Start ── (the rules let the host clear rooms/<code>/wiz only WIZ_CLEAR_MS after that match's cfg/t0)
-var WIZ_CLEAR_MS=131000, _wizStartWait=false;
-function roomWizStartConfirm(){
-  if(!_roomIsHost||!_roomCode||!db||!userUID||_wizStartWait) return;
-  var code=_roomCode; _wizStartWait=true;
-  Promise.all([db.ref('rooms/'+code+'/wiz/cfg/t0').once('value'),db.ref('.info/serverTimeOffset').once('value')]).then(function(r){
-    var t0=r[0].val(); return typeof t0==='number'?Math.max(0,t0+WIZ_CLEAR_MS-(Date.now()+(r[1].val()||0))):0;
-  }).catch(function(){ return 0; }).then(function(w){
-    if(w>0){ toast(_t('wizWaitPrev')); setTimeout(function(){ _wizStartWait=false; if(_roomCode===code) roomWizStartConfirm(); },w); return; }
-    _wizStartWait=false; roomWizStartWrite();
-  });
-}
+// ── host: pick Wizard Duel, then Start ── (the rules let the host clear rooms/<code>/wiz in the same update that moves games/current off 'active')
+function roomWizStartConfirm(){ roomWizStartWrite(); }
 function roomWizStartWrite(){
   if(!_roomIsHost||!_roomCode||!db||!userUID) return;
   var updates={}, base='rooms/'+_roomCode+'/games/current/';
@@ -9616,16 +9642,16 @@ function roomWizHostBegin(joinedSnap){
     return wp.then(function(){ logEv('game_start_go',{type:'wiz',players:list.length}); });
   }).catch(function(e){ console.error('[Wiz] begin failed',e); toast(_t('roomPostFail')); }).then(function(){ _wizStartBusy=false; });
 }
-// host: the clock ran out (or nobody is left in the match): judge the stored deaths and close the match for everyone
-function wizHostFinish(code,key,early){
+// host: at most one player is left in the match: count the stored round wins and close the match for everyone
+function wizHostFinish(code,key){
   if(!_roomIsHost||_roomCode!==code||!_roomGame||_roomGame.type!=='wiz'||_roomGame.status!=='active'||_roomGame.startedAt!==key||_wizFinBusy===key) return;
   _wizFinBusy=key;
-  Promise.all([wizLoad(),db.ref('rooms/'+code+'/wiz').once('value'),db.ref('.info/serverTimeOffset').once('value')]).then(function(r){
+  Promise.all([wizLoad(),db.ref('rooms/'+code+'/wiz').once('value')]).then(function(r){
     var d=r[1].val(); if(!d||!d.cfg) return;
-    if(!early&&Date.now()+(r[2].val()||0)<wizEndAt(d.cfg)+1500) return;
+    var L=d.l||{}; if(Object.keys(d.cfg.players).filter(function(u){ return !L[u]; }).length>1) return;
     if(!_roomGame||_roomGame.startedAt!==key||_roomGame.status!=='active') return;
     var res=WizNet.resolve(d.cfg,d), u={}, b='rooms/'+code+'/games/current/';
-    u[b+'wizResult']={ranking:res.ranking,winners:res.winners}; u[b+'status']='finished'; u[b+'finishedAt']=firebase.database.ServerValue.TIMESTAMP;
+    u[b+'wizResult']={ranking:res.ranking,winners:res.winners,rounds:res.rounds}; u[b+'status']='finished'; u[b+'finishedAt']=firebase.database.ServerValue.TIMESTAMP;
     return db.ref().update(u);
   }).catch(function(e){ console.warn('[Wiz] finish failed',e&&e.code); }).then(function(){ if(_wizFinBusy===key) setTimeout(function(){ if(_wizFinBusy===key) _wizFinBusy=null; },3000); });
 }
@@ -9636,6 +9662,7 @@ function wizOnUpdate(g){
   if(g.status==='cancelled'){ if(_wiz) wizTeardown(); return; }
   if(g.status==='finished'){ if(_wiz&&_wiz.watch&&!(_wiz.game&&_wiz.game.ended())) wizBackToRoom(); return; }
   if(g.status!=='active'||!(g.joined&&g.joined[userUID])) return;
+  if(_wiz&&_wiz.key!==g.startedAt) wizTeardown();
   if(_wiz||_wizLaunching===g.startedAt||_wizDone===g.startedAt) return;
   wizLaunch(g);
 }
@@ -9667,11 +9694,10 @@ function wizBegin(g,cfg,watch){
   _wiz=run;
   wn.ready(2500).then(function(){
     if(run.dead) return;
-    if(wn.clock()>wizEndAt(cfg)){ _wizDone=key; wizDispose(run); wizHostFinish(code,key); _roomGameLastRenderKey=''; roomGameRenderTab(); return; }   // already over (late reload)
     wizOverlay(run);
     run.game=WizGame.start({
       mount:run.el.querySelector('#wiz-mount'),net:wn,watch:!!watch,me:watch?null:me,players:players,seed:cfg.seed,t0:cfg.t0,clock:wn.clock,strings:wizStrings(),
-      onEnd:function(){ run.ended=true; wizRenderEnd(); setTimeout(function(){ wizHostFinish(code,key); },1600); }
+      onEnd:function(){ run.ended=true; wizRenderEnd(); setTimeout(function(){ wizHostFinish(code,key); },1200); }
     });
   }).catch(function(e){ console.error('[Wiz] start failed',e); wizDispose(run); toast(_t('wizLoadFail')); });
 }
@@ -9697,10 +9723,7 @@ function wizRenderEnd(){
   var run=_wiz; if(!run||!run.el||!run.ended) return;
   var end=run.el.querySelector('.dig-ov-end'), btns=end.querySelector('.dig-ov-btns'), xb=run.el.querySelector('.wiz-exit,.watch-exit');
   if(xb) xb.style.display='none';
-  var wait=_roomIsHost?run.cfg.t0+WIZ_CLEAR_MS-run.wn.clock():0;   // the next match can only be written once the old data may be cleared
-  clearTimeout(run.againT);
-  if(wait>0) run.againT=setTimeout(function(){ if(_wiz===run&&!run.dead) wizRenderEnd(); },Math.min(wait,1000));
-  btns.innerHTML=(_roomIsHost?'<button type="button" onclick="roomWizPlayAgain()"'+(wait>0?' disabled':'')+'>'+escHtml(_t('wizAgain'))+(wait>0?' ('+Math.ceil(wait/1000)+')':'')+'</button>':'')
+  btns.innerHTML=(_roomIsHost?'<button type="button" onclick="roomWizPlayAgain()">'+escHtml(_t('wizAgain'))+'</button>':'')
     +'<button type="button" class="'+(_roomIsHost?'sec':'')+'" onclick="wizBackToRoom()">'+escHtml(_t('roomGameBackToRoom'))+'</button>';
   end.classList.add('show');
 }
@@ -9718,7 +9741,7 @@ function wizWatch(g){
     wizBegin(_roomGame,cfg,true);
   }).catch(function(e){ console.error('[Wiz] watch failed',e); toast(_t('wizLoadFail')); });
 }
-// ── the room lobby while the match runs: the live bar (time left, kills from the death records, 'left'); the host closes the match from here too ──
+// ── the room lobby while the match runs: the live bar (round, round wins, 'left'); the host closes the match from here too ──
 var _wizLive=null;
 function wizLiveStop(){
   var L=_wizLive; if(!L) return; _wizLive=null;
@@ -9728,7 +9751,7 @@ function wizLiveStart(g){
   var code=_roomCode, key=g.startedAt;
   if(_wizLive&&_wizLive.key===key&&_wizLive.code===code) return;
   wizLiveStop();
-  var L=_wizLive={key:key,code:code,cfg:null,d:{},l:{},off:0,tick:0,offs:[],loading:false,retryAt:0};
+  var L=_wizLive={key:key,code:code,cfg:null,e:{},l:{},off:0,tick:0,offs:[],loading:false,retryAt:0};
   L.tick=setInterval(function(){ if(_wizLive!==L) return; if(_roomCode!==code){ wizLiveStop(); return; } wizLiveRender(); },1000);
   wizLiveLoad(L);
 }
@@ -9741,8 +9764,8 @@ function wizLiveLoad(L){
     var cfg=r[1].val(); L.off=r[2].val()||0;
     if(!cfg||!cfg.players||typeof cfg.t0!=='number'){ L.retryAt=Date.now()+5000; return; }
     L.cfg=cfg;
-    ['d','l'].forEach(function(k){
-      var ref=db.ref(base+k), cb=function(s){ if(_wizLive!==L) return; L[k]=s.val()||{}; if(k==='l'&&roomLiveAllLeft(L.cfg,L.l)) wizHostFinish(L.code,L.key,true); wizLiveRender(); };
+    ['e','l'].forEach(function(k){
+      var ref=db.ref(base+k), cb=function(s){ if(_wizLive!==L) return; L[k]=s.val()||{}; if(k==='l') wizHostFinish(L.code,L.key); wizLiveRender(); };
       ref.on('value',cb); L.offs.push(function(){ ref.off('value',cb); });
     });
     wizLiveRender();
@@ -9751,11 +9774,10 @@ function wizLiveLoad(L){
 function wizLiveRender(){
   var L=_wizLive, g=_roomGame; if(!L||!g||g.startedAt!==L.key) return;
   if(!L.cfg){ wizLiveLoad(L); return; }
-  var now=Date.now()+L.off;
-  if(now>wizEndAt(L.cfg)+1500) wizHostFinish(L.code,L.key);
   if(!document.getElementById('rlb-rows')) return;
-  var sc={}; WizNet.resolve(L.cfg,{d:L.d,l:L.l}).ranking.forEach(function(x){ sc[x.uid]=x.score; });
-  roomLiveBarFill(L.cfg,Math.min(wizEndAt(L.cfg)-now,120000),L.l,sc);
+  var sc={}; WizNet.resolve(L.cfg,{e:L.e,l:L.l}).ranking.forEach(function(x){ sc[x.uid]=x.score; });
+  roomLiveBarFill(L.cfg,1000,L.l,sc);
+  var te=document.getElementById('rlb-time'), t=_t('wizRound').replace('{n}',Object.keys(L.e).length+1); if(te&&te.textContent!==t) te.textContent=t;
 }
 // ═══════════════════════════ END WIZARD DUEL (online) ═════════════════════════════
 
