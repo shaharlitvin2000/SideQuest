@@ -56,7 +56,7 @@ input:focus-visible,textarea:focus-visible{outline:none;border-color:var(--accen
   --grad:linear-gradient(180deg,#7C5CFF,#6A47F5);
   --grad-lip:#4B2FD1;
   /* one hue per room game (home squares), light top to dark bottom so white text sits on the dark end */
-  --g-dig:linear-gradient(180deg,#D97706,#B45309);--g-draw:linear-gradient(180deg,#DB2777,#BE185D);--g-memory:linear-gradient(180deg,#C026D3,#A21CAF);--g-wyr:linear-gradient(180deg,#E11D48,#BE123C);--g-nhie:linear-gradient(180deg,#0D9488,#0F766E);--g-ttal:linear-gradient(180deg,#2563EB,#1D4ED8);--g-rps:linear-gradient(180deg,#16A34A,#15803D);--g-bball:linear-gradient(180deg,#EA580C,#C2410C);
+  --g-dig:linear-gradient(180deg,#D97706,#B45309);--g-draw:linear-gradient(180deg,#DB2777,#BE185D);--g-memory:linear-gradient(180deg,#C026D3,#A21CAF);--g-wyr:linear-gradient(180deg,#E11D48,#BE123C);--g-nhie:linear-gradient(180deg,#0D9488,#0F766E);--g-ttal:linear-gradient(180deg,#2563EB,#1D4ED8);--g-rps:linear-gradient(180deg,#16A34A,#15803D);--g-bball:linear-gradient(180deg,#EA580C,#C2410C);--g-wiz:linear-gradient(180deg,#7C3AED,#5B21B6);
   --shadow-cta:none;
   --text:#F5F6F8;--muted:#9AA3B2;--faint:#6B7383;
   --line:#1E2129;
@@ -611,6 +611,10 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .bw-go:not(:disabled):active{transform:translateY(3px);box-shadow:0 1px 0 #22163A}
 .bw-cancel{margin-top:6px;padding:6px 14px;border:0;background:none;color:#22163A;opacity:.7;font-family:var(--font);font-size:14px;font-weight:800;cursor:pointer}
 #bball-overlay.show{display:block}
+#wiz-overlay{position:fixed;inset:0;z-index:10050;background:#120f1c;display:none}
+#wiz-overlay.show{display:block}
+#wiz-mount{position:absolute;inset:0}
+#wiz-overlay .wiz-exit{top:calc(max(8px,env(safe-area-inset-top,0px)) + 104px)}
 #bball-mount{position:absolute;inset:0}
 .bball-exit{position:absolute;z-index:6;top:calc(max(8px,env(safe-area-inset-top,0px)) + 36px);right:8px;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:rgba(6,12,28,.62);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.85}
 .bball-exit svg{width:16px;height:16px;pointer-events:none}
@@ -853,7 +857,7 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .gsq-pl{position:absolute;top:8px;inset-inline-end:8px;font-size:11px;font-weight:800;background:rgba(0,0,0,.28);border-radius:var(--r-full);padding:2px 7px}
 .gsq-nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;margin-top:7px;font-size:14px;font-weight:800;line-height:1.2}
 .gsq:active,.home-card:active,.home-feat:active{transform:scale(.97)}
-.gsq--dig{background:var(--g-dig)}.gsq--draw{background:var(--g-draw)}.gsq--memory{background:var(--g-memory)}.gsq--wyr{background:var(--g-wyr)}.gsq--nhie{background:var(--g-nhie)}.gsq--ttal{background:var(--g-ttal)}.gsq--rps{background:var(--g-rps)}.gsq--bball{background:var(--g-bball)}
+.gsq--dig{background:var(--g-dig)}.gsq--draw{background:var(--g-draw)}.gsq--memory{background:var(--g-memory)}.gsq--wyr{background:var(--g-wyr)}.gsq--nhie{background:var(--g-nhie)}.gsq--ttal{background:var(--g-ttal)}.gsq--rps{background:var(--g-rps)}.gsq--bball{background:var(--g-bball)}.gsq--wiz{background:var(--g-wiz)}
 .home-nav{position:sticky;bottom:0;z-index:20;display:flex;flex-shrink:0;margin-top:auto;height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);background:var(--bg);border-top:1px solid var(--border)}
 .home-nav-btn{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;border:0;background:none;color:var(--muted);font-family:var(--font);font-size:11.5px;font-weight:800;cursor:pointer}
 .home-nav-btn svg{width:24px;height:24px}
@@ -2174,6 +2178,29 @@ const israelHour = () => israelDate().getUTCHours();
   });
 })();
 
+// Wizard Duel (online) strings, all seven languages (the wiz* game texts are handed to games/wiz.js at mount)
+(function(){
+  var add={
+    en:{roomGameWizName:'Wizard Duel',roomGameWizDesc:'Move, aim and cast spells. Most kills in 2 minutes wins.',homeFeatSub_wiz:'Spell battle, 2 to 8 players',wizWaitPrev:'The last match is still closing. Starting in a moment…',wizLeaveQ:'Leave the match?',wizLeave:'Leave',wizAgain:'Play again',wizLoadFail:'Could not load the game. Check your connection.',wizUpdateApp:'This match needs a newer version. Refresh the page.',
+      wizFfa:'FREE FOR ALL',wizGo:'Fight!',wizYou:'You',wizStormIn:'Storm in {s}',wizStormClosing:'Storm closing!',wizDied:'Defeated',wizBack:'Back in {s}',wizResults:'Results',wizWinner:'Winner',wizKills:'kills',wizBoost:'Dash',wizShield:'Shield',wizBomb:'Bomb',wizHintKeys:'WASD to move · mouse to aim · click to cast · Shift dash · Q shield · E or right-click bomb',wizHintTouch:'Left thumb moves · drag the fire button to aim, tap it to auto-aim',wizYouWon:'You won!',wizStorm:'storm'},
+    he:{roomGameWizName:'קרב קוסמים',roomGameWizDesc:'זזים, מכוונים ויורים כישופים. מי שמפיל הכי הרבה ב-2 דקות מנצח.',homeFeatSub_wiz:'קרב כישופים, 2 עד 8 שחקנים',wizWaitPrev:'המשחק הקודם עדיין נסגר. מתחילים תוך רגע…',wizLeaveQ:'לעזוב את המשחק?',wizLeave:'עזיבה',wizAgain:'שחקו שוב',wizLoadFail:'לא הצלחנו לטעון את המשחק. בדקו את החיבור.',wizUpdateApp:'המשחק הזה צריך גרסה חדשה יותר. רעננו את הדף.',
+      wizFfa:'כולם נגד כולם',wizGo:'קרב!',wizYou:'אני',wizStormIn:'סערה בעוד {s}',wizStormClosing:'הסערה נסגרת!',wizDied:'הופלת',wizBack:'חוזר בעוד {s}',wizResults:'תוצאות',wizWinner:'מנצח',wizKills:'הפלות',wizBoost:'דהירה',wizShield:'מגן',wizBomb:'פצצה',wizHintKeys:'WASD לזוז · עכבר לכוון · קליק לירות · Shift דהירה · Q מגן · E או קליק ימני פצצה',wizHintTouch:'אגודל שמאל מזיז · גוררים את כפתור הירי כדי לכוון, נגיעה מכוונת לבד',wizYouWon:'ניצחת!',wizStorm:'סערה'},
+    es:{roomGameWizName:'Duelo de magos',roomGameWizDesc:'Muévete, apunta y lanza hechizos. Gana quien más derribe en 2 minutos.',homeFeatSub_wiz:'Batalla de hechizos, de 2 a 8 jugadores',wizWaitPrev:'La última partida aún se está cerrando. Empezamos en un momento…',wizLeaveQ:'¿Salir de la partida?',wizLeave:'Salir',wizAgain:'Jugar otra vez',wizLoadFail:'No se pudo cargar el juego. Revisa tu conexión.',wizUpdateApp:'Esta partida necesita una versión más nueva. Recarga la página.',
+      wizFfa:'TODOS CONTRA TODOS',wizGo:'¡A pelear!',wizYou:'Tú',wizStormIn:'Tormenta en {s}',wizStormClosing:'¡La tormenta se cierra!',wizDied:'Derribado',wizBack:'Vuelves en {s}',wizResults:'Resultados',wizWinner:'Ganador',wizKills:'bajas',wizBoost:'Impulso',wizShield:'Escudo',wizBomb:'Bomba',wizHintKeys:'WASD para moverte · ratón para apuntar · clic para lanzar · Shift impulso · Q escudo · E o clic derecho bomba',wizHintTouch:'El pulgar izquierdo mueve · arrastra el botón de fuego para apuntar, tócalo para apuntar solo',wizYouWon:'¡Ganaste!',wizStorm:'tormenta'},
+    fr:{roomGameWizName:'Duel de sorciers',roomGameWizDesc:'Bouge, vise et lance des sorts. Le plus d’éliminations en 2 minutes gagne.',homeFeatSub_wiz:'Bataille de sorts, 2 à 8 joueurs',wizWaitPrev:'La dernière partie se termine encore. On démarre dans un instant…',wizLeaveQ:'Quitter la partie ?',wizLeave:'Quitter',wizAgain:'Rejouer',wizLoadFail:'Impossible de charger le jeu. Vérifie ta connexion.',wizUpdateApp:'Cette partie demande une version plus récente. Recharge la page.',
+      wizFfa:'CHACUN POUR SOI',wizGo:'Combat !',wizYou:'Toi',wizStormIn:'Tempête dans {s}',wizStormClosing:'La tempête se resserre !',wizDied:'Éliminé',wizBack:'Retour dans {s}',wizResults:'Résultats',wizWinner:'Gagnant',wizKills:'élim.',wizBoost:'Élan',wizShield:'Bouclier',wizBomb:'Bombe',wizHintKeys:'WASD pour bouger · souris pour viser · clic pour lancer · Shift élan · Q bouclier · E ou clic droit bombe',wizHintTouch:'Le pouce gauche déplace · glisse le bouton de tir pour viser, touche-le pour viser seul',wizYouWon:'Tu as gagné !',wizStorm:'tempête'},
+    ru:{roomGameWizName:'Битва магов',roomGameWizDesc:'Двигайся, целься и колдуй. Побеждает тот, кто больше всех победит за 2 минуты.',homeFeatSub_wiz:'Битва заклинаний, 2–8 игроков',wizWaitPrev:'Прошлый матч ещё закрывается. Начнём через мгновение…',wizLeaveQ:'Выйти из матча?',wizLeave:'Выйти',wizAgain:'Играть снова',wizLoadFail:'Не удалось загрузить игру. Проверь соединение.',wizUpdateApp:'Для этого матча нужна новая версия. Обнови страницу.',
+      wizFfa:'КАЖДЫЙ САМ ЗА СЕБЯ',wizGo:'В бой!',wizYou:'Ты',wizStormIn:'Буря через {s}',wizStormClosing:'Буря сжимается!',wizDied:'Повержен',wizBack:'Возврат через {s}',wizResults:'Итоги',wizWinner:'Победитель',wizKills:'побед',wizBoost:'Рывок',wizShield:'Щит',wizBomb:'Бомба',wizHintKeys:'WASD — движение · мышь — прицел · клик — заклинание · Shift рывок · Q щит · E или ПКМ бомба',wizHintTouch:'Левый палец — движение · тяни кнопку огня, чтобы целиться, нажми — автоприцел',wizYouWon:'Ты победил!',wizStorm:'буря'},
+    ar:{roomGameWizName:'معركة السحرة',roomGameWizDesc:'تحرّك وصوّب وأطلق التعاويذ. الفائز من يُسقط أكثر في دقيقتين.',homeFeatSub_wiz:'معركة تعاويذ، من 2 إلى 8 لاعبين',wizWaitPrev:'المباراة السابقة ما زالت تُغلق. نبدأ بعد لحظة…',wizLeaveQ:'مغادرة المباراة؟',wizLeave:'مغادرة',wizAgain:'العب مرة أخرى',wizLoadFail:'تعذّر تحميل اللعبة. تحقّق من الاتصال.',wizUpdateApp:'هذه المباراة تحتاج إصدارًا أحدث. حدّث الصفحة.',
+      wizFfa:'الكل ضد الكل',wizGo:'قتال!',wizYou:'أنت',wizStormIn:'العاصفة بعد {s}',wizStormClosing:'العاصفة تقترب!',wizDied:'سقطت',wizBack:'تعود بعد {s}',wizResults:'النتائج',wizWinner:'الفائز',wizKills:'إسقاط',wizBoost:'اندفاع',wizShield:'درع',wizBomb:'قنبلة',wizHintKeys:'WASD للتحرك · الفأرة للتصويب · انقر للإطلاق · Shift اندفاع · Q درع · E أو النقر الأيمن قنبلة',wizHintTouch:'الإبهام الأيسر للتحرك · اسحب زر الإطلاق للتصويب، والمس للتصويب التلقائي',wizYouWon:'فزت!',wizStorm:'العاصفة'},
+    pt:{roomGameWizName:'Duelo de magos',roomGameWizDesc:'Mova-se, mire e lance feitiços. Quem derrubar mais em 2 minutos vence.',homeFeatSub_wiz:'Batalha de feitiços, de 2 a 8 jogadores',wizWaitPrev:'A última partida ainda está terminando. Começamos em instantes…',wizLeaveQ:'Sair da partida?',wizLeave:'Sair',wizAgain:'Jogar de novo',wizLoadFail:'Não foi possível carregar o jogo. Verifique sua conexão.',wizUpdateApp:'Esta partida precisa de uma versão mais nova. Recarregue a página.',
+      wizFfa:'TODOS CONTRA TODOS',wizGo:'Lutem!',wizYou:'Você',wizStormIn:'Tempestade em {s}',wizStormClosing:'A tempestade está fechando!',wizDied:'Derrubado',wizBack:'Volta em {s}',wizResults:'Resultados',wizWinner:'Vencedor',wizKills:'abates',wizBoost:'Impulso',wizShield:'Escudo',wizBomb:'Bomba',wizHintKeys:'WASD para mover · mouse para mirar · clique para lançar · Shift impulso · Q escudo · E ou botão direito bomba',wizHintTouch:'O polegar esquerdo move · arraste o botão de fogo para mirar, toque para mirar sozinho',wizYouWon:'Você venceu!',wizStorm:'tempestade'}
+  };
+  Object.keys(add).forEach(function(lang){
+    if(T[lang]) Object.assign(T[lang],add[lang]);
+  });
+})();
+
 // ══════════ CONTENT MODERATION CONSTANTS ══════════
 const HARMFUL_KEYWORDS = {
   hateful: [
@@ -3404,7 +3431,7 @@ function homeGoJoin(){
 // phase 4: newest released ROOM_GAMES entry (rel/released)
 // per-game release number (higher = newer) and released flag; the featured card is the newest released game with a glyph.
 // bball (Hoops) stays hidden until released:true here AND it has an entry in ROOM_GAMES
-var HOME_GAME_META={rps:{ver:1},wyr:{ver:2},nhie:{ver:3},ttal:{ver:4},draw:{ver:5},memory:{ver:6},dig:{ver:7},bball:{ver:8,released:true}};
+var HOME_GAME_META={rps:{ver:1},wyr:{ver:2},nhie:{ver:3},ttal:{ver:4},draw:{ver:5},memory:{ver:6},dig:{ver:7},bball:{ver:8,released:true},wiz:{ver:9,released:true}};
 function _homeReleased(id){ var m=HOME_GAME_META[id]; return !!(m&&m.released!==false&&HOME_GAME_GLYPHS[id]); }
 function homeFeaturedId(){
   var best=null;
@@ -3421,6 +3448,7 @@ var HOME_GAME_GLYPHS={
   nhie:_hgSvg+'<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 4l16 16"/></svg>',
   ttal:_hgSvg+'<path d="M3 6.5l1.6 1.6L8 4.7M3 12.5l1.6 1.6L8 10.7M3.5 16.8l3.6 3.6M7.1 16.8l-3.6 3.6"/><path d="M11 6.5h10M11 12.5h10M11 18.6h7"/></svg>',
   bball:_hgSvg+'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 2.8 3 10 0 12.8M18.4 5.6c-3 2.8-3 10 0 12.8"/></svg>',
+  wiz:_hgSvg+'<path d="M4 20 15 9"/><path d="M17.5 2.5l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z"/><path d="M6.5 4.5v3M5 6h3M20 15v3M18.5 16.5h3"/></svg>',
   rps:_hgSvg+'<circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.6 8.6 20 18M8.6 15.4 20 6"/></svg>'
 };
 // built from constants and _t() only
@@ -4441,6 +4469,7 @@ function roomClose(){
   try{memoryStop();}catch(e){}
   try{digTeardown();}catch(e){}
   try{bballTeardown();}catch(e){}
+  try{wizTeardown();}catch(e){}
   clearTimeout(_roomGameActiveTimer); rpsStopTimer();
   _roomGameToScoringInFlight=false; _roomGameFinishInFlight=false;
   _roomGameRevealSeen=null; roomGameHideReveal();
@@ -5014,6 +5043,7 @@ var ROOM_GAMES=[
 var BBALL_ENABLED=true;
 var BBALL_ON=(function(){try{var q=new URLSearchParams(location.search).get('hoops');if(q==='1'||q==='0')localStorage.setItem('sq_hoops',q);var v=localStorage.getItem('sq_hoops');return v==='0'?false:(BBALL_ENABLED||v==='1');}catch(e){return BBALL_ENABLED;}})();
 if(BBALL_ON) ROOM_GAMES.push({id:'bball', icon:_rgIc('<svg viewBox="0 0 32 32" width="26" height="26" fill="none"><circle cx="16" cy="16" r="10" fill="#E17055" opacity=".2" stroke="#E17055" stroke-width="1.2"/><path d="M6 16h20M16 6v20M9 9.5c3 3 3 10 0 13M23 9.5c-3 3-3 10 0 13" stroke="#E17055" stroke-width="1" stroke-linecap="round" opacity=".8"/></svg>'), nameKey:'roomGameBballName', start:function(){ roomBballStartConfirm(); }});
+ROOM_GAMES.push({id:'wiz', icon:_rgIc('<svg viewBox="0 0 32 32" width="26" height="26" fill="none"><path d="M7 26 20 13" stroke="#8B6CFF" stroke-width="2.2" stroke-linecap="round"/><path d="M22.5 5l1.4 3.6 3.6 1.4-3.6 1.4-1.4 3.6-1.4-3.6-3.6-1.4 3.6-1.4z" fill="#8B6CFF" opacity=".35" stroke="#8B6CFF" stroke-width="1.2" stroke-linejoin="round"/><circle cx="10" cy="9" r="1.4" fill="#8B6CFF"/><circle cx="25" cy="21" r="1.2" fill="#8B6CFF"/></svg>'), nameKey:'roomGameWizName', start:function(){ roomWizStartConfirm(); }});
 // game types that no longer exist; old rooms may still hold a record of one of these
 var ROOM_GAMES_REMOVED={potato:1,trivia:1,carlly:1,wchain:1};
 function _roomGameLabel(type){
@@ -5021,7 +5051,7 @@ function _roomGameLabel(type){
   return g?_t(g.nameKey):(type||'');
 }
 function _roomGameIcon16(type){
-  return type==='dig'||type==='bball'?_ic(_icGamepad,16):type==='memory'?_ic(_icBrain,16):type==='wyr'?_ic(_icScale,16):type==='nhie'?_ic(_icEyeOff,16):type==='ttal'?_ic(_icMask,16):type==='rps'?_ic(_icHand,16):_ic(_icBrush,16);
+  return type==='dig'||type==='bball'||type==='wiz'?_ic(_icGamepad,16):type==='memory'?_ic(_icBrain,16):type==='wyr'?_ic(_icScale,16):type==='nhie'?_ic(_icEyeOff,16):type==='ttal'?_ic(_icMask,16):type==='rps'?_ic(_icHand,16):_ic(_icBrush,16);
 }
 function _roomGameHeaderBar(g){
   if(!g) return '';
@@ -5068,7 +5098,7 @@ function roomFinalRows(g){
   return [];
 }
 function roomLiveFinalRows(g){
-  var r=(g.type==='dig'?g.digResult:g.bballResult)||{}, win=r.winners||[];
+  var r=(g.type==='dig'?g.digResult:g.type==='wiz'?g.wizResult:g.bballResult)||{}, win=r.winners||[];
   return (r.ranking||[]).map(function(x){ return {name:x.name,score:x.score,left:!!x.left,win:win.indexOf(x.uid)>=0,rank:x.rank}; });
 }
 // live: time left (ms, clamped at 0), seats ordered by score (then seat), 'left' from the leave records
@@ -5088,15 +5118,15 @@ function roomLiveAllLeft(cfg,l){
 }
 function roomLiveWatch(){
   var g=_roomGame; if(!g||g.status!=='active') return;
-  if(g.type==='bball') bballWatch(g); else if(g.type==='dig') digWatch(g);
+  if(g.type==='bball') bballWatch(g); else if(g.type==='dig') digWatch(g); else if(g.type==='wiz') wizWatch(g);
 }
 // the lobby shows a running Dig / Hoops match (or its final standings until closed) as the live bar
-function roomLiveMatch(g){ return !!g&&(g.type==='dig'||g.type==='bball')&&(g.status==='active'||(g.status==='finished'&&!_roomGameResultDismissed)); }
+function roomLiveMatch(g){ return !!g&&(g.type==='dig'||g.type==='bball'||g.type==='wiz')&&(g.status==='active'||(g.status==='finished'&&!_roomGameResultDismissed)); }
 var _roomGameSel='dig';
 // player range shown in every start sheet: mirrors what the code enforces -- the 2-player floor (roomGameHasPlayers at Start,
 // roomGameHostTransition after the join step), the join caps in roomJoinEligible, DIG_MAX_PLAYERS, and the RPS bracket limit
 function roomGamePlayerRange(id){
-  return id==='dig'?[2,DIG_MAX_PLAYERS]:id==='bball'?[2,BBALL_MAX_PLAYERS]:id==='memory'?[2,4]:id==='rps'?[2,10]:[2,ROOM_GAME_MAX_PLAYERS];
+  return id==='dig'?[2,DIG_MAX_PLAYERS]:id==='bball'?[2,BBALL_MAX_PLAYERS]:id==='wiz'?[2,WIZ_MAX_PLAYERS]:id==='memory'?[2,4]:id==='rps'?[2,10]:[2,ROOM_GAME_MAX_PLAYERS];
 }
 // shared header of every game start sheet: game icon + name, then the player range
 function roomSheetHdrFill(){
@@ -5440,6 +5470,7 @@ function roomGameJoin(){
   roomJoinPromptHide();
   if(_dig&&_dig.key!==key) digBackToRoom();       // still on the last match's results screen: the new match replaces it
   if(_bball&&_bball.key!==key) bballBackToRoom();
+  if(_wiz&&_wiz.key!==key) wizBackToRoom();
   db.ref('rooms/'+_roomCode+'/games/current/joined/'+userUID).set({name:myName(),at:firebase.database.ServerValue.TIMESTAMP})
     .then(function(){ var gt=document.querySelector('#room-tabs .tab:nth-child(1)'); if(gt&&_roomGame&&_roomGame.startedAt===key) roomTabSwitch('games',gt); })
     .catch(function(e){ console.warn('[Game] join failed',e&&e.code); toast(_t('roomPostFail')); });
@@ -5485,8 +5516,8 @@ function roomGameOnUpdate(g){
   var prevStatus=_roomGame&&_roomGame.status;
   if(g&&g.status==='scoring'&&g.scores&&g.drawings&&g.joined) _roomLastFinishedGame=g;
   if(g&&g.status==='finished'&&!_roomLastFinishedGame) _roomLastFinishedGame=g;
-  if(g&&g.status==='finished'&&prevStatus!=='finished') logEv('game_finish',{type:g.type||'',won:!!(g.winnerUid&&g.winnerUid===userUID)||!!(g.digResult&&g.digResult.winners&&g.digResult.winners.indexOf(userUID)>=0)||!!(g.type==='bball'&&g.bballResult&&g.bballResult.winners&&g.bballResult.winners.indexOf(userUID)>=0)});
-  if(g&&g.status==='finished'&&userUID&&g.type!=='dig'&&g.type!=='bball') _saveLastGameSnapshot(g);
+  if(g&&g.status==='finished'&&prevStatus!=='finished') logEv('game_finish',{type:g.type||'',won:!!(g.winnerUid&&g.winnerUid===userUID)||!!(g.digResult&&g.digResult.winners&&g.digResult.winners.indexOf(userUID)>=0)||!!(g.type==='bball'&&g.bballResult&&g.bballResult.winners&&g.bballResult.winners.indexOf(userUID)>=0)||!!(g.type==='wiz'&&g.wizResult&&g.wizResult.winners&&g.wizResult.winners.indexOf(userUID)>=0)});
+  if(g&&g.status==='finished'&&userUID&&g.type!=='dig'&&g.type!=='bball'&&g.type!=='wiz') _saveLastGameSnapshot(g);
   _roomGame=g;
   if(g&&g.type==='draw'){
     roomDrawPreload(g);
@@ -5499,6 +5530,7 @@ function roomGameOnUpdate(g){
   roomGameRenderTab();
   digOnUpdate(g);
   bballOnUpdate(g);
+  wizOnUpdate(g);
   if(!g){ roomGameHideReveal(); return; }
   roomGameMaybeReveal(g);
   // A new game starting pulls the previous winner's reveal off the screen immediately rather than
@@ -5573,6 +5605,7 @@ function roomGameHostTransition(){
     } else {
       if(_roomGame.type==='dig'){ roomDigHostBegin(snap); return; }
       if(_roomGame.type==='bball'){ roomBballHostBegin(snap); return; }
+      if(_roomGame.type==='wiz'){ roomWizHostBegin(snap); return; }
       if(_roomGame.type==='memory'){ memoryHostBegin(gameStartedAt); return; }
       if(_roomGame.type==='rps'){ rpsHostBegin(snap); return; }
       var updates={}; updates[base+'status']='active';
@@ -9518,6 +9551,215 @@ function bballWatch(g){
 }
 // ═══════════════════════════ END HOOPS (online) ═════════════════════════════
 
+// ═══════════════════════════ WIZARD DUEL (online room match) ═══════════════════════════
+// The game is games/wiz.js (WizGame: the arena, input and drawing; WizNet: the schema under rooms/<code>/wiz). Loaded only when a match is started or joined.
+// Lobby, status and result live in games/current like every room game. There is no server judge: every phone counts kills from the same death
+// records, and the host writes games/current/wizResult + status 'finished' once the clock has run out (or everyone left). Unranked: no points.
+var WIZ_MAX_PLAYERS=8, WIZ_V=246;
+var _wizStartP=null, _wizLoadP=null, _wiz=null, _wizLaunching=null, _wizDone=null, _wizStartBusy=false, _wizRetries=0, _wizFinBusy=null;
+function wizLoad(){
+  if(_wizLoadP) return _wizLoadP;
+  _wizLoadP=new Promise(function(res,rej){
+    var s=document.createElement('script'); s.src='/games/wiz.js?v='+WIZ_V; s.onload=function(){ res(true); }; s.onerror=function(){ rej(new Error('load wiz')); };
+    document.head.appendChild(s);
+  }).catch(function(e){ _wizLoadP=null; throw e; });
+  return _wizLoadP;
+}
+function wizWarm(){ wizLoad().catch(function(){}); }
+function wizStrings(){
+  var o={};
+  ['ffa','go','you','stormIn','stormClosing','died','back','results','winner','kills','boost','shield','bomb','hintKeys','hintTouch','youWon','storm'].forEach(function(k){ o[k]=_t('wiz'+k.charAt(0).toUpperCase()+k.slice(1)); });
+  return o;
+}
+function wizEndAt(cfg){ return cfg.t0+4500+120000; }   // WizNet.LEAD_MS + MATCH_SEC (also known before the script loads)
+// ── host: pick Wizard Duel, then Start ── (the rules let the host clear rooms/<code>/wiz only WIZ_CLEAR_MS after that match's cfg/t0)
+var WIZ_CLEAR_MS=131000, _wizStartWait=false;
+function roomWizStartConfirm(){
+  if(!_roomIsHost||!_roomCode||!db||!userUID||_wizStartWait) return;
+  var code=_roomCode; _wizStartWait=true;
+  Promise.all([db.ref('rooms/'+code+'/wiz/cfg/t0').once('value'),db.ref('.info/serverTimeOffset').once('value')]).then(function(r){
+    var t0=r[0].val(); return typeof t0==='number'?Math.max(0,t0+WIZ_CLEAR_MS-(Date.now()+(r[1].val()||0))):0;
+  }).catch(function(){ return 0; }).then(function(w){
+    if(w>0){ toast(_t('wizWaitPrev')); setTimeout(function(){ _wizStartWait=false; if(_roomCode===code) roomWizStartConfirm(); },w); return; }
+    _wizStartWait=false; roomWizStartWrite();
+  });
+}
+function roomWizStartWrite(){
+  if(!_roomIsHost||!_roomCode||!db||!userUID) return;
+  var updates={}, base='rooms/'+_roomCode+'/games/current/';
+  updates[base+'type']='wiz'; updates[base+'status']='inviting'; updates[base+'hostUid']=userUID; updates[base+'startedAt']=firebase.database.ServerValue.TIMESTAMP;
+  updates[base+'topic']=_t('roomGameWizName'); updates[base+'durationSec']=null; updates[base+'drawStartedAt']=null; updates[base+'maxPlayers']=null;
+  updates[base+'joined']=roomGameHostJoined(); updates[base+'removed']=null; updates[base+'drawings']=null;
+  updates[base+'scores']=null; updates[base+'winnerUid']=null; updates[base+'winnerName']=null; updates[base+'winnerUrl']=null; updates[base+'winnerScore']=null; updates[base+'finishedAt']=null;
+  updates[base+'pointsAwarded']=null; updates[base+'digResult']=null; updates[base+'bballResult']=null; updates[base+'wizResult']=null;
+  updates[base+'memory']=null; updates[base+'wyr']=null; updates[base+'nhie']=null; updates[base+'ttal']=null; updates[base+'rps']=null;
+  updates['rooms/'+_roomCode+'/wiz']=null;   // the previous match's data (the rules let the host clear it once that match is over)
+  _roomStartPending=true; wizWarm();
+  db.ref().update(updates).then(function(){ roomGameStartAcked(); logEv('game_start',{type:'wiz'}); roomSheetClose(); })
+    .catch(function(e){ _roomStartPending=false; console.error('[Wiz] start failed',e); toast(_t('roomPostFail')); });
+}
+// the join step ended: the first 8 who joined (and are still in the room) play; cfg and status go out in ONE update (the rules require both together)
+function roomWizHostBegin(joinedSnap){
+  if(_wizStartBusy) return;
+  var code=_roomCode, startedAt=_roomGame&&_roomGame.startedAt, list=[];
+  joinedSnap.forEach(function(c){ var v=c.val()||{}; list.push({uid:c.key,name:v.name||'',at:v.at||0}); });
+  list.sort(function(a,b){ return (a.at-b.at)||(a.uid<b.uid?-1:1); });
+  _wizStartBusy=true;
+  Promise.all([db.ref('rooms/'+code+'/members').once('value'),wizLoad()]).then(function(r){
+    var ms=r[0];
+    list=list.filter(function(p){ return ms.hasChild(p.uid); }).slice(0,WIZ_MAX_PLAYERS);
+    if(!_roomGame||_roomGame.status!=='inviting'||_roomGame.startedAt!==startedAt) return;
+    if(list.length<2){ db.ref('rooms/'+code+'/games/current/status').set('cancelled').catch(function(){}); toast(_t('roomGameNoJoiners')); return; }
+    var ackDone; _wizStartP=new Promise(function(res){ ackDone=res; });
+    var wp=db.ref().update(WizNet.startUpdates(code,Math.floor(Math.random()*1e9),list,firebase.database.ServerValue.TIMESTAMP));
+    wp.then(ackDone,ackDone);
+    return wp.then(function(){ logEv('game_start_go',{type:'wiz',players:list.length}); });
+  }).catch(function(e){ console.error('[Wiz] begin failed',e); toast(_t('roomPostFail')); }).then(function(){ _wizStartBusy=false; });
+}
+// host: the clock ran out (or nobody is left in the match): judge the stored deaths and close the match for everyone
+function wizHostFinish(code,key,early){
+  if(!_roomIsHost||_roomCode!==code||!_roomGame||_roomGame.type!=='wiz'||_roomGame.status!=='active'||_roomGame.startedAt!==key||_wizFinBusy===key) return;
+  _wizFinBusy=key;
+  Promise.all([wizLoad(),db.ref('rooms/'+code+'/wiz').once('value'),db.ref('.info/serverTimeOffset').once('value')]).then(function(r){
+    var d=r[1].val(); if(!d||!d.cfg) return;
+    if(!early&&Date.now()+(r[2].val()||0)<wizEndAt(d.cfg)+1500) return;
+    if(!_roomGame||_roomGame.startedAt!==key||_roomGame.status!=='active') return;
+    var res=WizNet.resolve(d.cfg,d), u={}, b='rooms/'+code+'/games/current/';
+    u[b+'wizResult']={ranking:res.ranking,winners:res.winners}; u[b+'status']='finished'; u[b+'finishedAt']=firebase.database.ServerValue.TIMESTAMP;
+    return db.ref().update(u);
+  }).catch(function(e){ console.warn('[Wiz] finish failed',e&&e.code); }).then(function(){ if(_wizFinBusy===key) setTimeout(function(){ if(_wizFinBusy===key) _wizFinBusy=null; },3000); });
+}
+// ── every player: games/current changed ──
+function wizOnUpdate(g){
+  if(!g||g.type!=='wiz'){ if(_wiz) wizTeardown(); return; }
+  if(g.status==='inviting'){ if(g.joined&&g.joined[userUID]) wizWarm(); return; }
+  if(g.status==='cancelled'){ if(_wiz) wizTeardown(); return; }
+  if(g.status==='finished'){ if(_wiz&&_wiz.watch&&!(_wiz.game&&_wiz.game.ended())) wizBackToRoom(); return; }
+  if(g.status!=='active'||!(g.joined&&g.joined[userUID])) return;
+  if(_wiz||_wizLaunching===g.startedAt||_wizDone===g.startedAt) return;
+  wizLaunch(g);
+}
+function wizLaunch(g){
+  var key=g.startedAt, code=_roomCode, base='rooms/'+code+'/wiz/';
+  _wizLaunching=key;
+  var acked=(_roomIsHost&&_wizStartP)?_wizStartP.catch(function(){}):Promise.resolve();   // the host reads cfg only once the server's t0 is in
+  acked.then(function(){ return Promise.all([wizLoad(),db.ref(base+'cfg').once('value'),db.ref(base+'l/'+userUID).once('value')]); }).then(function(r){
+    if(_roomCode!==code||!_roomGame||_roomGame.startedAt!==key||_roomGame.status!=='active') return;
+    var cfg=r[1].val();
+    if(!cfg||!cfg.players) throw new Error('no cfg');
+    _wizRetries=0;
+    if(!cfg.players[userUID]){ _wizDone=key; _roomGameLastRenderKey=''; roomGameRenderTab(); return; }   // joined, but past the 8 seats: the lobby's live bar (Watch)
+    if(r[2].exists()){ _wizDone=key; return; }   // I already left this match
+    if(cfg.ver!==WizNet.VER){ _wizDone=key; toast(_t('wizUpdateApp')); return; }
+    wizBegin(g,cfg,false);
+  }).catch(function(e){
+    console.error('[Wiz] launch failed',e);
+    if(++_wizRetries<=6) setTimeout(function(){ if(_roomGame&&_roomGame.status==='active'&&_roomGame.type==='wiz'&&!_wiz) wizOnUpdate(_roomGame); },1000);
+    else toast(_t('wizLoadFail'));
+  }).then(function(){ if(_wizLaunching===key) _wizLaunching=null; });
+}
+function wizBegin(g,cfg,watch){
+  var code=_roomCode, key=g.startedAt;
+  var players=Object.keys(cfg.players).map(function(u){ return {uid:u,idx:cfg.players[u].i,name:cfg.players[u].name||''}; }).sort(function(a,b){ return a.idx-b.idx; });
+  var me=null; players.forEach(function(p){ if(p.uid===userUID) me=p; });
+  var wn=WizNet.create({db:db,ts:firebase.database.ServerValue.TIMESTAMP,roomCode:code,uid:userUID,t0:cfg.t0,players:players});
+  var run={key:key,code:code,cfg:cfg,wn:wn,game:null,ended:false,el:null,dead:false,watch:!!watch};
+  _wiz=run;
+  wn.ready(2500).then(function(){
+    if(run.dead) return;
+    if(wn.clock()>wizEndAt(cfg)){ _wizDone=key; wizDispose(run); wizHostFinish(code,key); _roomGameLastRenderKey=''; roomGameRenderTab(); return; }   // already over (late reload)
+    wizOverlay(run);
+    run.game=WizGame.start({
+      mount:run.el.querySelector('#wiz-mount'),net:wn,watch:!!watch,me:watch?null:me,players:players,seed:cfg.seed,t0:cfg.t0,clock:wn.clock,strings:wizStrings(),
+      onEnd:function(){ run.ended=true; wizRenderEnd(); setTimeout(function(){ wizHostFinish(code,key); },1600); }
+    });
+  }).catch(function(e){ console.error('[Wiz] start failed',e); wizDispose(run); toast(_t('wizLoadFail')); });
+}
+function wizOverlay(run){
+  var old=document.getElementById('wiz-overlay'); if(old) old.remove();
+  var el=document.createElement('div'); el.id='wiz-overlay'; el.className='show';
+  el.innerHTML='<div id="wiz-mount"></div><button type="button" class="bball-exit wiz-exit" onclick="wizExitClick()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="dig-ov-end"><div class="dig-ov-btns"></div></div>';
+  el.querySelector('.wiz-exit').setAttribute('aria-label',_t('wizLeave'));
+  if(run.watch){ var wx=el.querySelector('.wiz-exit'); wx.className='watch-exit'; wx.insertAdjacentHTML('beforeend','<span></span>'); wx.querySelector('span').textContent=_t('watchExit'); wx.removeAttribute('aria-label'); }
+  document.body.appendChild(el); run.el=el;
+}
+function wizExitClick(){ if(_wiz&&(_wiz.watch||_wiz.ended)){ wizBackToRoom(); return; } showConfirm({title:_t('wizLeaveQ'),confirmLabel:_t('wizLeave'),danger:true,onConfirm:wizBackToRoom}); }
+function wizDispose(run){
+  if(!run) return;
+  run.dead=true; clearTimeout(run.againT);
+  try{ if(run.game) run.game.stop(); }catch(e){}   // before the end this writes my leave record
+  try{ run.wn.close(); }catch(e){}
+  if(run.el&&run.el.parentNode) run.el.parentNode.removeChild(run.el);
+  if(_wiz===run) _wiz=null;
+}
+function wizTeardown(){ wizDispose(_wiz); _wizLaunching=null; _wizStartBusy=false; wizLiveStop(); }
+function wizRenderEnd(){
+  var run=_wiz; if(!run||!run.el||!run.ended) return;
+  var end=run.el.querySelector('.dig-ov-end'), btns=end.querySelector('.dig-ov-btns'), xb=run.el.querySelector('.wiz-exit,.watch-exit');
+  if(xb) xb.style.display='none';
+  var wait=_roomIsHost?run.cfg.t0+WIZ_CLEAR_MS-run.wn.clock():0;   // the next match can only be written once the old data may be cleared
+  clearTimeout(run.againT);
+  if(wait>0) run.againT=setTimeout(function(){ if(_wiz===run&&!run.dead) wizRenderEnd(); },Math.min(wait,1000));
+  btns.innerHTML=(_roomIsHost?'<button type="button" onclick="roomWizPlayAgain()"'+(wait>0?' disabled':'')+'>'+escHtml(_t('wizAgain'))+(wait>0?' ('+Math.ceil(wait/1000)+')':'')+'</button>':'')
+    +'<button type="button" class="'+(_roomIsHost?'sec':'')+'" onclick="wizBackToRoom()">'+escHtml(_t('roomGameBackToRoom'))+'</button>';
+  end.classList.add('show');
+}
+function wizBackToRoom(){
+  var run=_wiz; if(run){ if(!run.watch) _wizDone=run.key; wizDispose(run); }
+  _roomGameLastRenderKey=''; roomGameRenderTab();
+}
+function roomWizPlayAgain(){ if(!roomGameHasPlayers()) return; wizBackToRoom(); roomWizStartConfirm(); }
+function wizWatch(g){
+  if(_wiz||!_roomCode) return;
+  var code=_roomCode, key=g.startedAt;
+  Promise.all([wizLoad(),db.ref('rooms/'+code+'/wiz/cfg').once('value')]).then(function(r){
+    var cfg=r[1].val();
+    if(_wiz||_roomCode!==code||!_roomGame||_roomGame.startedAt!==key||_roomGame.status!=='active'||!cfg||!cfg.players) return;
+    wizBegin(_roomGame,cfg,true);
+  }).catch(function(e){ console.error('[Wiz] watch failed',e); toast(_t('wizLoadFail')); });
+}
+// ── the room lobby while the match runs: the live bar (time left, kills from the death records, 'left'); the host closes the match from here too ──
+var _wizLive=null;
+function wizLiveStop(){
+  var L=_wizLive; if(!L) return; _wizLive=null;
+  clearInterval(L.tick); L.offs.forEach(function(f){ try{ f(); }catch(e){} });
+}
+function wizLiveStart(g){
+  var code=_roomCode, key=g.startedAt;
+  if(_wizLive&&_wizLive.key===key&&_wizLive.code===code) return;
+  wizLiveStop();
+  var L=_wizLive={key:key,code:code,cfg:null,d:{},l:{},off:0,tick:0,offs:[],loading:false,retryAt:0};
+  L.tick=setInterval(function(){ if(_wizLive!==L) return; if(_roomCode!==code){ wizLiveStop(); return; } wizLiveRender(); },1000);
+  wizLiveLoad(L);
+}
+function wizLiveLoad(L){
+  if(L.loading||L.cfg||Date.now()<L.retryAt) return;
+  L.loading=true;
+  var base='rooms/'+L.code+'/wiz/', acked=(_roomIsHost&&_wizStartP)?_wizStartP.catch(function(){}):Promise.resolve();
+  acked.then(function(){ return Promise.all([wizLoad(),db.ref(base+'cfg').once('value'),db.ref('.info/serverTimeOffset').once('value')]); }).then(function(r){
+    if(_wizLive!==L) return;
+    var cfg=r[1].val(); L.off=r[2].val()||0;
+    if(!cfg||!cfg.players||typeof cfg.t0!=='number'){ L.retryAt=Date.now()+5000; return; }
+    L.cfg=cfg;
+    ['d','l'].forEach(function(k){
+      var ref=db.ref(base+k), cb=function(s){ if(_wizLive!==L) return; L[k]=s.val()||{}; if(k==='l'&&roomLiveAllLeft(L.cfg,L.l)) wizHostFinish(L.code,L.key,true); wizLiveRender(); };
+      ref.on('value',cb); L.offs.push(function(){ ref.off('value',cb); });
+    });
+    wizLiveRender();
+  }).catch(function(e){ console.error('[Wiz] live status failed',e); L.retryAt=Date.now()+5000; }).then(function(){ L.loading=false; });
+}
+function wizLiveRender(){
+  var L=_wizLive, g=_roomGame; if(!L||!g||g.startedAt!==L.key) return;
+  if(!L.cfg){ wizLiveLoad(L); return; }
+  var now=Date.now()+L.off;
+  if(now>wizEndAt(L.cfg)+1500) wizHostFinish(L.code,L.key);
+  if(!document.getElementById('rlb-rows')) return;
+  var sc={}; WizNet.resolve(L.cfg,{d:L.d,l:L.l}).ranking.forEach(function(x){ sc[x.uid]=x.score; });
+  roomLiveBarFill(L.cfg,Math.min(wizEndAt(L.cfg)-now,120000),L.l,sc);
+}
+// ═══════════════════════════ END WIZARD DUEL (online) ═════════════════════════════
+
+
 // ── announcements: a card in the middle of the screen that says what is happening. Once when a game starts (how to
 // play), and every time the game picks someone (who tells, who starts, who plays whom). Each one shows once per client.
 var _annQ=[], _annShown={}, _annBusy=false, _annTimer=0;
@@ -9574,7 +9816,7 @@ function roomGameRenderTab(){
   var _lateK=(iJoined?1:0)+''+(roomJoinEligible(g)?1:0)+(roomJoinSheetUp()?1:0);   // a late joiner's Join bar (roomLateJoinBarHtml)
   var mode,key;
   if(roomLiveMatch(g)){ mode='match-live'; key='live:'+g.type+':'+g.status+':'+g.startedAt+':'+(g.finishedAt||'')+':'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
-  else if(!g||g.status==='cancelled'||_roomGameResultDismissed||(g.status==='finished'&&!g.winnerUid&&!g.memory&&g.type!=='wyr'&&g.type!=='nhie'&&g.type!=='ttal'&&g.type!=='rps'&&g.type!=='dig'&&g.type!=='bball')){ mode='idle'; key='idle:'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
+  else if(!g||g.status==='cancelled'||_roomGameResultDismissed||(g.status==='finished'&&!g.winnerUid&&!g.memory&&g.type!=='wyr'&&g.type!=='nhie'&&g.type!=='ttal'&&g.type!=='rps'&&g.type!=='dig'&&g.type!=='bball'&&g.type!=='wiz')){ mode='idle'; key='idle:'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
   // The reveal overlay is a few seconds; this keeps the result on the Games tab itself until the
   // host starts the next game, so anyone arriving late can still see who won and what they drew.
   else if(g.status==='finished'){ mode='result'; key='result:'+g.finishedAt+':'+(g.winnerUid||'')+':'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
@@ -9622,6 +9864,7 @@ function roomGameRenderTab(){
   var liveOn=mode==='match-live'&&g.status==='active';
   if(!(liveOn&&g.type==='dig')) digLiveStop();
   if(!(liveOn&&g.type==='bball')) bballLiveStop();
+  if(!(liveOn&&g.type==='wiz')) wizLiveStop();
   var _gameFs=mode==='drawing'||mode==='memory-active'||mode==='wyr-active'||mode==='nhie-active'||mode==='ttal-active'||mode==='rps-active'||mode==='scoring-host'||mode==='scoring-wait'||mode==='result';
   panel.classList.toggle('game-active',_gameFs);
   panel.classList.toggle('game-drawing',mode==='drawing');
@@ -9650,6 +9893,7 @@ function roomGameRenderTab(){
   } else if(mode==='match-live'){   // the normal lobby with the match's live bar (or final standings) on top
     panel.innerHTML=roomLiveBarHtml(g)+idleHtml();
     if(liveOn&&g.type==='dig'){ digLiveStart(g); digLiveRender(); }
+    else if(liveOn&&g.type==='wiz'){ wizLiveStart(g); wizLiveRender(); }
     else if(liveOn){ bballLiveStart(g); bballLiveRender(); }
   } else if(mode==='result'){
     if(!_gameResultSounded){ _gameResultSounded=true; _roomGameResultShownAt=Date.now(); if(g.winnerUid){ sfx('win'); haptic('win'); juiceConfetti(); } }
@@ -9704,10 +9948,11 @@ function roomGameRenderTab(){
     }
     panel.innerHTML=resultHtml+roomGamePrevTableHtml();
   } else if(mode==='inviting'){
-    var gameIcon=g.type==='dig'||g.type==='bball'?_ic(_icGamepad,16):g.type==='memory'?_ic(_icBrain,16):g.type==='wyr'?_ic(_icScale,16):g.type==='nhie'?_ic(_icEyeOff,16):g.type==='ttal'?_ic(_icMask,16):g.type==='rps'?_ic(_icHand,16):_ic(_icBrush,16);
+    var gameIcon=g.type==='dig'||g.type==='bball'||g.type==='wiz'?_ic(_icGamepad,16):g.type==='memory'?_ic(_icBrain,16):g.type==='wyr'?_ic(_icScale,16):g.type==='nhie'?_ic(_icEyeOff,16):g.type==='ttal'?_ic(_icMask,16):g.type==='rps'?_ic(_icHand,16):_ic(_icBrush,16);
     var gameName=_roomGameLabel(g.type);
     var topicStr=g.topic&&g.topic!==gameName?'<div style="font-size:13px;opacity:.7;margin-top:2px">'+escHtml(g.topic)+'</div>':'';
     if(g.type==='dig') topicStr='<div style="font-size:13px;opacity:.7;margin-top:2px">'+escHtml(_t('roomGameDigDesc'))+'</div>';
+    if(g.type==='wiz') topicStr='<div style="font-size:13px;opacity:.7;margin-top:2px">'+escHtml(_t('roomGameWizDesc'))+'</div>';
     if(g.type==='bball') topicStr='<div style="font-size:13px;opacity:.7;margin-top:2px">'+escHtml(_t('roomGameBballDesc'))+'</div>';
     // the join step: the host starts once one other player joined (or it starts by itself when full); the others confirm
     var nIn=Object.keys(g.joined||{}).length, act='', st=_t('roomGameInviting');
