@@ -858,6 +858,9 @@
               "f": {
                 ".validate": "newData.isNumber() && (newData.val() + '').matches(/^([0-9]|1[0-5])$/)"
               },
+              "sk": {
+                ".validate": "newData.isNumber() && (newData.val() + '').matches(/^[0-9]$/)"
+              },
               "at": {
                 ".validate": "newData.val() === now"
               },

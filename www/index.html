@@ -9577,7 +9577,7 @@ function bballWatch(g){
 // Lobby, status and result live in games/current like every room game. There is no server judge: every phone counts kills from the same death
 // records and round ends (e/<n>). Rounds go on until only one player is left in the match; then the host writes games/current/wizResult +
 // status 'finished'. Unranked: no points.
-var WIZ_MAX_PLAYERS=8, WIZ_V=247;
+var WIZ_MAX_PLAYERS=8, WIZ_V=248;
 var _wizStartP=null, _wizLoadP=null, _wiz=null, _wizLaunching=null, _wizDone=null, _wizStartBusy=false, _wizRetries=0, _wizFinBusy=null;
 function wizLoad(){
   if(_wizLoadP) return _wizLoadP;
@@ -9682,7 +9682,7 @@ function wizBegin(g,cfg,watch){
     if(run.dead) return;
     wizOverlay(run);
     run.game=WizGame.start({
-      mount:run.el.querySelector('#wiz-mount'),net:wn,watch:!!watch,me:watch?null:me,players:players,seed:cfg.seed,t0:cfg.t0,clock:wn.clock,strings:wizStrings(),
+      mount:run.el.querySelector('#wiz-mount'),net:wn,watch:!!watch,me:watch?null:me,players:players,seed:cfg.seed,t0:cfg.t0,clock:wn.clock,strings:wizStrings(),drawCat:function(c,o){ _flatCat(c,o); },skins:SKINS,mySkin:Math.max(0,SKINS.indexOf(_skinCur())),
       onEnd:function(){ run.ended=true; wizRenderEnd(); setTimeout(function(){ wizHostFinish(code,key); },1200); }
     });
   }).catch(function(e){ console.error('[Wiz] start failed',e); wizDispose(run); toast(_t('wizLoadFail')); });
