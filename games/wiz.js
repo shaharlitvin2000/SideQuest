@@ -504,14 +504,14 @@ function start(o) {
     if (P.split && !s.child) {
       var base = Math.atan2(s.vy, s.vx) + (hitWall ? Math.PI : 0), m = 8 * P.split;
       for (var i = 0; i < m; i++) { var aa = base + i * Math.PI * 2 / m, px = s.x - s.vx * 0.012, py = s.y - s.vy * 0.012;
-        shots.push({ kind: 0, child: true, owner: s.owner, P: P, col: '#D98CFF', x: px, y: py, vx: Math.cos(aa) * BOLT.speed * 0.8, vy: Math.sin(aa) * BOLT.speed * 0.8, age: 0, done: false, trail: [], r: 4, dmg: 16, bounce: 0, homing: 0, life: 0.45 }); }
+        shots.push({ kind: 0, child: true, bounced: true, owner: s.owner, P: P, col: '#D98CFF', x: px, y: py, vx: Math.cos(aa) * BOLT.speed * 0.8, vy: Math.sin(aa) * BOLT.speed * 0.8, age: 0, done: false, trail: [], r: 4, dmg: 16, bounce: 0, homing: 0, life: 0.45 }); }
     }
   }
   function onHit(s, w) {   // every device: a bolt hit wizard w (damage only where w is local)
     var P = s.P;
     if (w.local) hurt(w, s.dmg, s.owner, s);
     if (P.chain && !s.child) {
-      var from = w, done = [w.uid, s.owner];
+      var from = w, done = [w.uid];
       for (var j = 0; j < P.chain + 4; j++) {
         var nx = null, bd = 240; list.forEach(function (o2) { if (done.indexOf(o2.uid) >= 0 || !o2.alive || o2.left) return; var d = hyp(o2.rx - from.rx, o2.ry - from.ry); if (d < bd) { bd = d; nx = o2; } });
         if (!nx) break; done.push(nx.uid);
@@ -551,7 +551,7 @@ function start(o) {
   function explode(s) {
     var P = s.P;
     poof(s.x, s.y, P.meteor ? '#FF5A1F' : '#FF9A3D', P.meteor ? 40 : 26); fx.push({ ring: true, x: s.x, y: s.y, t: 0, life: 0.45, r: s.rad, col: '#FFB35C' }); shake = Math.max(shake, P.meteor ? 9 : 5);
-    list.forEach(function (w) { if (!w.local || !w.alive || w.air || w.uid === s.owner) return; var d = hyp(w.x - s.x, w.y - s.y); if (d < s.rad + R) hurt(w, s.dmg * (1 - 0.45 * clamp(d / s.rad, 0, 1)), s.owner, null); });
+    list.forEach(function (w) { if (!w.local || !w.alive || w.air) return; var d = hyp(w.x - s.x, w.y - s.y); if (d < s.rad + R) hurt(w, s.dmg * (1 - 0.45 * clamp(d / s.rad, 0, 1)), s.owner, null); });
     if (P.meteor) zones.push({ kind: 'fire', x: s.x, y: s.y, r: s.rad * 0.9, t0: ft(), life: 3.2 + 0.8 * P.meteor, dps: 18 + 5 * P.meteor, owner: s.owner, big: true });
     if (P.quake) zones.push({ kind: 'quake', x: s.x, y: s.y, r: s.rad * 1.15, t0: ft(), life: 2.8 + 0.6 * P.quake, dps: 8, slow: Math.min(0.75, 0.5 + 0.1 * P.quake), owner: s.owner, seed: Math.random() * 1000 });
   }
@@ -573,7 +573,7 @@ function start(o) {
       var age = t - z.t0;
       if (age > z.life) { if (z.boom) explode(z.boom); return false; }
       list.forEach(function (w) {
-        if (!w.local || !w.alive || w.air || w.uid === z.owner) return;
+        if (!w.local || !w.alive || w.air) return;   // your own fire, quake and black hole hurt you too
         var d = hyp(w.x - z.x, w.y - z.y); if (d > z.r + R * 0.5) return;
         if (z.kind === 'hole') { var k = z.pull * dt * (0.4 + 0.6 * (1 - d / z.r)); if (d > 4) { w.x -= (w.x - z.x) / d * k; w.y -= (w.y - z.y) / d * k; } return; }
         if (z.slow) { w.slowUntil = Math.max(w.slowUntil || 0, t + 0.15); w.slowK = Math.max(w.slowK || 0, z.slow); }
