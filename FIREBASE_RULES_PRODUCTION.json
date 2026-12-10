@@ -891,6 +891,9 @@
               "d": {
                 ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 400"
               },
+              "p": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 15"
+              },
               "at": {
                 ".validate": "newData.val() === now"
               },
@@ -921,6 +924,21 @@
               "$n": {
                 ".write": "$uid === auth.uid && newData.exists() && root.child('rooms').child($code).child('members').child(auth.uid).exists() && root.child('rooms').child($code).child('wiz').child('cfg').child('players').child(auth.uid).exists() && !root.child('rooms').child($code).child('wiz').child('l').child(auth.uid).exists() && root.child('rooms').child($code).child('games').child('current').child('type').val() === 'wiz' && root.child('rooms').child($code).child('games').child('current').child('status').val() === 'active'",
                 ".validate": "!data.exists() && $n.matches(/^(0|[1-9][0-9]{0,4})$/) && newData.isNumber() && (newData.val() + '').matches(/^([0-9]|1[01])$/)"
+              }
+            }
+          },
+          "c": {
+            "$id": {
+              ".write": "newData.exists() && root.child('rooms').child($code).child('members').child(auth.uid).exists() && root.child('rooms').child($code).child('wiz').child('cfg').child('players').child(auth.uid).exists() && !root.child('rooms').child($code).child('wiz').child('l').child(auth.uid).exists() && root.child('rooms').child($code).child('games').child('current').child('type').val() === 'wiz' && root.child('rooms').child($code).child('games').child('current').child('status').val() === 'active'",
+              ".validate": "!data.exists() && $id.matches(/^[0-9]{1,5}_[0-9]{1,2}$/) && newData.hasChildren(['u','at'])",
+              "u": {
+                ".validate": "newData.val() === auth.uid"
+              },
+              "at": {
+                ".validate": "newData.val() === now"
+              },
+              "$other": {
+                ".validate": false
               }
             }
           },
