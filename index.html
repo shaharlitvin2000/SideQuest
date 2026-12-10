@@ -258,7 +258,9 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
    scrolls below. Fixes Submit being hidden under the bar on a full-square canvas. */
 .room-draw-screen{display:flex;flex-direction:column;flex:1;min-height:0}
 .room-draw-canvas-wrap{position:relative;width:100%;aspect-ratio:1/1;border-radius:var(--r-lg);overflow:hidden;background:#fff;touch-action:none;box-shadow:0 6px 24px -8px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.06)}
-.room-draw-screen .room-draw-canvas-wrap{flex:1 1 auto;min-height:0;aspect-ratio:auto}
+.room-draw-screen .room-draw-canvas-wrap{flex:none;min-height:0;aspect-ratio:1/1;width:min(100cqw,100cqh)}
+/* the drawing area is always a square (the same shape the drawing is shown in afterwards), as big as fits between the word and the tools */
+.room-draw-stage{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;container-type:size}
 .room-draw-canvas-wrap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .room-draw-toolbar{display:flex;align-items:center;gap:8px;margin-top:10px;flex-shrink:0}
 /* tools on one row, every colour on a second row (on a phone they did not fit next to each other) */
@@ -300,6 +302,14 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .room-score-live-row.scored{border-color:var(--accent);background:rgba(var(--dom-rgb),.1)}
 .room-score-live-row.scoring-now{border-color:var(--gold-ic);background:rgba(var(--acc-rgb),.14);animation:scorePulse 1.2s ease infinite}
 @keyframes scorePulse{0%,100%{opacity:1}50%{opacity:.75}}
+.room-prev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:8px}
+.room-prev-card{position:relative;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.05);border:1.5px solid rgba(255,255,255,.08)}
+.room-prev-card.win{border-color:var(--gold-ic);box-shadow:0 0 0 1.5px var(--gold-ic)}
+.room-prev-card img{display:block;width:100%;aspect-ratio:1/1;object-fit:contain;background:#fff}
+.room-prev-card .rpc-b{display:flex;align-items:center;gap:6px;padding:6px 9px;font-size:13px;font-weight:700;direction:ltr}
+.room-prev-card .rpc-b span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:isolate;text-align:left}
+.room-prev-card .rpc-b b{color:var(--accent);font-variant-numeric:tabular-nums}
+.room-prev-card .rpc-m{position:absolute;top:6px;left:6px;padding:2px 8px;border-radius:9px;font-size:11.5px;font-weight:800;background:rgba(0,0,0,.72);color:#fff}
 .room-score-live-thumb{width:20px;height:26px;border-radius:3px;overflow:hidden;background:#222;flex-shrink:0}
 .room-score-live-thumb img{width:100%;height:100%;object-fit:cover}
 .room-score-live-row{direction:ltr}
@@ -308,7 +318,7 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .room-score-live-val.empty{color:var(--muted);font-size:10px;font-weight:400;display:inline;min-height:0;padding:0;gap:0;grid-column:auto}
 /* ── live submissions gallery (everyone sees drawings fill in during active game) ── */
 .room-game-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:12px;padding:0 4px}
-.room-game-gallery-cell{aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);position:relative;transition:border-color .3s,box-shadow .3s}
+.room-game-gallery-cell{aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);position:relative;transition:border-color .3s,box-shadow .3s}
 .room-game-gallery-cell.filled{border-color:var(--accent)}
 .room-game-gallery-cell img{width:100%;height:100%;object-fit:contain;display:block;background:#fff}
 .room-game-gallery-cell .gallery-name{position:absolute;bottom:0;left:0;right:0;font-size:11px;font-weight:600;text-align:center;padding:2px;background:rgba(0,0,0,.6);color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -544,9 +554,9 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 /* ── roster moderation actions ── */
 .room-game-reveal-crown{text-align:center;line-height:1;display:flex;justify-content:center;margin:8px 0 6px}
 .room-game-reveal-score{text-align:center;font-size:15px;color:var(--accent);font-weight:600;margin-bottom:12px;letter-spacing:.1px}
-.room-game-reveal-img{width:100%;border-radius:14px;background:#fff;max-height:42vh;object-fit:contain;box-shadow:0 4px 20px -6px rgba(0,0,0,.5)}
+.room-game-reveal-img{display:block;width:min(100%,42vh);aspect-ratio:1/1;margin:0 auto;border-radius:14px;background:#fff;object-fit:contain;box-shadow:0 4px 20px -6px rgba(0,0,0,.5)}
 .room-game-reveal-topic{text-align:center;font-size:12.5px;color:var(--muted);margin-top:8px}
-.room-game-result-img{width:100%;border-radius:14px;background:#fff;max-height:34vh;object-fit:contain;margin:8px 0;box-shadow:0 4px 20px -6px rgba(0,0,0,.5)}
+.room-game-result-img{display:block;width:min(100%,46vh);aspect-ratio:1/1;border-radius:14px;background:#fff;object-fit:contain;margin:8px auto;box-shadow:0 4px 20px -6px rgba(0,0,0,.5)}
 .blocked-list{display:flex;flex-direction:column;gap:8px;margin:8px 0 4px;max-height:50vh;overflow-y:auto}
 .blocked-row{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r)}
 .blocked-av{width:38px;height:38px;border-radius:50%;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--muted);flex-shrink:0}
@@ -2183,37 +2193,37 @@ const israelHour = () => israelDate().getUTCHours();
   var add={
     en:{roomGameWizName:'Wizard Duel',roomGameWizDesc:'Spell battle in rounds. Last wizard standing wins the round; grab glowing power orbs on the floor for a power shot.',homeFeatSub_wiz:'Spell battle, 2 to 8 players',wizLeaveQ:'Leave the match?',wizLeave:'Leave',wizAgain:'Play again',wizLoadFail:'Could not load the game. Check your connection.',wizUpdateApp:'This match needs the newest version. Reload the page.',
       wizGo:'Fight!',wizYou:'You',wizRound:'Round {n}',wizPick:'Pick a power',wizPicked:'Waiting for the others…',wizRoundWin:'{name} wins the round!',wizYouRound:'You win the round!',wizDraw:'Nobody survived!',wizOut:'Out until the next round',wizAlone:'Everyone else left the match',
-      wizResults:'Results',wizWinner:'Winner',wizWins:'wins',wizKills:'kills',wizBoost:'Dash',wizShield:'Shield',wizBomb:'Bomb',wizStorm:'storm',wizStormClosing:'Storm closing!',wizYouWon:'You won!',
+      wizResults:'Results',wizSelf:'own spell',wizWinner:'Winner',wizWins:'wins',wizKills:'kills',wizBoost:'Dash',wizShield:'Shield',wizBomb:'Bomb',wizStorm:'storm',wizStormClosing:'Storm closing!',wizYouWon:'You won!',
       wizHintKeys:'WASD to move · mouse to aim · click to cast · grab glowing orbs for a power shot',wizHintTouch:'Left thumb moves · drag the fire button to aim, tap it to auto-aim · walk over glowing orbs for a power shot',wizRarity0:'Common',wizRarity1:'Rare',wizRarity2:'Epic',
       wizNext:'Next shot: {p}',wizPFire:'Fireball',wizDFire:'Leaves burning fire on the floor',wizPBounce:'Bouncing Orb',wizDBounce:'Big orb that bounces off walls',wizPFrost:'Ice Shard',wizDFrost:'Freezes and slows the enemy',wizPPoison:'Poison Cloud',wizDPoison:'Poisons the enemy over time',wizPLeap:'Sky Dash',wizDLeap:'Dash jumps through the air, over walls and spells',wizPSplit:'Shatter Shot',wizDSplit:'Bursts into shards on hit',wizPQuake:'Earthquake',wizDQuake:'Thrown bomb that cracks the ground',wizPChain:'Lightning',wizDChain:'Hits jump to nearby enemies',wizPMeteor:'Meteor',wizDMeteor:'Giant bomb, sea of fire',wizPBarrage:'Spread Shot',wizDBarrage:'5 spells at once',wizPHoming:'Seeker',wizDHoming:'Hunts the nearest enemy',wizPHole:'Black Hole',wizDHole:'Pulls everyone in, then blows up'},
     he:{roomGameWizName:'קרב קוסמים',roomGameWizDesc:'קרב כישופים בסבבים. הקוסם האחרון שנשאר מנצח בסבב, ואוספים מהרצפה כדורי כוח לירייה חזקה.',homeFeatSub_wiz:'קרב כישופים, 2 עד 8 שחקנים',wizLeaveQ:'לצאת מהמשחק?',wizLeave:'יציאה',wizAgain:'עוד משחק',wizLoadFail:'לא הצלחנו לטעון את המשחק. בדקו את החיבור.',wizUpdateApp:'המשחק הזה דורש את הגרסה החדשה. טענו מחדש את הדף.',
       wizGo:'קרב!',wizYou:'אני',wizRound:'סבב {n}',wizPick:'בחרו כוח',wizPicked:'מחכים לשאר…',wizRoundWin:'{name} ניצח בסבב!',wizYouRound:'ניצחת בסבב!',wizDraw:'אף אחד לא שרד!',wizOut:'בחוץ עד הסבב הבא',wizAlone:'כל השאר יצאו מהמשחק',
-      wizResults:'תוצאות',wizWinner:'מנצח',wizWins:'ניצחונות',wizKills:'הפלות',wizBoost:'דהירה',wizShield:'מגן',wizBomb:'פצצה',wizStorm:'סערה',wizStormClosing:'הסערה נסגרת!',wizYouWon:'ניצחת!',
+      wizResults:'תוצאות',wizSelf:'הכישוף של עצמו',wizWinner:'מנצח',wizWins:'ניצחונות',wizKills:'הפלות',wizBoost:'דהירה',wizShield:'מגן',wizBomb:'פצצה',wizStorm:'סערה',wizStormClosing:'הסערה נסגרת!',wizYouWon:'ניצחת!',
       wizHintKeys:'WASD לזוז · עכבר לכוון · קליק לירות · אספו כדורים זוהרים לירייה עם כוח',wizHintTouch:'אגודל שמאל מזיז · גררו את כפתור הירי לכיוון, הקשה מכוונת לבד · עברו על כדור זוהר לירייה עם כוח',wizRarity0:'רגיל',wizRarity1:'נדיר',wizRarity2:'אגדי',
       wizNext:'הירייה הבאה: {p}',wizPFire:'כדור אש',wizDFire:'משאיר אש בוערת על הרצפה',wizPBounce:'כדור קופץ',wizDBounce:'כדור גדול שקופץ מהקירות',wizPFrost:'רסיס קרח',wizDFrost:'מקפיא ומאט את האויב',wizPPoison:'ענן רעל',wizDPoison:'מרעיל את האויב לאט לאט',wizPLeap:'דש באוויר',wizDLeap:'הדהירה קופצת באוויר, מעל קירות וכישופים',wizPSplit:'ירייה מתפצלת',wizDSplit:'מתפרק לרסיסים בפגיעה',wizPQuake:'רעידת אדמה',wizDQuake:'פצצה שסודקת את האדמה ומאטה',wizPChain:'ברק',wizDChain:'הפגיעה קופצת לאויבים קרובים',wizPMeteor:'מטאור',wizDMeteor:'פצצת ענק שמשאירה ים של אש',wizPBarrage:'מניפת כישופים',wizDBarrage:'5 כישופים בבת אחת',wizPHoming:'טיל מחפש',wizDHoming:'רודף אחרי האויב הקרוב',wizPHole:'חור שחור',wizDHole:'שואב את כולם ואז מתפוצץ'},
     es:{roomGameWizName:'Duelo de magos',roomGameWizDesc:'Batalla de hechizos por rondas. El último mago en pie gana la ronda; recoge orbes de poder del suelo.',homeFeatSub_wiz:'Batalla de hechizos, de 2 a 8 jugadores',wizLeaveQ:'¿Salir de la partida?',wizLeave:'Salir',wizAgain:'Jugar otra vez',wizLoadFail:'No se pudo cargar el juego. Revisa tu conexión.',wizUpdateApp:'Esta partida necesita la versión más nueva. Recarga la página.',
       wizGo:'¡A pelear!',wizYou:'Tú',wizRound:'Ronda {n}',wizPick:'Elige un poder',wizPicked:'Esperando a los demás…',wizRoundWin:'¡{name} gana la ronda!',wizYouRound:'¡Ganas la ronda!',wizDraw:'¡Nadie sobrevivió!',wizOut:'Fuera hasta la próxima ronda',wizAlone:'Todos los demás salieron',
-      wizResults:'Resultados',wizWinner:'Ganador',wizWins:'victorias',wizKills:'bajas',wizBoost:'Impulso',wizShield:'Escudo',wizBomb:'Bomba',wizStorm:'tormenta',wizStormClosing:'¡La tormenta se cierra!',wizYouWon:'¡Ganaste!',
+      wizResults:'Resultados',wizSelf:'su propio hechizo',wizWinner:'Ganador',wizWins:'victorias',wizKills:'bajas',wizBoost:'Impulso',wizShield:'Escudo',wizBomb:'Bomba',wizStorm:'tormenta',wizStormClosing:'¡La tormenta se cierra!',wizYouWon:'¡Ganaste!',
       wizHintKeys:'WASD para moverte · ratón para apuntar · clic para lanzar · recoge orbes brillantes para un disparo de poder',wizHintTouch:'El pulgar izquierdo mueve · arrastra el botón de disparo para apuntar, tócalo para apuntar solo',wizRarity0:'Común',wizRarity1:'Raro',wizRarity2:'Épico',
       wizPFire:'Rastro de fuego',wizDFire:'Los hechizos dejan fuego en el suelo',wizPBounce:'Orbes saltarines',wizDBounce:'Rebotan en las paredes',wizPFrost:'Escarcha',wizDFrost:'Los golpes ralentizan',wizPPoison:'Veneno',wizDPoison:'Los golpes envenenan',wizPLeap:'Salto aéreo',wizDLeap:'El impulso salta por el aire, sobre muros y hechizos',wizPSplit:'Disparo dividido',wizDSplit:'Los hechizos estallan en fragmentos',wizPQuake:'Terremoto',wizDQuake:'Las bombas agrietan el suelo y ralentizan',wizPChain:'Rayo en cadena',wizDChain:'Los golpes saltan a enemigos cercanos',wizPMeteor:'Meteoro',wizDMeteor:'Bombas gigantes que dejan un mar de fuego',wizPBarrage:'Andanada arcana',wizDBarrage:'5 hechizos por disparo',wizPHoming:'Magia rastreadora',wizDHoming:'Los hechizos persiguen al enemigo, +25% de daño',wizPHole:'Agujero negro',wizDHole:'Las bombas atraen a todos y luego explotan'},
     fr:{roomGameWizName:'Duel de sorciers',roomGameWizDesc:'Bataille de sorts en manches. Le dernier sorcier debout gagne la manche ; ramasse des orbes de pouvoir au sol.',homeFeatSub_wiz:'Bataille de sorts, 2 à 8 joueurs',wizLeaveQ:'Quitter la partie ?',wizLeave:'Quitter',wizAgain:'Rejouer',wizLoadFail:'Impossible de charger le jeu. Vérifie ta connexion.',wizUpdateApp:'Cette partie demande la dernière version. Recharge la page.',
       wizGo:'Combat !',wizYou:'Toi',wizRound:'Manche {n}',wizPick:'Choisis un pouvoir',wizPicked:'On attend les autres…',wizRoundWin:'{name} gagne la manche !',wizYouRound:'Tu gagnes la manche !',wizDraw:'Personne n’a survécu !',wizOut:'Éliminé jusqu’à la prochaine manche',wizAlone:'Tous les autres sont partis',
-      wizResults:'Résultats',wizWinner:'Gagnant',wizWins:'victoires',wizKills:'élim.',wizBoost:'Élan',wizShield:'Bouclier',wizBomb:'Bombe',wizStorm:'tempête',wizStormClosing:'La tempête se resserre !',wizYouWon:'Tu as gagné !',
+      wizResults:'Résultats',wizSelf:'son propre sort',wizWinner:'Gagnant',wizWins:'victoires',wizKills:'élim.',wizBoost:'Élan',wizShield:'Bouclier',wizBomb:'Bombe',wizStorm:'tempête',wizStormClosing:'La tempête se resserre !',wizYouWon:'Tu as gagné !',
       wizHintKeys:'WASD pour bouger · souris pour viser · clic pour lancer · ramasse les orbes lumineux pour un tir de pouvoir',wizHintTouch:'Le pouce gauche déplace · glisse le bouton de tir pour viser, touche-le pour viser seul',wizRarity0:'Commun',wizRarity1:'Rare',wizRarity2:'Épique',
       wizPFire:'Traînée de feu',wizDFire:'Les sorts laissent du feu au sol',wizPBounce:'Orbes rebondissants',wizDBounce:'Les sorts rebondissent sur les murs',wizPFrost:'Givre',wizDFrost:'Les coups ralentissent',wizPPoison:'Poison',wizDPoison:'Les coups empoisonnent',wizPLeap:'Bond aérien',wizDLeap:'L’élan saute dans les airs, par-dessus murs et sorts',wizPSplit:'Tir éclaté',wizDSplit:'Les sorts éclatent en éclats',wizPQuake:'Séisme',wizDQuake:'Les bombes fissurent le sol et ralentissent',wizPChain:'Éclair en chaîne',wizDChain:'Les coups sautent vers les ennemis proches',wizPMeteor:'Météore',wizDMeteor:'Bombes géantes qui laissent une mer de feu',wizPBarrage:'Salve arcanique',wizDBarrage:'5 sorts par tir',wizPHoming:'Magie traqueuse',wizDHoming:'Les sorts traquent l’ennemi, +25 % de dégâts',wizPHole:'Trou noir',wizDHole:'Les bombes aspirent tout le monde puis explosent'},
     ru:{roomGameWizName:'Битва магов',roomGameWizDesc:'Битва заклинаний по раундам. Последний выживший маг выигрывает раунд; собирай сферы силы на полу.',homeFeatSub_wiz:'Битва заклинаний, 2–8 игроков',wizLeaveQ:'Выйти из матча?',wizLeave:'Выйти',wizAgain:'Ещё раз',wizLoadFail:'Не удалось загрузить игру. Проверь соединение.',wizUpdateApp:'Для этого матча нужна новая версия. Перезагрузи страницу.',
       wizGo:'В бой!',wizYou:'Ты',wizRound:'Раунд {n}',wizPick:'Выбери силу',wizPicked:'Ждём остальных…',wizRoundWin:'{name} выигрывает раунд!',wizYouRound:'Ты выиграл раунд!',wizDraw:'Никто не выжил!',wizOut:'Выбыл до следующего раунда',wizAlone:'Все остальные вышли',
-      wizResults:'Итоги',wizWinner:'Победитель',wizWins:'побед',wizKills:'сбито',wizBoost:'Рывок',wizShield:'Щит',wizBomb:'Бомба',wizStorm:'буря',wizStormClosing:'Буря сжимается!',wizYouWon:'Ты победил!',
+      wizResults:'Итоги',wizSelf:'свой же снаряд',wizWinner:'Победитель',wizWins:'побед',wizKills:'сбито',wizBoost:'Рывок',wizShield:'Щит',wizBomb:'Бомба',wizStorm:'буря',wizStormClosing:'Буря сжимается!',wizYouWon:'Ты победил!',
       wizHintKeys:'WASD — движение · мышь — прицел · клик — заклинание · собирай светящиеся сферы для мощного выстрела',wizHintTouch:'Левый палец двигает · тяни кнопку огня, чтобы целиться, нажми для автоприцела',wizRarity0:'Обычная',wizRarity1:'Редкая',wizRarity2:'Эпическая',
       wizPFire:'Огненный след',wizDFire:'Заклинания оставляют огонь на полу',wizPBounce:'Прыгучие сферы',wizDBounce:'Отскакивают от стен',wizPFrost:'Мороз',wizDFrost:'Попадания замедляют',wizPPoison:'Яд',wizDPoison:'Попадания отравляют',wizPLeap:'Небесный рывок',wizDLeap:'Рывок — прыжок по воздуху над стенами и чарами',wizPSplit:'Раскол',wizDSplit:'Заклинания разлетаются осколками',wizPQuake:'Землетрясение',wizDQuake:'Бомбы раскалывают землю и замедляют',wizPChain:'Цепная молния',wizDChain:'Попадания перескакивают на соседей',wizPMeteor:'Метеор',wizDMeteor:'Огромные бомбы оставляют море огня',wizPBarrage:'Тайный залп',wizDBarrage:'5 заклинаний за выстрел',wizPHoming:'Магия-охотник',wizDHoming:'Заклинания преследуют врага, +25% урона',wizPHole:'Чёрная дыра',wizDHole:'Бомбы затягивают всех и взрываются'},
     ar:{roomGameWizName:'معركة السحرة',roomGameWizDesc:'معركة تعاويذ على جولات. آخر ساحر صامد يفوز بالجولة، والتقط كرات القوة من الأرض.',homeFeatSub_wiz:'معركة تعاويذ، من 2 إلى 8 لاعبين',wizLeaveQ:'الخروج من المباراة؟',wizLeave:'خروج',wizAgain:'العب مجددًا',wizLoadFail:'تعذّر تحميل اللعبة. تحقّق من الاتصال.',wizUpdateApp:'هذه المباراة تحتاج أحدث إصدار. أعد تحميل الصفحة.',
       wizGo:'قتال!',wizYou:'أنت',wizRound:'الجولة {n}',wizPick:'اختر قوة',wizPicked:'بانتظار الآخرين…',wizRoundWin:'{name} يفوز بالجولة!',wizYouRound:'فزت بالجولة!',wizDraw:'لم ينجُ أحد!',wizOut:'خارج اللعب حتى الجولة التالية',wizAlone:'غادر الجميع المباراة',
-      wizResults:'النتائج',wizWinner:'الفائز',wizWins:'انتصارات',wizKills:'إسقاط',wizBoost:'اندفاع',wizShield:'درع',wizBomb:'قنبلة',wizStorm:'العاصفة',wizStormClosing:'العاصفة تقترب!',wizYouWon:'فزت!',
+      wizResults:'النتائج',wizSelf:'تعويذته',wizWinner:'الفائز',wizWins:'انتصارات',wizKills:'إسقاط',wizBoost:'اندفاع',wizShield:'درع',wizBomb:'قنبلة',wizStorm:'العاصفة',wizStormClosing:'العاصفة تقترب!',wizYouWon:'فزت!',
       wizHintKeys:'WASD للتحرك · الفأرة للتصويب · نقرة للإطلاق · التقط الكرات المضيئة لطلقة قوية',wizHintTouch:'الإبهام الأيسر للتحرك · اسحب زر الإطلاق للتصويب، والمس للتصويب التلقائي',wizRarity0:'عادية',wizRarity1:'نادرة',wizRarity2:'ملحمية',
       wizPFire:'أثر النار',wizDFire:'التعاويذ تترك نارًا مشتعلة على الأرض',wizPBounce:'كرات مرتدة',wizDBounce:'ترتد عن الجدران',wizPFrost:'صقيع',wizDFrost:'الإصابة تبطئ العدو',wizPPoison:'سم',wizDPoison:'الإصابة تسمّم العدو',wizPLeap:'اندفاع جوي',wizDLeap:'الاندفاع يقفز في الهواء فوق الجدران والتعاويذ',wizPSplit:'طلقة متشظية',wizDSplit:'التعاويذ تتفجر شظايا',wizPQuake:'زلزال',wizDQuake:'القنابل تشق الأرض وتبطئ الأعداء',wizPChain:'برق متسلسل',wizDChain:'الإصابة تقفز إلى الأعداء القريبين',wizPMeteor:'نيزك',wizDMeteor:'قنابل عملاقة تترك بحرًا من النار',wizPBarrage:'وابل سحري',wizDBarrage:'5 تعاويذ في كل إطلاق',wizPHoming:'سحر متعقّب',wizDHoming:'التعاويذ تطارد الأعداء، +25% ضرر',wizPHole:'ثقب أسود',wizDHole:'القنابل تسحب الجميع ثم تنفجر'},
     pt:{roomGameWizName:'Duelo de magos',roomGameWizDesc:'Batalha de feitiços em rodadas. O último mago de pé vence a rodada; pegue orbes de poder no chão.',homeFeatSub_wiz:'Batalha de feitiços, de 2 a 8 jogadores',wizLeaveQ:'Sair da partida?',wizLeave:'Sair',wizAgain:'Jogar de novo',wizLoadFail:'Não foi possível carregar o jogo. Verifique a conexão.',wizUpdateApp:'Esta partida precisa da versão mais nova. Recarregue a página.',
       wizGo:'Lutem!',wizYou:'Você',wizRound:'Rodada {n}',wizPick:'Escolha um poder',wizPicked:'Esperando os outros…',wizRoundWin:'{name} vence a rodada!',wizYouRound:'Você venceu a rodada!',wizDraw:'Ninguém sobreviveu!',wizOut:'Fora até a próxima rodada',wizAlone:'Todos os outros saíram',
-      wizResults:'Resultados',wizWinner:'Vencedor',wizWins:'vitórias',wizKills:'abates',wizBoost:'Impulso',wizShield:'Escudo',wizBomb:'Bomba',wizStorm:'tempestade',wizStormClosing:'A tempestade está fechando!',wizYouWon:'Você venceu!',
+      wizResults:'Resultados',wizSelf:'o próprio feitiço',wizWinner:'Vencedor',wizWins:'vitórias',wizKills:'abates',wizBoost:'Impulso',wizShield:'Escudo',wizBomb:'Bomba',wizStorm:'tempestade',wizStormClosing:'A tempestade está fechando!',wizYouWon:'Você venceu!',
       wizHintKeys:'WASD para mover · mouse para mirar · clique para lançar · pegue orbes brilhantes para um tiro de poder',wizHintTouch:'O polegar esquerdo move · arraste o botão de disparo para mirar, toque para mirar sozinho',wizRarity0:'Comum',wizRarity1:'Raro',wizRarity2:'Épico',
       wizPFire:'Rastro de fogo',wizDFire:'Os feitiços deixam fogo no chão',wizPBounce:'Orbes saltitantes',wizDBounce:'Ricocheteiam nas paredes',wizPFrost:'Gelo',wizDFrost:'Acertos deixam o inimigo lento',wizPPoison:'Veneno',wizDPoison:'Acertos envenenam',wizPLeap:'Salto aéreo',wizDLeap:'O impulso salta pelo ar, sobre muros e feitiços',wizPSplit:'Tiro dividido',wizDSplit:'Os feitiços explodem em estilhaços',wizPQuake:'Terremoto',wizDQuake:'As bombas racham o chão e deixam lento',wizPChain:'Raio em cadeia',wizDChain:'Acertos pulam para inimigos próximos',wizPMeteor:'Meteoro',wizDMeteor:'Bombas gigantes que deixam um mar de fogo',wizPBarrage:'Rajada arcana',wizDBarrage:'5 feitiços por disparo',wizPHoming:'Magia rastreadora',wizDHoming:'Os feitiços caçam o inimigo, +25% de dano',wizPHole:'Buraco negro',wizDHole:'As bombas puxam todos e depois explodem'}
   };
@@ -6093,18 +6103,19 @@ function roomGamePrevTableHtml(){
   var uids=Object.keys(joined).filter(function(uid){return !removed[uid]&&drawings[uid];});
   if(!uids.length) return '';
   uids.sort(function(a,b){return (scores[b]||0)-(scores[a]||0);});
-  var rows=uids.map(function(uid,i){
+  var top=scores[uids[0]]||0;
+  var cards=uids.map(function(uid,i){
     var nm=(joined[uid]&&joined[uid].name)||'?';
     var sc=scores[uid];
-    var medal=i===0?'<span style="color:var(--gold);font-weight:700">1st</span>':i===1?'<span style="color:var(--ink-soft);font-weight:600">2nd</span>':i===2?'<span style="color:#CD7F32;font-weight:600">3rd</span>':'';
-    return '<div class="room-score-live-row'+(sc?' scored':'')+'">'
-      +'<div class="room-score-live-thumb"><img src="'+escHtml(drawings[uid].url)+'" alt="Drawing"></div>'
-      +'<div class="room-score-live-name">'+medal+' '+escHtml(nm)+'</div>'
-      +'<div class="room-score-live-val">'+(sc?sc+'/10':'—')+'</div>'
+    var medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':'';
+    return '<div class="room-prev-card'+(top>0&&(sc||0)===top?' win':'')+'">'
+      +'<img src="'+escHtml(drawings[uid].url)+'" alt="Drawing" loading="lazy">'
+      +(medal?'<span class="rpc-m">'+medal+'</span>':'')
+      +'<div class="rpc-b"><span>'+escHtml(nm)+'</span><b>'+(sc?sc+'/10':'—')+'</b></div>'
       +'</div>';
   }).join('');
   return '<div style="margin-top:12px"><div class="room-game-players-hd">'+_ic(_icChart,14)+' '+_t('roomGamePrevResults')+'</div>'
-    +'<div class="room-score-live">'+rows+'</div></div>';
+    +'<div class="room-prev-grid">'+cards+'</div></div>';
 }
 function roomGamePlayersHtml(g){
   if(!_roomIsHost) return '';
@@ -9577,7 +9588,7 @@ function bballWatch(g){
 // Lobby, status and result live in games/current like every room game. There is no server judge: every phone counts kills from the same death
 // records and round ends (e/<n>). Rounds go on until only one player is left in the match; then the host writes games/current/wizResult +
 // status 'finished'. Unranked: no points.
-var WIZ_MAX_PLAYERS=8, WIZ_V=249;
+var WIZ_MAX_PLAYERS=8, WIZ_V=250;
 var _wizStartP=null, _wizLoadP=null, _wiz=null, _wizLaunching=null, _wizDone=null, _wizStartBusy=false, _wizRetries=0, _wizFinBusy=null;
 function wizLoad(){
   if(_wizLoadP) return _wizLoadP;
@@ -9590,7 +9601,7 @@ function wizLoad(){
 function wizWarm(){ wizLoad().catch(function(){}); }
 function wizStrings(){
   var o={};
-  ['go','you','round','pick','picked','roundWin','youRound','draw','out','alone','results','winner','wins','kills','boost','shield','bomb','storm','stormClosing','youWon','hintKeys','hintTouch','rarity0','rarity1','rarity2','next'].forEach(function(k){ o[k]=_t('wiz'+k.charAt(0).toUpperCase()+k.slice(1)); });
+  ['go','you','self','round','pick','picked','roundWin','youRound','draw','out','alone','results','winner','wins','kills','boost','shield','bomb','storm','stormClosing','youWon','hintKeys','hintTouch','rarity0','rarity1','rarity2','next'].forEach(function(k){ o[k]=_t('wiz'+k.charAt(0).toUpperCase()+k.slice(1)); });
   ['fire','bounce','frost','poison','split','quake','chain','meteor','barrage','homing','hole'].forEach(function(k){ var K=k.charAt(0).toUpperCase()+k.slice(1); o['p_'+k]=_t('wizP'+K); o['d_'+k]=_t('wizD'+K); });
   return o;
 }
@@ -9640,6 +9651,19 @@ function wizHostFinish(code,key){
     u[b+'wizResult']={ranking:res.ranking,winners:res.winners,rounds:res.rounds}; u[b+'status']='finished'; u[b+'finishedAt']=firebase.database.ServerValue.TIMESTAMP;
     return db.ref().update(u);
   }).catch(function(e){ console.warn('[Wiz] finish failed',e&&e.code); }).then(function(){ if(_wizFinBusy===key) setTimeout(function(){ if(_wizFinBusy===key) _wizFinBusy=null; },3000); });
+}
+// a match that was closed without standings (an older server timeout): count them from the match's own records, show them in the
+// lobby's final card, and the host stores them so everyone gets the same list
+var _wizFillKey=null;
+function wizFillFinal(g){
+  var code=_roomCode, key=g.startedAt; if(!db||!code||_wizFillKey===code+key) return; _wizFillKey=code+key;
+  Promise.all([wizLoad(),db.ref('rooms/'+code+'/wiz').once('value')]).then(function(r){
+    var d=r[1].val(); if(!d||!d.cfg||!d.cfg.players||_roomCode!==code||!_roomGame||_roomGame.startedAt!==key||_roomGame.status!=='finished') return;
+    var res=WizNet.resolve(d.cfg,d); if(!res.ranking.length) return;
+    var el=document.getElementById('rlb-rows');
+    if(el) el.innerHTML=roomLiveRowsHtml(res.ranking.map(function(x){ return {name:x.name,score:x.score,left:!!x.left,win:res.winners.indexOf(x.uid)>=0,rank:x.rank}; }));
+    if(_roomIsHost&&!(_roomGame.wizResult&&_roomGame.wizResult.ranking)) db.ref('rooms/'+code+'/games/current/wizResult').set({ranking:res.ranking,winners:res.winners,rounds:res.rounds}).catch(function(){});
+  }).catch(function(e){ console.warn('[Wiz] final rows',e&&e.code); });
 }
 // ── every player: games/current changed ──
 function wizOnUpdate(g){
@@ -9902,6 +9926,7 @@ function roomGameRenderTab(){
     panel.innerHTML=roomLiveBarHtml(g)+idleHtml();
     if(liveOn&&g.type==='dig'){ digLiveStart(g); digLiveRender(); }
     else if(liveOn&&g.type==='wiz'){ wizLiveStart(g); wizLiveRender(); }
+    if(g.type==='wiz'&&g.status==='finished'&&!(g.wizResult&&g.wizResult.ranking)) wizFillFinal(g);
     else if(liveOn){ bballLiveStart(g); bballLiveRender(); }
   } else if(mode==='result'){
     if(!_gameResultSounded){ _gameResultSounded=true; _roomGameResultShownAt=Date.now(); if(g.winnerUid){ sfx('win'); haptic('win'); juiceConfetti(); } }
@@ -9987,7 +10012,7 @@ function roomGameRenderTab(){
     panel.innerHTML='<div class="room-draw-screen">'
       +voiceBarHtml()
       +'<div class="room-draw-topbar"><span class="room-draw-word">'+_ic(_icBrush,20)+' '+escHtml(g.topic||'')+'</span><span class="room-draw-timer" id="room-draw-timer"></span></div>'
-      +'<div class="room-draw-canvas-wrap"><canvas id="room-draw-canvas"></canvas></div>'
+      +'<div class="room-draw-stage"><div class="room-draw-canvas-wrap"><canvas id="room-draw-canvas"></canvas></div></div>'
       +'<div class="room-draw-toolbar">'
         +'<button type="button" class="room-draw-brush-btn" id="room-draw-brush-thin" onclick="roomDrawSetBrush(4,this)">●</button>'
         +'<button type="button" class="room-draw-brush-btn on" id="room-draw-brush-thick" onclick="roomDrawSetBrush(10,this)" style="font-size:18px">●</button>'

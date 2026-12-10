@@ -3420,6 +3420,25 @@ exports.onRoomMetaCreated = functions.database
 // -- this sweep only ever acts on ones that stayed marked the whole time.
 const ROOM_EMPTY_GRACE_MS = 5 * 60 * 1000;
 const ROOM_ABSOLUTE_TTL_MS = 24 * 60 * 60 * 1000;
+// Wizard Duel (games/wiz.js, no server judge): the latest round end, and the standings the host would have written (same order as WizNet.resolve)
+function wizLastActivity(wz) {
+  let t = (wz && wz.cfg && typeof wz.cfg.t0 === 'number') ? wz.cfg.t0 : 0;
+  const e = (wz && wz.e) || {};
+  Object.keys(e).forEach(n => { if (e[n] && typeof e[n].at === 'number' && e[n].at > t) t = e[n].at; });
+  return t;
+}
+function wizStandings(wz) {
+  const P = (wz && wz.cfg && wz.cfg.players) || {}, E = (wz && wz.e) || {}, D = (wz && wz.d) || {}, L = (wz && wz.l) || {}, rows = {};
+  Object.keys(P).forEach(u => { rows[u] = { uid: u, i: P[u].i || 0, name: String(P[u].name || '').slice(0, 40), wins: 0, kills: 0, deaths: 0, left: !!L[u] }; });
+  if (!Object.keys(rows).length) return null;
+  Object.keys(E).forEach(n => { const w = E[n] && E[n].w; if (w && rows[w]) rows[w].wins++; });
+  Object.keys(D).forEach(v => { if (!rows[v]) return; Object.keys(D[v] || {}).forEach(n => { const x = D[v][n]; if (!x) return; rows[v].deaths++; if (x.by && x.by !== v && rows[x.by]) rows[x.by].kills++; }); });
+  const list = Object.keys(rows).map(u => rows[u]).sort((a, b) => (b.wins - a.wins) || (b.kills - a.kills) || (a.deaths - b.deaths) || (a.i - b.i));
+  let rank = 0, prev = null;
+  list.forEach((x, k) => { if (!prev || x.wins !== prev.wins || x.kills !== prev.kills) rank = k + 1; x.rank = rank; prev = x; });
+  const winners = list[0].wins > 0 ? list.filter(x => x.rank === 1).map(x => x.uid) : [];
+  return { ranking: list.map(x => ({ uid: x.uid, name: x.name, score: x.wins, kills: x.kills, deaths: x.deaths, left: x.left, rank: x.rank })), winners, rounds: Object.keys(E).length, endedEarly: true };
+}
 exports.cleanupEmptyRooms = functions.pubsub.schedule('every 5 minutes').onRun(async (context) => {
   // roomNames / roomList are read BEFORE rooms: a client creates claim + list entry + meta in one atomic update,
   // so every claim or entry in these snapshots has its meta in the later rooms snapshot unless it is really orphaned.
@@ -3536,10 +3555,13 @@ exports.cleanupEmptyRooms = functions.pubsub.schedule('every 5 minutes').onRun(a
     if (!game) return;
     if (game.status !== 'active' && game.status !== 'inviting') return;
     // A memory game's last real flip (memory.act) is its activity clock: it runs far longer than 5 minutes in total.
-    const startedAt = (game.type === 'memory' && game.memory && game.memory.act) || game.drawStartedAt || game.startedAt || 0;
+    let startedAt = (game.type === 'memory' && game.memory && game.memory.act) || game.drawStartedAt || game.startedAt || 0;
+    // Wizard Duel has endless rounds: its clock is the last round's end (e/<n>.at), so only a match where no round ended for 5 minutes is stuck
+    if (game.type === 'wiz' && game.status === 'active') startedAt = Math.max(startedAt, wizLastActivity(room.wiz));
     if (startedAt && (now - startedAt) >= GAME_TIMEOUT_MS) {
       updates[`rooms/${roomChild.key}/games/current/status`] = 'finished';
       updates[`rooms/${roomChild.key}/games/current/finishedAt`] = admin.database.ServerValue.TIMESTAMP;
+      if (game.type === 'wiz' && game.status === 'active') { const wr = wizStandings(room.wiz); if (wr) updates[`rooms/${roomChild.key}/games/current/wizResult`] = wr; }
       if (game.type === 'carlly') updates[`carllyWords/${roomChild.key}`] = null;
       if (game.type === 'memory') updates[`memoryDecks/${roomChild.key}`] = null;
       stuckGames++;
