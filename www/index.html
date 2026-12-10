@@ -14,7 +14,7 @@
 <meta property="og:image" content="https://sidemission.web.app/icon-512.png">
 <meta name="twitter:card" content="summary">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#000">
+<meta name="theme-color" content="#F6EEDC">
 <link rel="icon" type="image/png" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1387,6 +1387,83 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .room-chat-input{background:var(--bg2);border:1.5px solid var(--border);border-radius:var(--r)}
 /* tracking breaks Hebrew/Arabic letter shapes; Latin room codes keep theirs */
 [dir="rtl"] body *:not(.landing-code-input):not(.rooms-code-input):not(.room-code):not(.landing-room-code){letter-spacing:0}
+/* ===== PAPER ARCADE THEME (Dec 2026). Remove this whole block to go back to the old dark look. ===== */
+:root{
+  --bg:#F6EEDC;--bg2:#FFF9EC;--bg3:#EFE3C8;--bg-deep:#E9DCC0;
+  --ink:#1D1A16;--ink-soft:#4A443B;--ink-rgb:29,26,22;
+  --dom:#FF5A36;--dom-rgb:255,90,54;--dom-shade:#E64422;--on-dom:#1D1A16;
+  --acc:#FFC531;--acc-rgb:255,197,49;
+  --accent-soft:#FFE3D9;--accent-glow:rgba(255,90,54,.12);--accent-border-soft:rgba(29,26,22,.35);
+  --gold-soft:#FFF0C2;--green:#1E9E55;--green-ic:#1E9E55;--green-soft:#D9F3E2;--red:#E23B2E;--red-ic:#E23B2E;--red-soft:#FFE0DB;--danger-fill:#E23B2E;
+  --ember:#E23B2E;--ember-soft:#FFE0DB;--ember-text:#C0281C;
+  --grad:#FF5A36;--grad-lip:#1D1A16;
+  --g-dig:#F2A93B;--g-draw:#FF7BA6;--g-memory:#B79CFF;--g-wyr:#FF5A36;--g-nhie:#3FC4A8;--g-ttal:#4C8DFF;--g-rps:#8BD450;--g-bball:#FF8A3D;--g-wiz:#6B5BFF;
+  --text:#1D1A16;--muted:#6E665A;--faint:#9A907F;
+  --line:rgba(29,26,22,.14);--border:#1D1A16;--border2:#1D1A16;
+  --sh0:2px 2px 0 #1D1A16;--sh1:3px 3px 0 #1D1A16;--sh2:4px 4px 0 #1D1A16;
+  --r-card:16px;--r-tile:16px;
+  --hard:4px 4px 0 #1D1A16;
+}
+/* solo games keep their own dark night look */
+#dodge-overlay,#tower-overlay{--bg:#0B0C10;--bg2:#15171D;--bg3:#1E2129;--ink:#F5F6F8;--ink-soft:#C4CAD4;--ink-rgb:245,246,248;--text:#F5F6F8;--muted:#9AA3B2;--faint:#6B7383;--line:#1E2129;--border:#262A33;--border2:#323744;--on-dom:#1D1A16}
+body{background:var(--bg);color:var(--ink)}
+#p-landing{background:var(--bg) radial-gradient(rgba(29,26,22,.09) 1.2px,transparent 1.3px) 0 0/18px 18px!important}
+.home-top{background:transparent!important}
+.home-feat,.home-card,.gsq-sq,.lp-game{border:3px solid var(--ink)!important;box-shadow:var(--hard)!important;border-radius:16px!important;transition:transform .12s,box-shadow .12s}
+@media (hover:hover){.home-feat:hover,.home-card:hover,.gsq:hover .gsq-sq,.lp-game:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)!important;filter:none!important}}
+.home-feat{background:#6B5BFF!important;color:#fff!important}
+.home-card--open{background:#FFC531!important}
+.home-card--join{background:#3FC4A8!important}
+.home-card,.home-card *{color:var(--ink)!important}
+.gsq-sq{color:var(--ink)!important}
+.gsq-sq>svg{background:#FFF9EC;border:3px solid var(--ink);border-radius:50%;padding:14px;box-sizing:content-box;color:var(--ink)!important}
+.gsq:nth-child(4n+1) .gsq-sq{transform:rotate(-1.2deg)}.gsq:nth-child(4n+2) .gsq-sq{transform:rotate(.8deg)}.gsq:nth-child(4n+3) .gsq-sq{transform:rotate(-.6deg)}.gsq:nth-child(4n) .gsq-sq{transform:rotate(1.1deg)}
+.gsq-nm{color:var(--ink)!important;font-weight:900!important}
+.gsq-pl{background:#FFF9EC!important;color:var(--ink)!important;border:2px solid var(--ink);font-weight:900!important}
+.home-feat-new,.home-feat .home-feat-badge{background:#FFF9EC!important;color:var(--ink)!important;border:2px solid var(--ink)}
+.home-feat-play,.home-feat button{background:#FFC531!important;color:var(--ink)!important;border:3px solid var(--ink)!important;box-shadow:3px 3px 0 var(--ink)!important}
+.home-nav{background:#FFF9EC!important;border-top:3px solid var(--ink)!important}
+.home-nav-btn{color:var(--ink-soft)!important}
+.home-nav-btn.active{background:#FFC531!important;color:var(--ink)!important;border:2.5px solid var(--ink)!important}
+.home-sect,.home-sect *{color:var(--ink)!important;font-weight:900!important}
+.home-skin-btn{border:3px solid var(--ink)!important;box-shadow:3px 3px 0 var(--ink)!important}
+@media (min-width:900px){.home-nav{background:none!important;border:0!important}}
+@media (max-width:599px){.gsq-sq>svg{padding:8px;width:34px!important;height:34px!important}}
+/* buttons: one primary look (tomato fill, ink outline, hard shadow that presses in) */
+.room-sheet-save,.landing-create-btn,.modal-cta,.auth-btn,.lang-btn,.confirm-btn.ok,.rooms-create-btn,.ttal-submit-btn,.tutorial-next,.ann-ok,.rlb-watch{background:#FF5A36!important;color:var(--ink)!important;border:3px solid var(--ink)!important;box-shadow:3px 3px 0 var(--ink)!important;font-weight:900!important}
+.room-sheet-save:active,.landing-create-btn:active,.modal-cta:active,.auth-btn:active,.lang-btn:active,.confirm-btn.ok:active,.rooms-create-btn:active,.ttal-submit-btn:active,.tutorial-next:active,.ann-ok:active{transform:translate(2px,2px)!important;box-shadow:1px 1px 0 var(--ink)!important}
+.room-bar-btn,.room-topbar-invite,.rooms-join-btn,.room-close,.room-code-wrap,.confirm-btn,.room-pick-inv-btn{background:#FFF9EC!important;color:var(--ink)!important;border:2.5px solid var(--ink)!important;box-shadow:2px 2px 0 var(--ink)!important}
+.room-code{color:#FF5A36!important;font-weight:900!important}
+.room-head{border-bottom:3px solid var(--ink)!important;background:var(--bg)!important}
+.room-start-bar{background:transparent!important}
+.room-overlay,.room-panel{background:var(--bg) radial-gradient(rgba(29,26,22,.08) 1.2px,transparent 1.3px) 0 0/18px 18px!important}
+/* the chosen game: yellow name + a thicker yellow ring outside the ink outline */
+.room-game-card.gsq.sel .gsq-sq{box-shadow:var(--hard),0 0 0 4px var(--bg),0 0 0 8px #FFC531!important;transform:rotate(-2deg) scale(1.03)!important}
+.room-game-card.gsq.sel .gsq-nm{color:var(--ink)!important;background:#FFC531;border-radius:6px;padding:0 6px;display:inline-block}
+.room-game-card.gsq .gsq-sq [class*="chosen"],.gsq-sel,.room-game-card .gsq-chosen{background:#FFC531!important;color:var(--ink)!important;border:2px solid var(--ink)}
+/* sheets, modals and cards: paper with an ink edge */
+.sheet,.room-sheet,.modal{background:#FFF9EC!important;border:3px solid var(--ink)!important;border-bottom:0!important;box-shadow:0 -4px 0 var(--ink)!important}
+.me-list .me-row,.me-skins,.rooms-join-card,.room-game-select{border-color:var(--ink)}
+.me-list .me-row{background:#FFF9EC!important;border:2.5px solid var(--ink)!important;box-shadow:3px 3px 0 var(--ink)!important}
+.me-skins{background:#FFF9EC!important;border:2.5px solid var(--ink)!important;box-shadow:3px 3px 0 var(--ink)!important}
+.me-skin{background:var(--bg)!important;border:2.5px solid rgba(29,26,22,.25)!important}
+.me-skin.on{border-color:var(--ink)!important;background:#FFC531!important}
+.home-feat-tag{background:#FFF9EC!important;color:var(--ink)!important;border:2px solid var(--ink)!important;font-weight:900!important}
+.home-nick-av{background:#FFC531!important;color:var(--ink)!important;border:2px solid var(--ink)}
+input[type=text],input:not([type]),textarea,.rooms-join-row input{background:#FFF9EC!important;border:2.5px solid var(--ink)!important;color:var(--ink)!important}
+.toggle-input:checked{background:#3FC4A8!important}
+.landing-join-inline,.me-skin-box{background:#FFF9EC!important;border:3px solid var(--ink)!important;box-shadow:var(--hard)!important;border-radius:16px!important}
+.me-skin-box .me-skins{border:0!important;box-shadow:none!important;background:none!important}
+.landing-join-btn{background:#FFC531!important;color:var(--ink)!important;border:2.5px solid var(--ink)!important;box-shadow:2px 2px 0 var(--ink)!important;font-weight:900!important}
+.landing-code-row{border-color:var(--ink)!important}
+.rg-chosen{background:#FFC531!important;color:var(--ink)!important;border:2px solid var(--ink)}
+.home-h{font-weight:900!important;font-size:26px!important;transform:rotate(-1.5deg);display:inline-block}
+.landing-code-row .landing-code-input{border:0!important;background:none!important;box-shadow:none!important}
+.landing-code-row{background:var(--bg)!important;border:2.5px solid var(--ink)!important}
+.room-game-card.gsq.sel .gsq-sq{box-shadow:var(--hard),0 0 0 3px var(--bg),0 0 0 6px #FFC531!important}
+.game-header-bar[class*="gsq--"],.game-header-bar[class*="gsq--"] .ghb-live,.rj-ic{color:var(--ink)!important}
+.game-header-bar[class*="gsq--"]{border-bottom:3px solid var(--ink)!important}
+/* ===== END PAPER ARCADE THEME ===== */
 </style>
 </head>
 <body>
@@ -9588,7 +9665,7 @@ function bballWatch(g){
 // Lobby, status and result live in games/current like every room game. There is no server judge: every phone counts kills from the same death
 // records and round ends (e/<n>). Rounds go on until only one player is left in the match; then the host writes games/current/wizResult +
 // status 'finished'. Unranked: no points.
-var WIZ_MAX_PLAYERS=8, WIZ_V=250;
+var WIZ_MAX_PLAYERS=8, WIZ_V=251;
 var _wizStartP=null, _wizLoadP=null, _wiz=null, _wizLaunching=null, _wizDone=null, _wizStartBusy=false, _wizRetries=0, _wizFinBusy=null;
 function wizLoad(){
   if(_wizLoadP) return _wizLoadP;
