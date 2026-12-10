@@ -20,7 +20,7 @@ var T = 40, GW = 16, GH = 16, MW = T * GW, MH = T * GH;
 var LEAD_MS = 2500, PICK_MS = 0, COUNT_MS = 3000, ROUND_GAP_MS = 3500, STALE_MS = 6000, VER = 2, MAX_PLAYERS = 8;
 var R = 14, SPEED = 175, HPMAX = 100;
 var BOLT = { speed: 520, life: 0.85, dmg: 18, cd: 0.5, r: 5 };
-var PICKUP = { first: 3, every: 4.5, max: 14, r: 15 };   // power orbs on the floor (seconds into the fight)
+var PICKUP = { first: 1, every: 2, life: 7, max: 70, r: 16 };   // about 3 on the floor at a time; each fades after 'life' s   // power orbs on the floor (seconds into the fight)
 var LOB = { meteor: 1, quake: 1, hole: 1 };
 var BOMB = { cd: 6, fly: 0.65, rad: 62, dmg: 40, maxD: 260, minD: 50 };
 var DASH = { cd: 3.5, dur: 0.18, mult: 3.4 };
@@ -39,7 +39,7 @@ var STR = {
   draw: 'Nobody survived!', out: 'Out until the next round', alone: 'Everyone else left', results: 'Results', winner: 'Winner', wins: 'wins', kills: 'kills',
   boost: 'Dash', shield: 'Shield', bomb: 'Bomb', storm: 'storm', stormClosing: 'Storm closing!', youWon: 'You won!',
   rarity0: 'Common', rarity1: 'Rare', rarity2: 'Epic',
-  next: 'Next shot: {p}', hintKeys: 'WASD to move \u00b7 mouse to aim \u00b7 click to cast \u00b7 Shift dash \u00b7 Q shield \u00b7 grab glowing orbs for a power shot', hintTouch: 'Left thumb moves \u00b7 drag the fire button to aim, tap it to auto-aim',
+  next: 'Next shot: {p}', hintKeys: 'WASD to move \u00b7 mouse to aim \u00b7 click to cast \u00b7 grab glowing orbs for a power shot', hintTouch: 'Left thumb moves \u00b7 drag the fire button to aim, tap it to auto-aim',
   p_fire: 'Fire Trail', d_fire: 'Spells leave burning fire on the floor', p_bounce: 'Bouncing Orbs', d_bounce: 'Spells bounce off walls', p_frost: 'Frost', d_frost: 'Hits slow the enemy down', p_poison: 'Poison', d_poison: 'Hits poison the enemy',
   p_leap: 'Sky Dash', d_leap: 'Dash jumps through the air, over walls and spells', p_split: 'Split Shot', d_split: 'Spells burst into shards', p_quake: 'Earthquake', d_quake: 'Bombs crack the ground and slow enemies', p_chain: 'Chain Lightning', d_chain: 'Hits jump to nearby enemies',
   p_meteor: 'Meteor', d_meteor: 'Giant bombs that leave a sea of fire', p_barrage: 'Arcane Barrage', d_barrage: '5 spells per cast', p_homing: 'Seeker Magic', d_homing: 'Spells hunt enemies down, +25% damage', p_hole: 'Black Hole', d_hole: 'Bombs pull everyone in, then blow up'
@@ -183,7 +183,7 @@ var CSS = '.wz-root{position:absolute;inset:0;overflow:hidden;background:#15111f
   '.wz-b svg{width:22px;height:22px;position:relative}.wz-b span{position:relative}.wz-b kbd{position:relative;font:inherit;font-size:9px;opacity:.6}' +
   '.wz-b .cd{position:absolute;inset:0;background:conic-gradient(rgba(10,6,20,.78) var(--p,0%),transparent 0)}.wz-b.off{opacity:.75}' +
   '.wz-fire{right:0;bottom:0;width:92px;height:92px;background:radial-gradient(circle at 40% 35%,rgba(255,170,90,.55),rgba(140,60,255,.55));border-color:rgba(255,220,180,.7)}.wz-fire svg{width:36px;height:36px}' +
-  '.wz-boost{right:98px;bottom:0;width:58px;height:58px}.wz-shield{right:84px;bottom:80px;width:58px;height:58px}.wz-bomb{display:none!important}' +
+  '.wz-boost{right:98px;bottom:0;width:58px;height:58px}.wz-shield{right:84px;bottom:80px;width:58px;height:58px}.wz-bomb,.wz-boost,.wz-shield{display:none!important}' +
   '.wz-root.desk .wz-stick{display:none}.wz-root.desk .wz-btns{bottom:calc(10px + env(safe-area-inset-bottom,0px));right:12px;width:auto;height:auto;display:flex;gap:8px}.wz-root.desk .wz-b{position:static;width:54px;height:54px}.wz-root.desk .wz-fire{display:none}' +
   '.wz-root.touch .wz-stick{display:block}.wz-root.touch .wz-b kbd{display:none}.wz-root.touch .wz-hp{bottom:calc(180px + env(safe-area-inset-bottom,0px));width:150px;height:14px}.wz-root.touch .wz-hp span{line-height:11px;font-size:10px}.wz-root.touch .wz-mine{bottom:calc(198px + env(safe-area-inset-bottom,0px))}.wz-root.touch .wz-feed{bottom:auto;top:calc(var(--maptop,140px) + 6px)}' +
   '.wz-root.watch .wz-btns,.wz-root.watch .wz-stick,.wz-root.watch .wz-hp,.wz-root.watch .wz-mine{display:none}' +
@@ -386,7 +386,7 @@ function start(o) {
   // keys by physical position (e.code), so WASD works on any keyboard language (Hebrew included); all keys are let go when the window loses focus
   var CODEK = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyQ: 'q', KeyE: 'e', KeyF: 'f', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', ArrowLeft: 'arrowleft', ArrowRight: 'arrowright', Space: ' ', ShiftLeft: 'shift', ShiftRight: 'shift' };
   function keyOf(e) { return CODEK[e.code] || (e.key || '').toLowerCase(); }
-  function kd(e) { var k = keyOf(e); if (k === ' ' || k.indexOf('arrow') === 0) e.preventDefault(); if (e.repeat && keys[k]) return; keys[k] = true; if (k === 'shift' || k === ' ') act('boost'); else if (k === 'q') act('shield'); }
+  function kd(e) { var k = keyOf(e); if (k === ' ' || k.indexOf('arrow') === 0) e.preventDefault(); if (e.repeat && keys[k]) return; keys[k] = true; }
   function ku(e) { keys[keyOf(e)] = false; if (!e.shiftKey) keys.shift = false; }
   function releaseAll() { keys = {}; mouse.down = false; }
   function visRel() { if (document.hidden) releaseAll(); }
@@ -460,7 +460,7 @@ function start(o) {
   function fire(w, a) {
     if (!w.alive || !fighting() || w.air) return; var t = ft(); if (t < w.cdBolt) return;
     var pid = w.hold; w.cdBolt = t + BOLT.cd * (pid ? 1.6 : 1); w.a = a;
-    if (pid) { w.hold = null; w.P = emptyP(); }
+    if (pid) { w.hold = null; w.P = emptyP(); burst(w.x, w.y - 6, PCOL[pid] || '#fff', 18); if (w === me) shake = Math.max(shake, 5); }
     if (pid && LOB[pid]) {
       var tx, ty;
       if (w === me && !touch && mouse.has) { var wp = toWorld(mouse.x, mouse.y); tx = wp.x; ty = wp.y; }
@@ -486,24 +486,24 @@ function start(o) {
   function spawnShot(w, kind, x, y, a, d, age, P) {
     P = P || emptyP(); var col = COLORS[w.idx % COLORS.length];
     if (kind === 1) {
-      var s1 = { kind: 1, owner: w.uid, P: P, col: col, x: x, y: y, sx: x, sy: y, a: a, d: d, age: 0, fly: BOMB.fly * (P.meteor ? 0.8 : 1), rad: BOMB.rad * (1 + 0.6 * P.meteor + 0.2 * P.quake), dmg: BOMB.dmg * (1 + 0.6 * P.meteor + 0.1 * P.quake + 0.2 * P.hole), done: false };
+      var s1 = { kind: 1, owner: w.uid, P: P, col: col, x: x, y: y, sx: x, sy: y, a: a, d: d, age: 0, fly: BOMB.fly * (P.meteor ? 0.8 : 1), rad: BOMB.rad * (1 + 0.9 * P.meteor + 0.4 * P.quake + 0.2 * P.hole), dmg: BOMB.dmg * (1 + 0.9 * P.meteor + 0.4 * P.quake + 0.4 * P.hole), done: false };
       shots.push(s1); if (age > 0) stepShot(s1, Math.min(age, 0.3)); return;
     }
-    var isPow = POWERS.some(function (q) { return P[q.id]; }), n = 1 + 4 * P.barrage, spread = 0.15;
+    var isPow = POWERS.some(function (q) { return P[q.id]; }), n = 1 + 6 * P.barrage, spread = 0.13;
     for (var i = 0; i < n; i++) {
       var aa = a + (i - (n - 1) / 2) * spread;
-      var s = { kind: 0, owner: w.uid, P: P, col: boltCol(P, col), x: x, y: y, vx: Math.cos(aa) * BOLT.speed, vy: Math.sin(aa) * BOLT.speed, age: 0, done: false, trail: [], r: BOLT.r * (isPow ? 1.7 : 1), dmg: BOLT.dmg * (isPow ? (P.barrage ? 1 : 1.6) : 1), bounce: 5 * P.bounce, homing: P.homing, life: BOLT.life * (P.bounce ? 3 : P.homing ? 1.8 : 1) };
+      var s = { kind: 0, owner: w.uid, P: P, col: boltCol(P, col), x: x, y: y, vx: Math.cos(aa) * BOLT.speed, vy: Math.sin(aa) * BOLT.speed, age: 0, done: false, trail: [], r: BOLT.r * (isPow ? 2.2 : 1), dmg: BOLT.dmg * (isPow ? (P.barrage ? 1.5 : 2.2) : 1), bounce: 7 * P.bounce, homing: P.homing, life: BOLT.life * (P.bounce ? 3 : P.homing ? 1.8 : 1) };
       shots.push(s); if (age > 0) stepShot(s, Math.min(age, 0.3));
     }
   }
   // a bolt is over: fire puddle, split shards
   function boltEnd(s, hitWall) {
     var P = s.P;
-    if (P.fire && !s.child) zones.push({ kind: 'fire', x: s.x, y: s.y, r: 34, t0: ft(), life: 3.5, dps: 18, owner: s.owner });
+    if (P.fire && !s.child) zones.push({ kind: 'fire', x: s.x, y: s.y, r: 48, t0: ft(), life: 5, dps: 26, owner: s.owner });
     if (P.split && !s.child) {
-      var base = Math.atan2(s.vy, s.vx) + (hitWall ? Math.PI : 0), m = 1 + 2 * P.split + (P.split ? 1 : 0);
-      for (var i = 0; i < m; i++) { var aa = base + (i - (m - 1) / 2) * 0.5, px = s.x - s.vx * 0.012, py = s.y - s.vy * 0.012;
-        shots.push({ kind: 0, child: true, owner: s.owner, P: P, col: '#D98CFF', x: px, y: py, vx: Math.cos(aa) * BOLT.speed * 0.8, vy: Math.sin(aa) * BOLT.speed * 0.8, age: 0, done: false, trail: [], r: 3.2, dmg: 11, bounce: 0, homing: 0, life: 0.34 }); }
+      var base = Math.atan2(s.vy, s.vx) + (hitWall ? Math.PI : 0), m = 8 * P.split;
+      for (var i = 0; i < m; i++) { var aa = base + i * Math.PI * 2 / m, px = s.x - s.vx * 0.012, py = s.y - s.vy * 0.012;
+        shots.push({ kind: 0, child: true, owner: s.owner, P: P, col: '#D98CFF', x: px, y: py, vx: Math.cos(aa) * BOLT.speed * 0.8, vy: Math.sin(aa) * BOLT.speed * 0.8, age: 0, done: false, trail: [], r: 4, dmg: 16, bounce: 0, homing: 0, life: 0.45 }); }
     }
   }
   function onHit(s, w) {   // every device: a bolt hit wizard w (damage only where w is local)
@@ -511,11 +511,11 @@ function start(o) {
     if (w.local) hurt(w, s.dmg, s.owner, s);
     if (P.chain && !s.child) {
       var from = w, done = [w.uid, s.owner];
-      for (var j = 0; j < P.chain + 2; j++) {
-        var nx = null, bd = 175; list.forEach(function (o2) { if (done.indexOf(o2.uid) >= 0 || !o2.alive || o2.left) return; var d = hyp(o2.rx - from.rx, o2.ry - from.ry); if (d < bd) { bd = d; nx = o2; } });
+      for (var j = 0; j < P.chain + 4; j++) {
+        var nx = null, bd = 240; list.forEach(function (o2) { if (done.indexOf(o2.uid) >= 0 || !o2.alive || o2.left) return; var d = hyp(o2.rx - from.rx, o2.ry - from.ry); if (d < bd) { bd = d; nx = o2; } });
         if (!nx) break; done.push(nx.uid);
         fx.push({ bolt: true, x: from.rx, y: from.ry - 8, x2: nx.rx, y2: nx.ry - 8, t: 0, life: 0.25, col: '#FFE45C' });
-        if (nx.local) hurt(nx, 14, s.owner, null);
+        if (nx.local) hurt(nx, 26, s.owner, null);
         from = nx;
       }
     }
@@ -558,8 +558,8 @@ function start(o) {
     if (!w.alive || !fighting() || w.air) return; var t = ft();
     if (t < w.shieldUntil || t < w.protUntil) { burst(w.x, w.y - 6, '#9EE8FF', 6); return; }
     w.hp -= dmg; if (by !== 'storm') { w.lastBy = by; w.lastAt = t; }
-    if (s && s.P.frost) { w.slowUntil = t + 2.5; w.slowK = Math.max(w.slowK || 0, 0.7); }
-    if (s && s.P.poison) { w.poisonUntil = t + 4; w.poisonDps = 9; w.poisonBy = by; }
+    if (s && s.P.frost) { w.slowUntil = t + 3.5; w.slowK = Math.max(w.slowK || 0, 0.85); }
+    if (s && s.P.poison) { w.poisonUntil = t + 5; w.poisonDps = 14; w.poisonBy = by; }
     w.flash = 0.12;
     if (w === me) { shake = Math.max(shake, 4); try { if (navigator.vibrate && touch && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(18); } catch (e) {} }
     if (w.hp <= 0) die(w, by === 'storm' ? (t - w.lastAt < 6 ? w.lastBy : '') : by);
@@ -661,7 +661,7 @@ function start(o) {
       orbs.push({ i: i, x: tx * T + T / 2, y: ty * T + T / 2, t: PICKUP.first + i * PICKUP.every, pid: pool[Math.floor(r() * pool.length)] });
     }
   }
-  function orbLive(o) { return fighting() && ft() >= o.t && !claims[curN + '_' + o.i]; }
+  function orbLive(o) { var t = ft(); return fighting() && t >= o.t && t < o.t + PICKUP.life && !claims[curN + '_' + o.i]; }
   function nearestOrb(w, maxD) { var b = null, bd = maxD; orbs.forEach(function (o) { if (!orbLive(o)) return; var d = hyp(o.x - w.x, o.y - w.y); if (d < bd) { bd = d; b = o; } }); return b; }
   function tryClaims() {
     list.forEach(function (w) {
@@ -683,7 +683,7 @@ function start(o) {
   function drawOrbs(tnow) {
     orbs.forEach(function (o) {
       if (!orbLive(o)) return;
-      var age = ft() - o.t, k = clamp(age / 0.4, 0, 1), rar = POWERS[pIndex(o.pid)].r, bob = Math.sin(tnow * 3 + o.i) * 2.5, col = PCOL[o.pid];
+      var age = ft() - o.t, k = clamp(Math.min(age / 0.4, (PICKUP.life - age) / 0.8), 0, 1), rar = POWERS[pIndex(o.pid)].r, bob = Math.sin(tnow * 3 + o.i) * 2.5, col = PCOL[o.pid];
       ctx.save(); ctx.globalAlpha = k;
       var g = ctx.createRadialGradient(o.x, o.y + 6, 0, o.x, o.y + 6, 26); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = k * 0.55; ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(o.x, o.y + 8, 26, 11, 0, 0, 7); ctx.fill();
       ctx.globalAlpha = k; ctx.strokeStyle = RARITY_COL[rar]; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.lineDashOffset = -tnow * 20; ctx.beginPath(); ctx.ellipse(o.x, o.y + 8, 17, 6.5, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);
@@ -742,7 +742,6 @@ function start(o) {
       mvx = Math.cos(a + Math.PI / 2) * ai.strafe + (d > 220 ? Math.cos(a) : d < 110 ? -Math.cos(a) : 0); mvy = Math.sin(a + Math.PI / 2) * ai.strafe + (d > 220 ? Math.sin(a) : d < 110 ? -Math.sin(a) : 0);
       if (t > ai.fireAt) { fire(w, w.a); ai.fireAt = t + 0.4 + Math.random() * 0.45; }
       if (w.P.leap && t >= w.cdDash && d < 120 && Math.random() < 0.02) { w.dx = Math.cos(a + 1.6); w.dy = Math.sin(a + 1.6); w.leap = true; w.dashUntil = t + 0.45; w.cdDash = t + dashCd(w.P); }
-      if (w.hp < 40 && t >= w.cdShield && Math.random() < 0.03) { w.shieldUntil = t + SHIELD.dur; w.cdShield = t + SHIELD.cd; }
     } else if (ai.path && ai.pi < ai.path.length) { var p = ai.path[ai.pi], px = p[0] * T + T / 2, py = p[1] * T + T / 2; if (hyp(px - w.x, py - w.y) < 10) ai.pi++; mvx = px - w.x; mvy = py - w.y; w.a = Math.atan2(mvy, mvx); }
     var m = hyp(mvx, mvy); if (m > 0) { mvx /= m; mvy /= m; }
     return [mvx, mvy];
