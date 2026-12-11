@@ -9668,7 +9668,7 @@ function bballWatch(g){
 // Lobby, status and result live in games/current like every room game. There is no server judge: every phone counts kills from the same death
 // records and round ends (e/<n>). Rounds go on until only one player is left in the match; then the host writes games/current/wizResult +
 // status 'finished'. Unranked: no points.
-var WIZ_MAX_PLAYERS=8, WIZ_V=252;
+var WIZ_MAX_PLAYERS=8, WIZ_V=253;
 var _wizStartP=null, _wizLoadP=null, _wiz=null, _wizLaunching=null, _wizDone=null, _wizStartBusy=false, _wizRetries=0, _wizFinBusy=null;
 function wizLoad(){
   if(_wizLoadP) return _wizLoadP;

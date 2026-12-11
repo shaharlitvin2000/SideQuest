@@ -559,9 +559,11 @@ function start(o) {
     if (e.target.closest && e.target.closest('.wz-card')) return;
     if (e.pointerType === 'mouse') { if (btn) { act(btn.getAttribute('data-k')); e.preventDefault(); return; } mouse.x = px; mouse.y = py; mouse.has = true; if (e.button === 0) mouse.down = true; return; }
     e.preventDefault();
+    try { rootEl.setPointerCapture(e.pointerId); } catch (_) {}   // keep this finger's moves even if the thing under it is redrawn
     if (btn) { var k = btn.getAttribute('data-k'); if (k === 'fire') { aimT.id = e.pointerId; aimT.ox = px; aimT.oy = py; aimT.dx = aimT.dy = 0; aimT.at = Date.now(); aimT.moved = false; } else act(k); return; }
-    if (px < cw * 0.55 && stick.id === null) { stick.id = e.pointerId; stick.ox = px; stick.oy = py; stick.dx = stick.dy = 0; elStick.style.left = (px - 62) + 'px'; elStick.style.top = (py - 62) + 'px'; elStick.style.bottom = 'auto'; }
+    if (px < cw * 0.55 && e.pointerId !== aimT.id) { stick.id = e.pointerId; stick.ox = px; stick.oy = py; stick.dx = stick.dy = 0; elStick.style.left = (px - 62) + 'px'; elStick.style.top = (py - 62) + 'px'; elStick.style.bottom = 'auto'; }
   }
+  // a new left-side touch always takes the stick, so a lost finger can't freeze movement
   function pm(e) {
     var r = rootEl.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
     if (e.pointerType === 'mouse') { mouse.x = px; mouse.y = py; mouse.has = true; if (!(e.buttons & 1)) mouse.down = false; return; }
@@ -619,16 +621,21 @@ function start(o) {
   function pIndex(id) { for (var i = 0; i < POWERS.length; i++) if (POWERS[i].id === id) return i; return -1; }
   function oneP(id) { var P = emptyP(); if (id) P[id] = 1; return P; }
   // a cast: a plain bolt, or, when holding a power, that power's one shot (then the hand is free again)
+  function lobTarget(w, a) {   // where a thrown power ball will land (the same rule for casting and for the preview)
+    var tx, ty;
+    if (w === me && !touch && mouse.has) { var wp = toWorld(mouse.x, mouse.y); tx = wp.x; ty = wp.y; }
+    else if (w === me && touch && aimT.id !== null && aimT.moved) { var dd = clamp(hyp(aimT.dx, aimT.dy) * 3.2, BOMB.minD, BOMB.maxD); tx = w.x + Math.cos(a) * dd; ty = w.y + Math.sin(a) * dd; }
+    else { var e = nearestEnemy(w, BOMB.maxD + 80, false); if (e) { tx = e.rx; ty = e.ry; } else { tx = w.x + Math.cos(a) * 180; ty = w.y + Math.sin(a) * 180; } }
+    var ba = Math.atan2(ty - w.y, tx - w.x), bd = clamp(hyp(tx - w.x, ty - w.y), BOMB.minD, BOMB.maxD);
+    return { a: ba, d: bd, x: w.x + Math.cos(ba) * bd, y: w.y - 6 + Math.sin(ba) * bd };
+  }
   function fire(w, a) {
     if (!w.alive || !fighting() || w.air) return; var t = ft(); if (t < w.cdBolt) return;
     var pid = w.hold; w.cdBolt = t + BOLT.cd * (pid ? 1.6 : 1); w.a = a;
     if (pid) { w.hold = null; w.P = emptyP(); burst(w.x, w.y - 6, PCOL[pid] || '#fff', 18); if (w === me) shake = Math.max(shake, 5); }
     if (w === me) snd(pid ? 'power' : 'pew');
     if (pid && LOB[pid]) {
-      var tx, ty;
-      if (w === me && !touch && mouse.has) { var wp = toWorld(mouse.x, mouse.y); tx = wp.x; ty = wp.y; }
-      else { var e = nearestEnemy(w, BOMB.maxD + 80, false); if (e) { tx = e.rx; ty = e.ry; } else { tx = w.x + Math.cos(a) * 180; ty = w.y + Math.sin(a) * 180; } }
-      var ba = Math.atan2(ty - w.y, tx - w.x), bd = clamp(hyp(tx - w.x, ty - w.y), BOMB.minD, BOMB.maxD);
+      var lt = lobTarget(w, a), ba = lt.a, bd = lt.d;
       spawnShot(w, 1, w.x, w.y - 6, ba, bd, 0, oneP(pid));
       if (w === me && net) net.shot({ k: ++w.sseq, x: w.x, y: w.y - 6, a: ba, t: 1, d: bd, p: pIndex(pid) });
       return;
@@ -674,7 +681,7 @@ function start(o) {
   function onHit(s, w) {   // every device: a bolt hit wizard w (damage only where w is local)
     var P = s.P;
     snd(w === me ? 'ouch' : 'hit', w === me ? 1 : 0.6);
-    w.flash = 0.12; w.hitT = 0.16; dmgText(w.rx, w.ry - 34, s.dmg, s.r > BOLT.r * 1.5);
+    w.flash = 0.12; w.hitT = 0.16; if (w.local) dmgText(w.rx, w.ry - 34, s.dmg, s.r > BOLT.r * 1.5);
     fx.push({ pow: true, x: s.x, y: s.y, t: 0, life: 0.16, r: s.r > BOLT.r * 1.5 ? 16 : 11, col: s.col });
     if (w.local) hurt(w, s.dmg, s.owner, s);
     if (P.chain && !s.child) {
@@ -683,11 +690,12 @@ function start(o) {
         var nx = null, bd = 240; list.forEach(function (o2) { if (done.indexOf(o2.uid) >= 0 || !o2.alive || o2.left) return; var d = hyp(o2.rx - from.rx, o2.ry - from.ry); if (d < bd) { bd = d; nx = o2; } });
         if (!nx) break; done.push(nx.uid);
         fx.push({ bolt: true, x: from.rx, y: from.ry - 8, x2: nx.rx, y2: nx.ry - 8, t: 0, life: 0.25, col: '#FFE45C' });
-        if (nx.local) hurt(nx, 26, s.owner, null); dmgText(nx.rx, nx.ry - 34, 26, false); nx.hitT = 0.16;
+        if (nx.local) { hurt(nx, 26, s.owner, null); dmgText(nx.rx, nx.ry - 34, 26, false); } nx.hitT = 0.16;
         from = nx;
       }
     }
   }
+  function pastPos(w, ms) { var h = w.hist, t = Date.now() - ms; if (!h || !h.length) return null; for (var i = h.length - 1; i >= 0; i--) if (h[i].t <= t) return h[i]; return h[0]; }
   function stepShot(s, dt) {
     if (s.done) return;
     if (s.kind === 1) { s.age += dt; var k = Math.min(1, s.age / s.fly); s.x = s.sx + Math.cos(s.a) * s.d * k; s.y = s.sy + Math.sin(s.a) * s.d * k; s.h = Math.sin(k * Math.PI) * (36 + s.d * 0.16) * (s.P.meteor ? 2.2 : 1); if (k >= 1) { s.done = true; land(s); } return; }
@@ -705,7 +713,8 @@ function start(o) {
       s.x = nx; s.y = ny;
       for (var j = 0; j < list.length; j++) {
         var w = list[j]; if ((w.uid === s.owner && !s.bounced) || !w.alive || w.left || w.air) continue;   // a spell that bounced off a wall can hit its own caster
-        if (hyp(s.x - w.rx, s.y - (w.ry - 6)) < R + s.r) { s.done = true; poof(s.x, s.y, s.col, 12); onHit(s, w); boltEnd(s, false); break; }
+        var past = (w === me && s.owner !== w.uid) ? pastPos(w, 190) : null;
+        if (hyp(s.x - w.rx, s.y - (w.ry - 6)) < R + s.r || (past && hyp(s.x - past.x, s.y - (past.y - 6)) < R + s.r)) { s.done = true; poof(s.x, s.y, s.col, 12); onHit(s, w); boltEnd(s, false); break; }
       }
     }
     if (s.trail) { s.trail.push(s.x, s.y); if (s.trail.length > 12) s.trail.splice(0, 2); }
@@ -868,10 +877,12 @@ function start(o) {
     net.on('pose', function (e) {
       var w = W[e.uid], v = e.v; if (!w || w.local || !v) return;
       w.buf.push({ t: typeof v.at === 'number' ? v.at : now(), x: v.x, y: v.y, a: v.a }); if (w.buf.length > 12) w.buf.shift();
+      if (typeof v.hp === 'number' && v.hp < w.hp - 0.5 && w.alive && fighting()) dmgText(w.rx, w.ry - 34, w.hp - v.hp, w.hp - v.hp > 25);
       w.poseAt = Date.now(); w.hp = v.hp; w.shield = !!(v.f & 2); w.prot = !!(v.f & 4); w.air = !!(v.f & 8); if (typeof v.sk === 'number') w.skin = skinAt(v.sk);
     });
     net.on('shot', function (e) {
-      var w = W[e.uid], v = e.v; if (!w || w.local || !fighting() || !w.alive) return;
+      var w = W[e.uid], v = e.v; if (!w || w.local || !w.alive) return;
+      if (!fighting()) { if (curN >= 0 && phase(curN, now()) === 'count') early.push(e); return; }
       var age = Math.max(0, (now() - (typeof v.at === 'number' ? v.at : now())) / 1000); if (age > 1) return;
       var pid = typeof v.p === 'number' && POWERS[v.p] ? POWERS[v.p].id : null; if (pid) { w.hold = null; }
       spawnShot(w, v.t === 1 ? 1 : 0, v.x, v.y, v.a, v.d || 0, age, oneP(pid));
@@ -881,6 +892,7 @@ function start(o) {
     net.on('end', function (e) { onEnd(e.n, e.w, typeof e.at === 'number' ? e.at : now()); });
     net.on('leave', function (e) { var w = W[e.uid]; if (w) { w.left = true; w.alive = false; renderBoard(); } });
   }
+  var early = [];   // spells that arrived a moment before this device's round started
   var lastPose = 0;
   function sendPose(force) {
     if (!net || !me) return; var n = Date.now(), gap = fighting() ? 100 : 1000; if (!force && n - lastPose < gap) return; lastPose = n;
@@ -981,6 +993,8 @@ function start(o) {
     var nw = now(), n = Math.max(0, roundOf(nw));
     if (n !== curN) enterRound(n);
     var ph = phase(curN, nw), live = ph === 'fight' && !sessionOver;
+    if (live && early.length) { var eq = early; early = []; eq.forEach(function (e) { var w = W[e.uid], v = e.v; if (!w || !w.alive) return; var age = Math.max(0, Math.min(0.3, (now() - (typeof v.at === 'number' ? v.at : now())) / 1000)); var pid = typeof v.p === 'number' && POWERS[v.p] ? POWERS[v.p].id : null; if (pid) w.hold = null; spawnShot(w, v.t === 1 ? 1 : 0, v.x, v.y, v.a, v.d || 0, age, oneP(pid)); }); }
+    if (!live && ph !== 'count') early = [];
     list.forEach(function (w) {
       if (!w.local || !w.alive || w.left) return;
       var mv = [0, 0];
@@ -1000,6 +1014,7 @@ function start(o) {
       else { w.x += mv[0] * sp * dt; w.y += mv[1] * sp * dt; }
       if (w.air) { w.x = clamp(w.x, T + R, MW - T - R); w.y = clamp(w.y, T + R, MH - T - R); } else collide(w);
       if (wasAir && !w.air) { poof(w.x, w.y + 8, '#E8E0FF', 10); shake = Math.max(shake, w === me ? 3 : 0); }
+      if (w === me) { (w.hist = w.hist || []).push({ t: Date.now(), x: w.x, y: w.y }); if (w.hist.length > 40) w.hist.shift(); }
       w.moving = hyp(mv[0], mv[1]) > 0.1; w.rx = w.x; w.ry = w.y; w.ra = w.a; w.shield = t < w.shieldUntil; w.prot = t < w.protUntil;
       if (live && hyp(w.x - MW / 2, w.y - MH / 2) > stormR(t)) { w.stormAcc = (w.stormAcc || 0) + (t > STORM.end ? STORM.dps2 : STORM.dps) * dt; if (w.stormAcc >= 2) { var d = w.stormAcc; w.stormAcc = 0; hurt(w, d, 'storm'); } }
     });
@@ -1010,8 +1025,9 @@ function start(o) {
       if (ph !== 'fight' || !w.buf.length) { var sp2 = map.spawns[(w.idx + curN) % map.spawns.length]; if (ph !== 'fight' && ph !== 'over') { w.rx = sp2.x; w.ry = sp2.y; w.ra = Math.atan2(MH / 2 - sp2.y, MW / 2 - sp2.x); } return; }
       var b2 = w.buf, i = b2.length - 1; while (i > 0 && b2[i - 1].t > rt) i--;
       var p1 = b2[i], p0 = i > 0 ? b2[i - 1] : p1, k = p1.t > p0.t ? clamp((rt - p0.t) / (p1.t - p0.t), 0, 1) : 1;
-      if (rt >= p1.t) { p0 = p1; k = 1; }
-      var nx = p0.x + (p1.x - p0.x) * k, ny = p0.y + (p1.y - p0.y) * k;
+      var nx, ny;
+      if (rt >= p1.t) { var pv = b2.length > 1 ? b2[b2.length - 2] : p1, ex = Math.min(rt - p1.t, 160), dtp = Math.max(1, p1.t - pv.t); nx = p1.x + (p1.x - pv.x) / dtp * ex; ny = p1.y + (p1.y - pv.y) / dtp * ex; if (wallAtP(nx, ny + 6)) { nx = p1.x; ny = p1.y; } p0 = p1; k = 1; }
+      else { nx = p0.x + (p1.x - p0.x) * k; ny = p0.y + (p1.y - p0.y) * k; }
       w.moving = hyp(nx - w.rx, ny - w.ry) > 0.3; w.rx = nx; w.ry = ny;
       var da = p1.a - p0.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; w.ra = p0.a + da * k;
     });
@@ -1079,7 +1095,24 @@ function start(o) {
       else { ctx.globalAlpha = k2; if (f.rot === undefined) f.rot = Math.random() * 6; var ds = f.s * k2 + 0.8, dc = Math.cos(f.rot + f.t * 8), dsn = Math.sin(f.rot + f.t * 8); ctx.fillStyle = f.col; ctx.beginPath(); ctx.moveTo(f.x + dc * ds * 1.6, f.y + dsn * ds * 1.6); ctx.lineTo(f.x - dsn * ds * 0.7, f.y + dc * ds * 0.7); ctx.lineTo(f.x - dc * ds * 1.6, f.y - dsn * ds * 1.6); ctx.lineTo(f.x + dsn * ds * 0.7, f.y - dc * ds * 0.7); ctx.closePath(); ctx.fill(); if (ds > 2.2) { ctx.strokeStyle = '#1D1A16'; ctx.lineWidth = 1.1; ctx.stroke(); } }
     });
     ctx.restore(); ctx.globalAlpha = 1;
-    if (me && me.alive && ph === 'fight' && (!touch || (aimT.id !== null && aimT.moved))) { ctx.save(); ctx.strokeStyle = 'rgba(29,26,22,.4)'; ctx.lineWidth = 2.5; ctx.setLineDash([4, 7]); ctx.beginPath(); ctx.moveTo(me.x + Math.cos(me.a) * 22, me.y - 6 + Math.sin(me.a) * 22); ctx.lineTo(me.x + Math.cos(me.a) * 100, me.y - 6 + Math.sin(me.a) * 100); ctx.stroke(); ctx.restore(); }
+    if (me && me.alive && ph === 'fight' && (!touch || (aimT.id !== null && aimT.moved))) {
+      ctx.save(); ctx.strokeStyle = 'rgba(29,26,22,.45)'; ctx.lineWidth = 2.5; ctx.setLineDash([4, 7]); ctx.lineCap = 'round';
+      if (me.hold && LOB[me.hold]) {
+        // a thrown power ball: a dotted arc to where it lands, and the blast area drawn on the floor
+        var L = lobTarget(me, me.a), P1 = oneP(me.hold), rad = BOMB.rad * (1 + 0.9 * P1.meteor + 0.4 * P1.quake + 0.2 * P1.hole), sx0 = me.x, sy0 = me.y - 6, hh = 36 + L.d * 0.16;
+        ctx.beginPath(); ctx.moveTo(sx0, sy0); for (var q = 1; q <= 16; q++) { var u = q / 16; ctx.lineTo(sx0 + (L.x - sx0) * u, sy0 + (L.y - sy0) * u - Math.sin(u * Math.PI) * hh); } ctx.stroke();
+        ctx.setLineDash([7, 6]); ctx.lineDashOffset = -tnow * 30; ctx.fillStyle = 'rgba(255,90,54,.16)'; ctx.strokeStyle = PCOL[me.hold] || '#FF5A36'; ctx.lineWidth = 3;
+        ctx.beginPath(); wEll(ctx, L.x, L.y + 6, rad, rad * 0.8, 0); ctx.fill(); ctx.stroke();
+        ctx.setLineDash([]); ctx.strokeStyle = '#1D1A16'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(L.x - 7, L.y + 1); ctx.lineTo(L.x + 7, L.y + 11); ctx.moveTo(L.x + 7, L.y + 1); ctx.lineTo(L.x - 7, L.y + 11); ctx.stroke();
+      } else if (me.hold === 'bounce') {
+        // a bouncing spell: show its path off the walls
+        var bx = me.x + Math.cos(me.a) * 18, by = me.y - 6 + Math.sin(me.a) * 18, vx = Math.cos(me.a), vy = Math.sin(me.a), left = 520, bn = 0;
+        ctx.beginPath(); ctx.moveTo(bx, by);
+        while (left > 0 && bn < 4) { var nx2 = bx + vx * 6, ny2 = by + vy * 6; if (wallAtP(nx2, ny2 + 6)) { var hx = wallAtP(nx2, by + 6), hy = wallAtP(bx, ny2 + 6); if (hx) vx = -vx; if (hy) vy = -vy; if (!hx && !hy) { vx = -vx; vy = -vy; } bn++; ctx.lineTo(bx, by); continue; } bx = nx2; by = ny2; left -= 6; }
+        ctx.lineTo(bx, by); ctx.strokeStyle = PCOL.bounce; ctx.lineWidth = 3; ctx.stroke();
+      } else { ctx.beginPath(); ctx.moveTo(me.x + Math.cos(me.a) * 22, me.y - 6 + Math.sin(me.a) * 22); ctx.lineTo(me.x + Math.cos(me.a) * 100, me.y - 6 + Math.sin(me.a) * 100); ctx.stroke(); }
+      ctx.restore();
+    }
     if (ph === 'fight' || ph === 'over') {
       var sr = stormR(ph === 'fight' ? ft() : fightT(curN, rounds[curN] ? rounds[curN].at : now()));
       if (sr < hyp(MW, MH) / 2 + 10) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, MW, MH); ctx.clip(); ctx.fillStyle = 'rgba(29,26,22,.30)'; ctx.beginPath(); ctx.rect(0, 0, MW, MH); wArc(ctx, MW / 2, MH / 2, Math.max(1, sr)); ctx.fill('evenodd'); ctx.strokeStyle = '#FF5A36'; ctx.lineWidth = 3; ctx.setLineDash([14, 8]); ctx.lineDashOffset = -tnow * 40; ctx.beginPath(); wArc(ctx, MW / 2, MH / 2, Math.max(1, sr)); ctx.stroke(); ctx.restore(); }
@@ -1115,7 +1148,7 @@ function start(o) {
       window.removeEventListener('pointermove', pm); window.removeEventListener('pointerup', pu); window.removeEventListener('pointercancel', pu);
       if (rootEl.parentNode) rootEl.parentNode.removeChild(rootEl);
     },
-    state: function () { return { round: curN, phase: curN >= 0 ? phase(curN, now()) : '', over: sessionOver, result: endRes, wizards: list.map(function (w) { return { uid: w.uid, wins: w.wins, kills: w.kills, hp: Math.round(w.hp), alive: w.alive, P: Object.keys(w.P).filter(function (k) { return w.P[k]; }).join(',') }; }) }; },
+    state: function () { return { round: curN, phase: curN >= 0 ? phase(curN, now()) : '', over: sessionOver, result: endRes, wizards: list.map(function (w) { return { uid: w.uid, x: Math.round(w.x), y: Math.round(w.y), hold: w.hold || '', slow: w.slowK || 0, wins: w.wins, kills: w.kills, hp: Math.round(w.hp), alive: w.alive, P: Object.keys(w.P).filter(function (k) { return w.P[k]; }).join(',') }; }) }; },
     ended: function () { return sessionOver; }
   };
 }
