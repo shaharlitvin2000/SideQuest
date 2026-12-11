@@ -346,7 +346,7 @@ function drawPotion(c, id, x, y, sc, now) {
   c.restore();
 }
 function drawWizard(c, w, now, isMe, P) {
-  var x = w.rx - Math.cos(w.ra) * 3 * (w.recoil || 0), y = w.ry - Math.sin(w.ra) * 2 * (w.recoil || 0), col = COLORS[w.idx % COLORS.length], a = w.ra, mv = w.moving, bob = mv ? Math.abs(Math.sin(now * 12 + w.idx)) * 2.2 : Math.sin(now * 3 + w.idx) * 0.5;
+  var x = w.rx, y = w.ry, col = COLORS[w.idx % COLORS.length], a = w.ra, mv = w.moving, bob = mv ? Math.abs(Math.sin(now * 12 + w.idx)) * 2.2 : Math.sin(now * 3 + w.idx) * 0.5;
   var face = Math.cos(a), S = 1.4, cy = y - 6 - bob;
   c.save();
   if (w.prot) c.globalAlpha = 0.55 + 0.35 * Math.sin(now * 20);
@@ -606,7 +606,7 @@ function start(o) {
     if (!w.alive || !fighting() || w.air) return; var t = ft(); if (t < w.cdBolt) return;
     var pid = w.hold; w.cdBolt = t + BOLT.cd * (pid ? 1.6 : 1); w.a = a;
     if (pid) { w.hold = null; w.P = emptyP(); burst(w.x, w.y - 6, PCOL[pid] || '#fff', 18); if (w === me) shake = Math.max(shake, 5); }
-    if (w === me) snd(pid ? 'power' : 'pew'); w.recoil = pid ? 1.6 : 1;
+    if (w === me) snd(pid ? 'power' : 'pew');
     if (pid && LOB[pid]) {
       var tx, ty;
       if (w === me && !touch && mouse.has) { var wp = toWorld(mouse.x, mouse.y); tx = wp.x; ty = wp.y; }
@@ -657,7 +657,6 @@ function start(o) {
   function onHit(s, w) {   // every device: a bolt hit wizard w (damage only where w is local)
     var P = s.P;
     snd(w === me ? 'ouch' : 'hit', w === me ? 1 : 0.6);
-    if (s.owner === meUid && w !== me) shake = Math.max(shake, s.r > BOLT.r * 1.5 ? 4 : 2);
     w.flash = 0.12; w.hitT = 0.16; dmgText(w.rx, w.ry - 34, s.dmg, s.r > BOLT.r * 1.5);
     fx.push({ pow: true, x: s.x, y: s.y, t: 0, life: 0.16, r: s.r > BOLT.r * 1.5 ? 16 : 11, col: s.col });
     if (w.local) hurt(w, s.dmg, s.owner, s);
@@ -708,7 +707,6 @@ function start(o) {
   }
   function hurt(w, dmg, by, s) {
     if (!w.alive || !fighting() || w.air) return; var t = ft();
-    if (s && (s.vx || s.vy)) { var kv = hyp(s.vx, s.vy) || 1, kp = s.r > BOLT.r * 1.5 ? 330 : 190; w.kbx = s.vx / kv * kp; w.kby = s.vy / kv * kp; }
     if (t < w.shieldUntil || t < w.protUntil) { burst(w.x, w.y - 6, '#9EE8FF', 6); return; }
     w.hp -= dmg; if (by !== 'storm') { w.lastBy = by; w.lastAt = t; }
     if (s && s.P.frost) { w.slowUntil = t + 3.5; w.slowK = Math.max(w.slowK || 0, 0.85); }
@@ -983,7 +981,6 @@ function start(o) {
       var wasAir = w.air; w.air = t < w.dashUntil && w.leap;
       if (t < w.dashUntil) { var dm = w.leap ? 2.5 : DASH.mult; w.x += w.dx * SPEED * dm * dt; w.y += w.dy * SPEED * dm * dt; if (Math.random() < 0.6) fx.push({ x: w.x, y: w.y - 4, vx: 0, vy: 0, t: 0, life: 0.25, col: COLORS[w.idx % COLORS.length], s: 9, ghost: true }); }
       else { w.x += mv[0] * sp * dt; w.y += mv[1] * sp * dt; }
-      if (w.kbx || w.kby) { w.x += w.kbx * dt; w.y += w.kby * dt; var kd2 = Math.exp(-11 * dt); w.kbx *= kd2; w.kby *= kd2; if (Math.abs(w.kbx) + Math.abs(w.kby) < 6) w.kbx = w.kby = 0; }
       if (w.air) { w.x = clamp(w.x, T + R, MW - T - R); w.y = clamp(w.y, T + R, MH - T - R); } else collide(w);
       if (wasAir && !w.air) { poof(w.x, w.y + 8, '#E8E0FF', 10); shake = Math.max(shake, w === me ? 3 : 0); }
       w.moving = hyp(mv[0], mv[1]) > 0.1; w.rx = w.x; w.ry = w.y; w.ra = w.a; w.shield = t < w.shieldUntil; w.prot = t < w.protUntil;
@@ -1004,7 +1001,7 @@ function start(o) {
     shots.forEach(function (s) { stepShot(s, dt); }); shots = shots.filter(function (s) { return !s.done; });
     fx.forEach(function (f) { f.t += dt; if (f.ring || f.bolt || f.pow) return; if (f.conf) { f.vy += 420 * dt; f.vx *= 0.985; f.rot += f.vr * dt; f.x += f.vx * dt; f.y += f.vy * dt; return; } if (f.txt || f.spirit) { f.y += f.vy * dt; f.vy *= 0.965; return; } f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.9; f.vy *= 0.9; }); fx = fx.filter(function (f) { return f.t < f.life; });
     list.forEach(function (w) {
-      if (w.flash > 0) w.flash -= dt; if (w.hitT > 0) w.hitT -= dt; if (w.recoil > 0) w.recoil = Math.max(0, w.recoil - dt * 9);
+      if (w.flash > 0) w.flash -= dt; if (w.hitT > 0) w.hitT -= dt;
       // little dust puffs at the feet while walking
       if (w.alive && !w.left && w.moving && !w.air && Math.random() < dt * 9) fx.push({ x: w.rx + (Math.random() - 0.5) * 12, y: w.ry + 13, vx: (Math.random() - 0.5) * 30, vy: -14, t: 0, life: 0.4, col: 'rgba(255,255,255,.8)', s: 3.2, soft: true });
     });
