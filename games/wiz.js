@@ -231,7 +231,24 @@ function paintMap(map, k, seed) {
   }
   // floor: one colour with soft painted patches (no grid)
   c.fillStyle = A.floor; c.fillRect(0, 0, MW, MH);
-  for (var b = 0; b < 46; b++) { c.fillStyle = A.blot[b % 2]; c.globalAlpha = 0.55; c.beginPath(); wEll(c, dr() * MW, dr() * MH, 18 + dr() * 46, 12 + dr() * 30, dr() * 3); c.fill(); }
+  var b, bx, by;
+  if (A.deco === 'grass') {   // hundreds of little grass blades, two greens
+    for (b = 0; b < 420; b++) { bx = dr() * MW; by = dr() * MH; c.strokeStyle = A.blot[b % 2]; c.lineWidth = 1.6; c.beginPath(); c.moveTo(bx - 2, by + 3); c.quadraticCurveTo(bx - 2.5, by, bx - 4 + dr() * 2, by - 3); c.moveTo(bx + 1, by + 3); c.quadraticCurveTo(bx + 1.5, by - 1, bx + 3 + dr() * 2, by - 4); c.stroke(); }
+  } else if (A.deco === 'sand') {   // wind ripples across the dunes
+    for (b = 0; b < 46; b++) { bx = dr() * MW; by = dr() * MH; var ln = 40 + dr() * 70; c.strokeStyle = A.blot[b % 2]; c.lineWidth = 2.2; c.beginPath(); c.moveTo(bx, by); for (var u = 1; u <= 8; u++) c.quadraticCurveTo(bx + (u - 0.5) * ln / 8, by + (u % 2 ? -3 : 3), bx + u * ln / 8, by); c.stroke(); }
+  } else if (A.deco === 'snow') {   // drifting wind marks and little bird tracks
+    for (b = 0; b < 70; b++) { bx = dr() * MW; by = dr() * MH; c.strokeStyle = A.blot[0]; c.lineWidth = 2; c.beginPath(); c.moveTo(bx, by); c.quadraticCurveTo(bx + 10, by - 3, bx + 22 + dr() * 14, by - 1); c.stroke(); }
+    for (b = 0; b < 8; b++) { bx = 60 + dr() * (MW - 120); by = 60 + dr() * (MH - 120); var ta = dr() * 6; for (var st = 0; st < 5; st++) { var fx0 = bx + Math.cos(ta) * st * 11 + (st % 2 ? 3 : -3) * Math.sin(ta), fy0 = by + Math.sin(ta) * st * 11 - (st % 2 ? 3 : -3) * Math.cos(ta); c.strokeStyle = 'rgba(110,160,200,.45)'; c.lineWidth = 1.3; c.beginPath(); for (var cl = -1; cl <= 1; cl++) { c.moveTo(fx0, fy0); c.lineTo(fx0 + Math.cos(ta + cl * 0.6) * 4, fy0 + Math.sin(ta + cl * 0.6) * 4); } c.stroke(); } }
+  } else if (A.deco === 'rock') {   // old flagstones, each one a slightly crooked slab
+    for (var fy1 = 0; fy1 < GH; fy1 += 2) for (var fx1 = (fy1 / 2) % 2; fx1 < GW; fx1 += 2) {
+      var j = function () { return (dr() - 0.5) * 7; }, x0 = fx1 * T - T * 0.5 * ((fy1 / 2) % 2), y0 = fy1 * T;
+      c.fillStyle = dr() < 0.5 ? A.blot[0] : A.blot[1]; c.strokeStyle = 'rgba(29,26,22,.22)'; c.lineWidth = 1.8;
+      c.beginPath(); c.moveTo(x0 + 3 + j(), y0 + 3 + j()); c.lineTo(x0 + 2 * T - 3 + j(), y0 + 3 + j()); c.lineTo(x0 + 2 * T - 3 + j(), y0 + 2 * T - 3 + j()); c.lineTo(x0 + 3 + j(), y0 + 2 * T - 3 + j()); c.closePath(); c.fill(); c.stroke();
+    }
+  } else {   // wafer: a criss-cross of thin lines
+    c.strokeStyle = A.blot[0]; c.lineWidth = 2;
+    for (b = -MH; b < MW; b += 22) { c.beginPath(); c.moveTo(b, 0); c.lineTo(b + MH, MH); c.moveTo(b + MH, 0); c.lineTo(b, MH); c.stroke(); }
+  }
   c.globalAlpha = 1;
   // a few hand-drawn bits on the floor
   var SPR = ['#FF5A36', '#FFC531', '#3FC4A8', '#4C8DFF', '#FFF9EC'];
@@ -272,9 +289,9 @@ function paintMap(map, k, seed) {
     c.fillStyle = top; c.fillRect(px, py, T, T);
     if (open) { c.fillStyle = side; c.fillRect(px, py + fy, T, FH); }
     if (A.wall === 'hedge') {
-      for (var i = 0; i < 7; i++) { c.fillStyle = i % 3 ? shade(top, -0.14) : shade(top, 0.22); c.beginPath(); wArc(c, px + 4 + tr() * (T - 8), py + 4 + tr() * (fy - 8), 4 + tr() * 4); c.fill(); }
+      for (var i = 0; i < 16; i++) { var lx = px + 2 + tr() * (T - 4), ly = py + 2 + tr() * (fy - 4), la = tr() * 6.3, ll = 6 + tr() * 4; c.fillStyle = i % 3 ? shade(top, -0.16) : shade(top, 0.2); c.beginPath(); c.moveTo(lx - Math.cos(la) * ll / 2, ly - Math.sin(la) * ll / 2); c.quadraticCurveTo(lx - Math.sin(la) * ll * 0.45, ly + Math.cos(la) * ll * 0.45, lx + Math.cos(la) * ll / 2, ly + Math.sin(la) * ll / 2); c.quadraticCurveTo(lx + Math.sin(la) * ll * 0.45, ly - Math.cos(la) * ll * 0.45, lx - Math.cos(la) * ll / 2, ly - Math.sin(la) * ll / 2); c.fill(); c.strokeStyle = shade(top, -0.35); c.lineWidth = 0.8; c.beginPath(); c.moveTo(lx - Math.cos(la) * ll * 0.35, ly - Math.sin(la) * ll * 0.35); c.lineTo(lx + Math.cos(la) * ll * 0.35, ly + Math.sin(la) * ll * 0.35); c.stroke(); }
       if (tr() < 0.3) { c.fillStyle = '#FF5A36'; c.strokeStyle = OL; c.lineWidth = 1; c.beginPath(); wArc(c, px + 8 + tr() * (T - 16), py + 6 + tr() * (fy - 12), 2.4); c.fill(); c.stroke(); }
-      if (open) { c.fillStyle = shade(side, -0.15); for (var j = 0; j < 4; j++) { c.beginPath(); wArcE(c, px + 5 + j * 10, py + fy + 1, 5, 5, 0, Math.PI); c.fill(); } }
+      if (open) { c.fillStyle = shade(side, -0.2); for (var j = 0; j < 7; j++) { var lx2 = px + 3 + j * 6; c.beginPath(); c.moveTo(lx2 - 3, py + fy); c.quadraticCurveTo(lx2 - 2, py + fy + 5, lx2 + 0.5, py + fy + 8 + (j % 2) * 2); c.quadraticCurveTo(lx2 + 2, py + fy + 4, lx2 + 3, py + fy); c.fill(); } }
     } else if (A.wall === 'sandstone') {
       c.strokeStyle = 'rgba(120,70,20,.35)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(px, py + fy / 2); c.lineTo(px + T, py + fy / 2); c.moveTo(px + T / 2 + (y % 2 ? 8 : -6), py); c.lineTo(px + T / 2 + (y % 2 ? 8 : -6), py + fy / 2); c.stroke();
       if (tr() < 0.5) { c.beginPath(); var cx0 = px + 6 + tr() * 20, cy0 = py + fy / 2 + 3; c.moveTo(cx0, cy0); c.lineTo(cx0 + 4, cy0 + 4); c.lineTo(cx0 + 2, cy0 + 8); c.stroke(); }
@@ -351,10 +368,10 @@ function drawWizard(c, w, now, isMe, P) {
   c.save();
   if (w.prot) c.globalAlpha = 0.55 + 0.35 * Math.sin(now * 20);
   // a solid team-colour base under the cat (white rim on your own)
-  c.fillStyle = '#1D1A16'; c.beginPath(); wEll(c, x, y + 13, 19, 7.5, 0); c.fill();
-  c.fillStyle = col; c.beginPath(); wEll(c, x, y + 13, 16.5, 5.8, 0); c.fill();
-  c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); wEll(c, x, y + 13, 11 - bob, 3.6, 0); c.fill();
-  if (isMe) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); wEll(c, x, y + 13, 19.5, 8, 0); c.stroke(); }
+  function plate(e) { c.beginPath(); c.moveTo(x - 18 - e, y + 13); c.lineTo(x - 9 - e * 0.6, y + 7 - e * 0.6); c.lineTo(x + 9 + e * 0.6, y + 7 - e * 0.6); c.lineTo(x + 18 + e, y + 13); c.lineTo(x + 9 + e * 0.6, y + 19 + e * 0.6); c.lineTo(x - 9 - e * 0.6, y + 19 + e * 0.6); c.closePath(); }
+  plate(0); c.fillStyle = col; c.fill(); c.strokeStyle = '#1D1A16'; c.lineWidth = 2.4; c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - 13, y + 11.5); c.lineTo(x - 7, y + 9); c.lineTo(x + 6, y + 9); c.stroke();
+  if (isMe) { plate(3.5); c.strokeStyle = '#FFF9EC'; c.lineWidth = 2; c.setLineDash([5, 4]); c.stroke(); c.setLineDash([]); }
   // the wand points where the cat aims
   function wand() {
     var hx = x + Math.cos(a) * 12, hy = cy + 6 + Math.sin(a) * 6, tx = hx + Math.cos(a) * 13, ty = hy + Math.sin(a) * 10 - 4;
@@ -1058,7 +1075,8 @@ function start(o) {
       else if (f.spirit) { ctx.globalAlpha = Math.min(1, k2 * 2); var gx = f.x + Math.sin(f.t * 6) * 4, gy = f.y; ctx.fillStyle = '#FFF9EC'; ctx.strokeStyle = '#1D1A16'; ctx.lineWidth = 2; ctx.beginPath(); wArcE(ctx, gx, gy, 9, 9, Math.PI, 0); ctx.lineTo(gx + 9, gy + 10); for (var gq = 0; gq < 3; gq++) { ctx.quadraticCurveTo(gx + 9 - gq * 6 - 1.5, gy + 6, gx + 9 - gq * 6 - 3, gy + 10); ctx.quadraticCurveTo(gx + 9 - gq * 6 - 4.5, gy + 14, gx + 9 - gq * 6 - 6, gy + 10); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#1D1A16'; ctx.beginPath(); wArc(ctx, gx - 3.2, gy - 1, 1.6); wArc(ctx, gx + 3.2, gy - 1, 1.6); ctx.fill(); }
       else if (f.txt) { ctx.globalAlpha = Math.min(1, k2 * 2.5); ctx.font = '900 ' + (f.big ? 17 : 13) + 'px "M PLUS Rounded 1c",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#1D1A16'; ctx.strokeText(f.txt, f.x, f.y); ctx.fillStyle = f.big ? '#FFC531' : '#FFF9EC'; ctx.fillText(f.txt, f.x, f.y); }
       else if (f.ghost) { ctx.globalAlpha = k2 * 0.35; ctx.fillStyle = f.col; ctx.beginPath(); wArc(ctx, f.x, f.y, f.s + 4); ctx.fill(); }
-      else { ctx.globalAlpha = k2; ctx.fillStyle = f.col; ctx.beginPath(); wArc(ctx, f.x, f.y, f.s * k2 + 0.5); ctx.fill(); if (!f.soft && f.s * k2 > 2) { ctx.strokeStyle = '#1D1A16'; ctx.lineWidth = 1.2; ctx.stroke(); } }
+      else if (f.soft) { ctx.globalAlpha = k2 * 0.8; ctx.fillStyle = f.col; ctx.beginPath(); wArc(ctx, f.x, f.y, f.s * k2 + 0.5); ctx.fill(); }
+      else { ctx.globalAlpha = k2; if (f.rot === undefined) f.rot = Math.random() * 6; var ds = f.s * k2 + 0.8, dc = Math.cos(f.rot + f.t * 8), dsn = Math.sin(f.rot + f.t * 8); ctx.fillStyle = f.col; ctx.beginPath(); ctx.moveTo(f.x + dc * ds * 1.6, f.y + dsn * ds * 1.6); ctx.lineTo(f.x - dsn * ds * 0.7, f.y + dc * ds * 0.7); ctx.lineTo(f.x - dc * ds * 1.6, f.y - dsn * ds * 1.6); ctx.lineTo(f.x + dsn * ds * 0.7, f.y - dc * ds * 0.7); ctx.closePath(); ctx.fill(); if (ds > 2.2) { ctx.strokeStyle = '#1D1A16'; ctx.lineWidth = 1.1; ctx.stroke(); } }
     });
     ctx.restore(); ctx.globalAlpha = 1;
     if (me && me.alive && ph === 'fight' && (!touch || (aimT.id !== null && aimT.moved))) { ctx.save(); ctx.strokeStyle = 'rgba(29,26,22,.4)'; ctx.lineWidth = 2.5; ctx.setLineDash([4, 7]); ctx.beginPath(); ctx.moveTo(me.x + Math.cos(me.a) * 22, me.y - 6 + Math.sin(me.a) * 22); ctx.lineTo(me.x + Math.cos(me.a) * 100, me.y - 6 + Math.sin(me.a) * 100); ctx.stroke(); ctx.restore(); }
