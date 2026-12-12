@@ -56,7 +56,7 @@ input:focus-visible,textarea:focus-visible{outline:none;border-color:var(--accen
   --grad:linear-gradient(180deg,#7C5CFF,#6A47F5);
   --grad-lip:#4B2FD1;
   /* one hue per room game (home squares), light top to dark bottom so white text sits on the dark end */
-  --g-dig:linear-gradient(180deg,#D97706,#B45309);--g-draw:linear-gradient(180deg,#DB2777,#BE185D);--g-memory:linear-gradient(180deg,#C026D3,#A21CAF);--g-wyr:linear-gradient(180deg,#E11D48,#BE123C);--g-nhie:linear-gradient(180deg,#0D9488,#0F766E);--g-ttal:linear-gradient(180deg,#2563EB,#1D4ED8);--g-rps:linear-gradient(180deg,#16A34A,#15803D);--g-bball:linear-gradient(180deg,#EA580C,#C2410C);--g-wiz:linear-gradient(180deg,#7C3AED,#5B21B6);
+  --g-dig:linear-gradient(180deg,#D97706,#B45309);--g-draw:linear-gradient(180deg,#DB2777,#BE185D);--g-memory:linear-gradient(180deg,#C026D3,#A21CAF);--g-wyr:linear-gradient(180deg,#E11D48,#BE123C);--g-nhie:linear-gradient(180deg,#0D9488,#0F766E);--g-ttal:linear-gradient(180deg,#2563EB,#1D4ED8);--g-rps:linear-gradient(180deg,#16A34A,#15803D);--g-bball:linear-gradient(180deg,#EA580C,#C2410C);--g-wiz:linear-gradient(180deg,#7C3AED,#5B21B6);--g-heli:linear-gradient(180deg,#F97316,#C2410C);
   --shadow-cta:none;
   --text:#F5F6F8;--muted:#9AA3B2;--faint:#6B7383;
   --line:#1E2129;
@@ -625,6 +625,10 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 #wiz-overlay.show{display:block}
 #wiz-mount{position:absolute;inset:0}
 #wiz-overlay .wiz-exit{top:calc(max(8px,env(safe-area-inset-top,0px)) + 104px)}
+#heli-overlay{position:fixed;inset:0;z-index:10050;background:#0B1433;display:none}
+#heli-overlay.show{display:block}
+#heli-mount{position:absolute;inset:0}
+#heli-overlay .heli-exit{top:calc(max(8px,env(safe-area-inset-top,0px)) + 40px)}
 #bball-mount{position:absolute;inset:0}
 .bball-exit{position:absolute;z-index:6;top:calc(max(8px,env(safe-area-inset-top,0px)) + 36px);right:8px;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:rgba(6,12,28,.62);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.85}
 .bball-exit svg{width:16px;height:16px;pointer-events:none}
@@ -867,7 +871,7 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .gsq-pl{position:absolute;top:8px;inset-inline-end:8px;font-size:11px;font-weight:800;background:rgba(0,0,0,.28);border-radius:var(--r-full);padding:2px 7px}
 .gsq-nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;margin-top:7px;font-size:14px;font-weight:800;line-height:1.2}
 .gsq:active,.home-card:active,.home-feat:active{transform:scale(.97)}
-.gsq--dig{background:var(--g-dig)}.gsq--draw{background:var(--g-draw)}.gsq--memory{background:var(--g-memory)}.gsq--wyr{background:var(--g-wyr)}.gsq--nhie{background:var(--g-nhie)}.gsq--ttal{background:var(--g-ttal)}.gsq--rps{background:var(--g-rps)}.gsq--bball{background:var(--g-bball)}.gsq--wiz{background:var(--g-wiz)}
+.gsq--dig{background:var(--g-dig)}.gsq--draw{background:var(--g-draw)}.gsq--memory{background:var(--g-memory)}.gsq--wyr{background:var(--g-wyr)}.gsq--nhie{background:var(--g-nhie)}.gsq--ttal{background:var(--g-ttal)}.gsq--rps{background:var(--g-rps)}.gsq--bball{background:var(--g-bball)}.gsq--wiz{background:var(--g-wiz)}.gsq--heli{background:var(--g-heli)}
 .home-nav{position:sticky;bottom:0;z-index:20;display:flex;flex-shrink:0;margin-top:auto;height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);background:var(--bg);border-top:1px solid var(--border)}
 .home-nav-btn{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;border:0;background:none;color:var(--muted);font-family:var(--font);font-size:11.5px;font-weight:800;cursor:pointer}
 .home-nav-btn svg{width:24px;height:24px}
@@ -1397,7 +1401,7 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
   --gold-soft:#FFF0C2;--green:#1E9E55;--green-ic:#1E9E55;--green-soft:#D9F3E2;--red:#E23B2E;--red-ic:#E23B2E;--red-soft:#FFE0DB;--danger-fill:#E23B2E;
   --ember:#E23B2E;--ember-soft:#FFE0DB;--ember-text:#C0281C;
   --grad:#FF5A36;--grad-lip:#1D1A16;
-  --g-dig:#F2A93B;--g-draw:#FF7BA6;--g-memory:#B79CFF;--g-wyr:#FF5A36;--g-nhie:#3FC4A8;--g-ttal:#4C8DFF;--g-rps:#8BD450;--g-bball:#FF8A3D;--g-wiz:#6B5BFF;
+  --g-dig:#F2A93B;--g-draw:#FF7BA6;--g-memory:#B79CFF;--g-wyr:#FF5A36;--g-nhie:#3FC4A8;--g-ttal:#4C8DFF;--g-rps:#8BD450;--g-bball:#FF8A3D;--g-wiz:#6B5BFF;--g-heli:#FF8A3D;
   --text:#1D1A16;--muted:#6E665A;--faint:#9A907F;
   --line:rgba(29,26,22,.14);--border:#1D1A16;--border2:#1D1A16;
   --sh0:2px 2px 0 #1D1A16;--sh1:3px 3px 0 #1D1A16;--sh2:4px 4px 0 #1D1A16;
@@ -2268,6 +2272,21 @@ const israelHour = () => israelDate().getUTCHours();
   });
 })();
 
+// Chopper Strike (online) strings (in-game texts: en + he; other languages fall back to English)
+(function(){
+  var add={
+    en:{roomGameHeliName:'Chopper Strike',roomGameHeliDesc:'Air team in one helicopter vs ground team hiding behind cover. Last team standing wins.',homeFeatSub_heli:'Chopper vs ground, 2 to 10 players',heliLeaveQ:'Leave the match?',heliLeave:'Leave',heliAgain:'Play again',heliLoadFail:'Could not load the game. Check your connection.',heliUpdateApp:'This match needs the newest version. Reload the page.'},
+    he:{roomGameHeliName:'קרב מסוק',roomGameHeliDesc:'צוות אוויר במסוק נגד צוות קרקע שמתחבא מאחורי מחסות. הצוות האחרון שנשאר מנצח.',homeFeatSub_heli:'מסוק נגד קרקע, 2 עד 10 שחקנים',heliLeaveQ:'לצאת מהמשחק?',heliLeave:'יציאה',heliAgain:'עוד משחק',heliLoadFail:'לא הצלחנו לטעון את המשחק. בדקו את החיבור.',heliUpdateApp:'המשחק הזה דורש את הגרסה החדשה. טענו מחדש את הדף.',heliYou:'אני',heliLastTeam:'הצוות האחרון שנשאר',heliAlpha:'אלפא',heliOmega:'אומגה',heliPilot:'טייס',heliGunner:'תותחן',heliSoldier:'חייל',heliRolePilot:'אתה מטיס את המסוק',heliRoleGunner:'אתה יורה מדלת המסוק',heliRoleSoldier:'אתה לוחם על הקרקע',heliCover:'מחסה',heliGrenade:'רימון',heliRocket:'טיל',heliFire:'אש',heliHiding:'מוסתר',heliGo:'קרב!',heliAirWins:'אומגה ניצחו!',heliGroundWins:'אלפא ניצחו!',heliTie:'תיקו!',heliYouWon:'ניצחת!',heliResults:'תוצאות',heliKills:'הפלות',heliWinner:'מנצח',heliImpact:'בום!',heliRpg:'טיל!',heliNade:'רימון!',heliCritical:'קריטי!',heliDown:'המסוק הופל!',heliTimeUp:'נגמר הזמן!',heliNoCover:'צריך לעמוד ליד מחסה',heliOut:'יצאת. תעודד את הצוות!',heliHeliDown:'הפיל את המסוק',heliLeft:'יצא',heliHintKeysS:'A D לזוז · W לקפוץ · עכבר לכוון · קליק לירות · E רימון · Shift להתחבא ליד מחסה',heliHintKeysP:'WASD להטיס · עכבר לכוון · קליק לירות · E טיל',heliHintKeysG:'עכבר לכוון · קליק לירות · E טיל',heliHintTouchS:'אגודל שמאל זז (למעלה לקפיצה) · החזיקו אש לירות, גררו לכוון · מחסה ליד מכסה מסתיר אתכם',heliHintTouchP:'אגודל שמאל מטיס את המסוק · החזיקו אש לירות, גררו לכוון',heliHintTouchG:'החזיקו אש לירות, גררו לכוון · טיל לנזק גדול'},
+    es:{roomGameHeliName:'Ataque de helicóptero',roomGameHeliDesc:'Equipo aéreo en un helicóptero contra equipo de tierra escondido tras coberturas. Gana el último equipo en pie.',homeFeatSub_heli:'Helicóptero contra tierra, de 2 a 10 jugadores',heliLeaveQ:'¿Salir de la partida?',heliLeave:'Salir',heliAgain:'Jugar otra vez'},
+    fr:{roomGameHeliName:'Frappe d’hélico',roomGameHeliDesc:'L’équipe aérienne dans un hélicoptère contre l’équipe au sol cachée derrière des abris. La dernière équipe debout gagne.',homeFeatSub_heli:'Hélico contre sol, 2 à 10 joueurs',heliLeaveQ:'Quitter la partie ?',heliLeave:'Quitter',heliAgain:'Rejouer'},
+    ru:{roomGameHeliName:'Удар вертолёта',roomGameHeliDesc:'Воздушная команда в вертолёте против наземной, что прячется в укрытиях. Побеждает последняя команда.',homeFeatSub_heli:'Вертолёт против земли, 2–10 игроков',heliLeaveQ:'Выйти из матча?',heliLeave:'Выйти',heliAgain:'Ещё раз'},
+    ar:{roomGameHeliName:'ضربة المروحية',roomGameHeliDesc:'فريق جوي في مروحية ضد فريق أرضي يختبئ خلف السواتر. آخر فريق صامد يفوز.',homeFeatSub_heli:'مروحية ضد الأرض، من 2 إلى 10 لاعبين',heliLeaveQ:'الخروج من المباراة؟',heliLeave:'خروج',heliAgain:'العب مجددًا'},
+    pt:{roomGameHeliName:'Ataque de helicóptero',roomGameHeliDesc:'Equipe aérea num helicóptero contra equipe terrestre escondida atrás de abrigos. Vence a última equipe de pé.',homeFeatSub_heli:'Helicóptero contra terra, de 2 a 10 jogadores',heliLeaveQ:'Sair da partida?',heliLeave:'Sair',heliAgain:'Jogar de novo'}
+  };
+  Object.keys(add).forEach(function(lang){
+    if(T[lang]) Object.assign(T[lang],add[lang]);
+  });
+})();
 // Wizard Duel (online) strings, all seven languages (the wiz* game texts are handed to games/wiz.js at mount)
 (function(){
   var add={
@@ -3542,7 +3561,7 @@ function homeGoJoin(){
 // phase 4: newest released ROOM_GAMES entry (rel/released)
 // per-game release number (higher = newer) and released flag; the featured card is the newest released game with a glyph.
 // bball (Hoops) stays hidden until released:true here AND it has an entry in ROOM_GAMES
-var HOME_GAME_META={rps:{ver:1},wyr:{ver:2},nhie:{ver:3},ttal:{ver:4},draw:{ver:5},memory:{ver:6},dig:{ver:7},bball:{ver:8,released:true},wiz:{ver:9,released:true}};
+var HOME_GAME_META={rps:{ver:1},wyr:{ver:2},nhie:{ver:3},ttal:{ver:4},draw:{ver:5},memory:{ver:6},dig:{ver:7},bball:{ver:8,released:true},wiz:{ver:9,released:true},heli:{ver:10,released:true}};
 function _homeReleased(id){ var m=HOME_GAME_META[id]; return !!(m&&m.released!==false&&HOME_GAME_GLYPHS[id]); }
 function homeFeaturedId(){
   var best=null;
@@ -3560,6 +3579,7 @@ var HOME_GAME_GLYPHS={
   ttal:_hgSvg+'<path d="M3 6.5l1.6 1.6L8 4.7M3 12.5l1.6 1.6L8 10.7M3.5 16.8l3.6 3.6M7.1 16.8l-3.6 3.6"/><path d="M11 6.5h10M11 12.5h10M11 18.6h7"/></svg>',
   bball:_hgSvg+'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 2.8 3 10 0 12.8M18.4 5.6c-3 2.8-3 10 0 12.8"/></svg>',
   wiz:_hgSvg+'<path d="M4 20 15 9"/><path d="M17.5 2.5l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z"/><path d="M6.5 4.5v3M5 6h3M20 15v3M18.5 16.5h3"/></svg>',
+  heli:_hgSvg+'<path d="M3 4h18M12 4v3"/><path d="M5 10l3-3h8l4 4-2 4H8z"/><path d="M18 11h3M9 15l-1 4M15 15l1 4M6 19h12"/></svg>',
   rps:_hgSvg+'<circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.6 8.6 20 18M8.6 15.4 20 6"/></svg>'
 };
 // built from constants and _t() only
@@ -4581,6 +4601,7 @@ function roomClose(){
   try{digTeardown();}catch(e){}
   try{bballTeardown();}catch(e){}
   try{wizTeardown();}catch(e){}
+  try{heliTeardown();}catch(e){}
   clearTimeout(_roomGameActiveTimer); rpsStopTimer();
   _roomGameToScoringInFlight=false; _roomGameFinishInFlight=false;
   _roomGameRevealSeen=null; roomGameHideReveal();
@@ -5155,6 +5176,7 @@ var BBALL_ENABLED=true;
 var BBALL_ON=(function(){try{var q=new URLSearchParams(location.search).get('hoops');if(q==='1'||q==='0')localStorage.setItem('sq_hoops',q);var v=localStorage.getItem('sq_hoops');return v==='0'?false:(BBALL_ENABLED||v==='1');}catch(e){return BBALL_ENABLED;}})();
 if(BBALL_ON) ROOM_GAMES.push({id:'bball', icon:_rgIc('<svg viewBox="0 0 32 32" width="26" height="26" fill="none"><circle cx="16" cy="16" r="10" fill="#E17055" opacity=".2" stroke="#E17055" stroke-width="1.2"/><path d="M6 16h20M16 6v20M9 9.5c3 3 3 10 0 13M23 9.5c-3 3-3 10 0 13" stroke="#E17055" stroke-width="1" stroke-linecap="round" opacity=".8"/></svg>'), nameKey:'roomGameBballName', start:function(){ roomBballStartConfirm(); }});
 ROOM_GAMES.push({id:'wiz', icon:_rgIc('<svg viewBox="0 0 32 32" width="26" height="26" fill="none"><path d="M7 26 20 13" stroke="#8B6CFF" stroke-width="2.2" stroke-linecap="round"/><path d="M22.5 5l1.4 3.6 3.6 1.4-3.6 1.4-1.4 3.6-1.4-3.6-3.6-1.4 3.6-1.4z" fill="#8B6CFF" opacity=".35" stroke="#8B6CFF" stroke-width="1.2" stroke-linejoin="round"/><circle cx="10" cy="9" r="1.4" fill="#8B6CFF"/><circle cx="25" cy="21" r="1.2" fill="#8B6CFF"/></svg>'), nameKey:'roomGameWizName', start:function(){ roomWizStartConfirm(); }});
+ROOM_GAMES.push({id:'heli', icon:_rgIc('<svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="#FF6A2B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h22M16 7v4"/><path d="M7 14l4-3h10l5 5-3 5H11z" fill="#FF6A2B" fill-opacity=".3"/><path d="M24 15h4M12 21l-1 4M20 21l1 4M8 25h16"/></svg>'), nameKey:'roomGameHeliName', start:function(){ roomHeliStartConfirm(); }});
 // game types that no longer exist; old rooms may still hold a record of one of these
 var ROOM_GAMES_REMOVED={potato:1,trivia:1,carlly:1,wchain:1};
 function _roomGameLabel(type){
@@ -5162,7 +5184,7 @@ function _roomGameLabel(type){
   return g?_t(g.nameKey):(type||'');
 }
 function _roomGameIcon16(type){
-  return type==='dig'||type==='bball'||type==='wiz'?_ic(_icGamepad,16):type==='memory'?_ic(_icBrain,16):type==='wyr'?_ic(_icScale,16):type==='nhie'?_ic(_icEyeOff,16):type==='ttal'?_ic(_icMask,16):type==='rps'?_ic(_icHand,16):_ic(_icBrush,16);
+  return type==='dig'||type==='bball'||type==='wiz'||type==='heli'?_ic(_icGamepad,16):type==='memory'?_ic(_icBrain,16):type==='wyr'?_ic(_icScale,16):type==='nhie'?_ic(_icEyeOff,16):type==='ttal'?_ic(_icMask,16):type==='rps'?_ic(_icHand,16):_ic(_icBrush,16);
 }
 function _roomGameHeaderBar(g){
   if(!g) return '';
@@ -5209,7 +5231,7 @@ function roomFinalRows(g){
   return [];
 }
 function roomLiveFinalRows(g){
-  var r=(g.type==='dig'?g.digResult:g.type==='wiz'?g.wizResult:g.bballResult)||{}, win=r.winners||[];
+  var r=(g.type==='dig'?g.digResult:g.type==='wiz'?g.wizResult:g.type==='heli'?g.heliResult:g.bballResult)||{}, win=r.winners||[];
   return (r.ranking||[]).map(function(x){ return {name:x.name,score:x.score,left:!!x.left,win:win.indexOf(x.uid)>=0,rank:x.rank}; });
 }
 // live: time left (ms, clamped at 0), seats ordered by score (then seat), 'left' from the leave records
@@ -5229,15 +5251,15 @@ function roomLiveAllLeft(cfg,l){
 }
 function roomLiveWatch(){
   var g=_roomGame; if(!g||g.status!=='active') return;
-  if(g.type==='bball') bballWatch(g); else if(g.type==='dig') digWatch(g); else if(g.type==='wiz') wizWatch(g);
+  if(g.type==='bball') bballWatch(g); else if(g.type==='dig') digWatch(g); else if(g.type==='wiz') wizWatch(g); else if(g.type==='heli') heliWatch(g);
 }
 // the lobby shows a running Dig / Hoops match (or its final standings until closed) as the live bar
-function roomLiveMatch(g){ return !!g&&(g.type==='dig'||g.type==='bball'||g.type==='wiz')&&(g.status==='active'||(g.status==='finished'&&!_roomGameResultDismissed)); }
+function roomLiveMatch(g){ return !!g&&(g.type==='dig'||g.type==='bball'||g.type==='wiz'||g.type==='heli')&&(g.status==='active'||(g.status==='finished'&&!_roomGameResultDismissed)); }
 var _roomGameSel='dig';
 // player range shown in every start sheet: mirrors what the code enforces -- the 2-player floor (roomGameHasPlayers at Start,
 // roomGameHostTransition after the join step), the join caps in roomJoinEligible, DIG_MAX_PLAYERS, and the RPS bracket limit
 function roomGamePlayerRange(id){
-  return id==='dig'?[2,DIG_MAX_PLAYERS]:id==='bball'?[2,BBALL_MAX_PLAYERS]:id==='wiz'?[2,WIZ_MAX_PLAYERS]:id==='memory'?[2,4]:id==='rps'?[2,10]:[2,ROOM_GAME_MAX_PLAYERS];
+  return id==='dig'?[2,DIG_MAX_PLAYERS]:id==='bball'?[2,BBALL_MAX_PLAYERS]:id==='wiz'?[2,WIZ_MAX_PLAYERS]:id==='heli'?[2,HELI_MAX_PLAYERS]:id==='memory'?[2,4]:id==='rps'?[2,10]:[2,ROOM_GAME_MAX_PLAYERS];
 }
 // shared header of every game start sheet: game icon + name, then the player range
 function roomSheetHdrFill(){
@@ -5582,6 +5604,7 @@ function roomGameJoin(){
   if(_dig&&_dig.key!==key) digBackToRoom();       // still on the last match's results screen: the new match replaces it
   if(_bball&&_bball.key!==key) bballBackToRoom();
   if(_wiz&&_wiz.key!==key) wizBackToRoom();
+  if(_heli&&_heli.key!==key) heliBackToRoom();
   db.ref('rooms/'+_roomCode+'/games/current/joined/'+userUID).set({name:myName(),at:firebase.database.ServerValue.TIMESTAMP})
     .then(function(){ var gt=document.querySelector('#room-tabs .tab:nth-child(1)'); if(gt&&_roomGame&&_roomGame.startedAt===key) roomTabSwitch('games',gt); })
     .catch(function(e){ console.warn('[Game] join failed',e&&e.code); toast(_t('roomPostFail')); });
@@ -5627,8 +5650,8 @@ function roomGameOnUpdate(g){
   var prevStatus=_roomGame&&_roomGame.status;
   if(g&&g.status==='scoring'&&g.scores&&g.drawings&&g.joined) _roomLastFinishedGame=g;
   if(g&&g.status==='finished'&&!_roomLastFinishedGame) _roomLastFinishedGame=g;
-  if(g&&g.status==='finished'&&prevStatus!=='finished') logEv('game_finish',{type:g.type||'',won:!!(g.winnerUid&&g.winnerUid===userUID)||!!(g.digResult&&g.digResult.winners&&g.digResult.winners.indexOf(userUID)>=0)||!!(g.type==='bball'&&g.bballResult&&g.bballResult.winners&&g.bballResult.winners.indexOf(userUID)>=0)||!!(g.type==='wiz'&&g.wizResult&&g.wizResult.winners&&g.wizResult.winners.indexOf(userUID)>=0)});
-  if(g&&g.status==='finished'&&userUID&&g.type!=='dig'&&g.type!=='bball'&&g.type!=='wiz') _saveLastGameSnapshot(g);
+  if(g&&g.status==='finished'&&prevStatus!=='finished') logEv('game_finish',{type:g.type||'',won:!!(g.winnerUid&&g.winnerUid===userUID)||!!(g.digResult&&g.digResult.winners&&g.digResult.winners.indexOf(userUID)>=0)||!!(g.type==='bball'&&g.bballResult&&g.bballResult.winners&&g.bballResult.winners.indexOf(userUID)>=0)||!!(g.type==='wiz'&&g.wizResult&&g.wizResult.winners&&g.wizResult.winners.indexOf(userUID)>=0)||!!(g.type==='heli'&&g.heliResult&&g.heliResult.winners&&g.heliResult.winners.indexOf(userUID)>=0)});
+  if(g&&g.status==='finished'&&userUID&&g.type!=='dig'&&g.type!=='bball'&&g.type!=='wiz'&&g.type!=='heli') _saveLastGameSnapshot(g);
   _roomGame=g;
   if(g&&g.type==='draw'){
     roomDrawPreload(g);
@@ -5642,6 +5665,7 @@ function roomGameOnUpdate(g){
   digOnUpdate(g);
   bballOnUpdate(g);
   wizOnUpdate(g);
+  heliOnUpdate(g);
   if(!g){ roomGameHideReveal(); return; }
   roomGameMaybeReveal(g);
   // A new game starting pulls the previous winner's reveal off the screen immediately rather than
@@ -5717,6 +5741,7 @@ function roomGameHostTransition(){
       if(_roomGame.type==='dig'){ roomDigHostBegin(snap); return; }
       if(_roomGame.type==='bball'){ roomBballHostBegin(snap); return; }
       if(_roomGame.type==='wiz'){ roomWizHostBegin(snap); return; }
+      if(_roomGame.type==='heli'){ roomHeliHostBegin(snap); return; }
       if(_roomGame.type==='memory'){ memoryHostBegin(gameStartedAt); return; }
       if(_roomGame.type==='rps'){ rpsHostBegin(snap); return; }
       var updates={}; updates[base+'status']='active';
@@ -9870,6 +9895,214 @@ function wizLiveRender(){
   var te=document.getElementById('rlb-time'), t=_t('wizRound').replace('{n}',Object.keys(L.e).length+1); if(te&&te.textContent!==t) te.textContent=t;
 }
 // ═══════════════════════════ END WIZARD DUEL (online) ═════════════════════════════
+// ═══════════════════════════ CHOPPER STRIKE (online room match) ═══════════════════════════
+// The game is games/heli.js (HeliGame: the arena, input and drawing; HeliNet: the schema under rooms/<code>/heli). Loaded only when a match is started or joined.
+// Lobby, status and result live in games/current like every room game. There is no server judge: every phone counts kills from the same death
+// records and round ends (e/<n>). One match of up to 2:00 (games/heli.js). When the end record e/0 is in, the host writes games/current/heliResult +
+// status 'finished'. Unranked: no points.
+var HELI_MAX_PLAYERS=10, HELI_V=254;
+var _heliStartP=null, _heliLoadP=null, _heli=null, _heliLaunching=null, _heliDone=null, _heliStartBusy=false, _heliRetries=0, _heliFinBusy=null;
+function heliLoad(){
+  if(_heliLoadP) return _heliLoadP;
+  _heliLoadP=new Promise(function(res,rej){
+    var s=document.createElement('script'); s.src='/games/heli.js?v='+HELI_V; s.onload=function(){ res(true); }; s.onerror=function(){ rej(new Error('load heli')); };
+    document.head.appendChild(s);
+  }).catch(function(e){ _heliLoadP=null; throw e; });
+  return _heliLoadP;
+}
+function heliWarm(){ heliLoad().catch(function(){}); }
+function heliStrings(){
+  var o={}, en=T.en||{};
+  ['you','lastTeam','alpha','omega','pilot','gunner','soldier','rolePilot','roleGunner','roleSoldier','cover','grenade','rocket','fire','hiding','go','airWins','groundWins','tie','youWon','results','kills','winner','impact','rpg','nade','critical','down','timeUp','noCover','out','heliDown','left','hintKeysS','hintKeysP','hintKeysG','hintTouchS','hintTouchP','hintTouchG'].forEach(function(k){ var K='heli'+k.charAt(0).toUpperCase()+k.slice(1), v=_t(K); if(v!==K) o[k]=v; });
+  return o;
+}
+// ── host: pick Chopper Strike, then Start ── (the rules let the host clear rooms/<code>/heli in the same update that moves games/current off 'active')
+function roomHeliStartConfirm(){ roomHeliStartWrite(); }
+function roomHeliStartWrite(){
+  if(!_roomIsHost||!_roomCode||!db||!userUID) return;
+  var updates={}, base='rooms/'+_roomCode+'/games/current/';
+  updates[base+'type']='heli'; updates[base+'status']='inviting'; updates[base+'hostUid']=userUID; updates[base+'startedAt']=firebase.database.ServerValue.TIMESTAMP;
+  updates[base+'topic']=_t('roomGameHeliName'); updates[base+'durationSec']=null; updates[base+'drawStartedAt']=null; updates[base+'maxPlayers']=null;
+  updates[base+'joined']=roomGameHostJoined(); updates[base+'removed']=null; updates[base+'drawings']=null;
+  updates[base+'scores']=null; updates[base+'winnerUid']=null; updates[base+'winnerName']=null; updates[base+'winnerUrl']=null; updates[base+'winnerScore']=null; updates[base+'finishedAt']=null;
+  updates[base+'pointsAwarded']=null; updates[base+'digResult']=null; updates[base+'bballResult']=null; updates[base+'wizResult']=null; updates[base+'heliResult']=null;
+  updates[base+'memory']=null; updates[base+'wyr']=null; updates[base+'nhie']=null; updates[base+'ttal']=null; updates[base+'rps']=null;
+  updates['rooms/'+_roomCode+'/heli']=null;   // the previous match's data (the rules let the host clear it once that match is over)
+  _roomStartPending=true; heliWarm();
+  db.ref().update(updates).then(function(){ roomGameStartAcked(); logEv('game_start',{type:'heli'}); roomSheetClose(); })
+    .catch(function(e){ _roomStartPending=false; console.error('[Heli] start failed',e); toast(_t('roomPostFail')); });
+}
+// the join step ended: the first 8 who joined (and are still in the room) play; cfg and status go out in ONE update (the rules require both together)
+function roomHeliHostBegin(joinedSnap){
+  if(_heliStartBusy) return;
+  var code=_roomCode, startedAt=_roomGame&&_roomGame.startedAt, list=[];
+  joinedSnap.forEach(function(c){ var v=c.val()||{}; list.push({uid:c.key,name:v.name||'',at:v.at||0}); });
+  list.sort(function(a,b){ return (a.at-b.at)||(a.uid<b.uid?-1:1); });
+  _heliStartBusy=true;
+  Promise.all([db.ref('rooms/'+code+'/members').once('value'),heliLoad()]).then(function(r){
+    var ms=r[0];
+    list=list.filter(function(p){ return ms.hasChild(p.uid); }).slice(0,HELI_MAX_PLAYERS);
+    if(!_roomGame||_roomGame.status!=='inviting'||_roomGame.startedAt!==startedAt) return;
+    if(list.length<2){ db.ref('rooms/'+code+'/games/current/status').set('cancelled').catch(function(){}); toast(_t('roomGameNoJoiners')); return; }
+    var ackDone; _heliStartP=new Promise(function(res){ ackDone=res; });
+    var wp=db.ref().update(HeliNet.startUpdates(code,Math.floor(Math.random()*1e9),list,firebase.database.ServerValue.TIMESTAMP));
+    wp.then(ackDone,ackDone);
+    return wp.then(function(){ logEv('game_start_go',{type:'heli',players:list.length}); });
+  }).catch(function(e){ console.error('[Heli] begin failed',e); toast(_t('roomPostFail')); }).then(function(){ _heliStartBusy=false; });
+}
+// host: at most one player is left in the match: count the stored round wins and close the match for everyone
+function heliHostFinish(code,key){
+  if(!_roomIsHost||_roomCode!==code||!_roomGame||_roomGame.type!=='heli'||_roomGame.status!=='active'||_roomGame.startedAt!==key||_heliFinBusy===key) return;
+  _heliFinBusy=key;
+  Promise.all([heliLoad(),db.ref('rooms/'+code+'/heli').once('value')]).then(function(r){
+    var d=r[1].val(); if(!d||!d.cfg) return;
+    var L=d.l||{}, inMatch=Object.keys(d.cfg.players).filter(function(u){ return !L[u]; }).length;
+    if(!(d.e&&d.e[0])&&inMatch>0&&Date.now()<HeliNet.fightEnd(d.cfg)+15000) return;
+    if(!_roomGame||_roomGame.startedAt!==key||_roomGame.status!=='active') return;
+    var res=HeliNet.resolve(d.cfg,d), u={}, b='rooms/'+code+'/games/current/';
+    u[b+'heliResult']={ranking:res.ranking,winners:res.winners,rounds:res.rounds}; u[b+'status']='finished'; u[b+'finishedAt']=firebase.database.ServerValue.TIMESTAMP;
+    return db.ref().update(u);
+  }).catch(function(e){ console.warn('[Heli] finish failed',e&&e.code); }).then(function(){ if(_heliFinBusy===key) setTimeout(function(){ if(_heliFinBusy===key) _heliFinBusy=null; },3000); });
+}
+// a match that was closed without standings (an older server timeout): count them from the match's own records, show them in the
+// lobby's final card, and the host stores them so everyone gets the same list
+var _heliFillKey=null;
+function heliFillFinal(g){
+  var code=_roomCode, key=g.startedAt; if(!db||!code||_heliFillKey===code+key) return; _heliFillKey=code+key;
+  Promise.all([heliLoad(),db.ref('rooms/'+code+'/heli').once('value')]).then(function(r){
+    var d=r[1].val(); if(!d||!d.cfg||!d.cfg.players||_roomCode!==code||!_roomGame||_roomGame.startedAt!==key||_roomGame.status!=='finished') return;
+    var res=HeliNet.resolve(d.cfg,d); if(!res.ranking.length) return;
+    var el=document.getElementById('rlb-rows');
+    if(el) el.innerHTML=roomLiveRowsHtml(res.ranking.map(function(x){ return {name:x.name,score:x.score,left:!!x.left,win:res.winners.indexOf(x.uid)>=0,rank:x.rank}; }));
+    if(_roomIsHost&&!(_roomGame.heliResult&&_roomGame.heliResult.ranking)) db.ref('rooms/'+code+'/games/current/heliResult').set({ranking:res.ranking,winners:res.winners,rounds:res.rounds}).catch(function(){});
+  }).catch(function(e){ console.warn('[Heli] final rows',e&&e.code); });
+}
+// ── every player: games/current changed ──
+function heliOnUpdate(g){
+  if(!g||g.type!=='heli'){ if(_heli) heliTeardown(); return; }
+  if(g.status==='inviting'){ if(g.joined&&g.joined[userUID]) heliWarm(); return; }
+  if(g.status==='cancelled'){ if(_heli) heliTeardown(); return; }
+  if(g.status==='finished'){ if(_heli&&_heli.watch&&!(_heli.game&&_heli.game.ended())) heliBackToRoom(); return; }
+  if(g.status!=='active'||!(g.joined&&g.joined[userUID])) return;
+  if(_heli&&_heli.key!==g.startedAt) heliTeardown();
+  if(_heli||_heliLaunching===g.startedAt||_heliDone===g.startedAt) return;
+  heliLaunch(g);
+}
+function heliLaunch(g){
+  var key=g.startedAt, code=_roomCode, base='rooms/'+code+'/heli/';
+  _heliLaunching=key;
+  var acked=(_roomIsHost&&_heliStartP)?_heliStartP.catch(function(){}):Promise.resolve();   // the host reads cfg only once the server's t0 is in
+  acked.then(function(){ return Promise.all([heliLoad(),db.ref(base+'cfg').once('value'),db.ref(base+'l/'+userUID).once('value')]); }).then(function(r){
+    if(_roomCode!==code||!_roomGame||_roomGame.startedAt!==key||_roomGame.status!=='active') return;
+    var cfg=r[1].val();
+    if(!cfg||!cfg.players) throw new Error('no cfg');
+    _heliRetries=0;
+    if(!cfg.players[userUID]){ _heliDone=key; _roomGameLastRenderKey=''; roomGameRenderTab(); return; }   // joined, but past the 8 seats: the lobby's live bar (Watch)
+    if(r[2].exists()){ _heliDone=key; return; }   // I already left this match
+    if(cfg.ver!==HeliNet.VER){ _heliDone=key; toast(_t('heliUpdateApp')); return; }
+    heliBegin(g,cfg,false);
+  }).catch(function(e){
+    console.error('[Heli] launch failed',e);
+    if(++_heliRetries<=6) setTimeout(function(){ if(_roomGame&&_roomGame.status==='active'&&_roomGame.type==='heli'&&!_heli) heliOnUpdate(_roomGame); },1000);
+    else toast(_t('heliLoadFail'));
+  }).then(function(){ if(_heliLaunching===key) _heliLaunching=null; });
+}
+function heliBegin(g,cfg,watch){
+  var code=_roomCode, key=g.startedAt;
+  var players=Object.keys(cfg.players).map(function(u){ return {uid:u,idx:cfg.players[u].i,name:cfg.players[u].name||''}; }).sort(function(a,b){ return a.idx-b.idx; });
+  var me=null; players.forEach(function(p){ if(p.uid===userUID) me=p; });
+  var wn=HeliNet.create({db:db,ts:firebase.database.ServerValue.TIMESTAMP,roomCode:code,uid:userUID,t0:cfg.t0,players:players});
+  var run={key:key,code:code,cfg:cfg,wn:wn,game:null,ended:false,el:null,dead:false,watch:!!watch};
+  _heli=run;
+  wn.ready(2500).then(function(){
+    if(run.dead) return;
+    heliOverlay(run);
+    run.game=HeliGame.start({
+      mount:run.el.querySelector('#heli-mount'),net:wn,watch:!!watch,me:watch?null:me,players:players,seed:cfg.seed,t0:cfg.t0,clock:wn.clock,strings:heliStrings(),drawCat:function(c,o){ _flatCat(c,o); },sound:function(){ return fxEnabled(); },skins:SKINS,mySkin:Math.max(0,SKINS.indexOf(_skinCur())),
+      onEnd:function(){ run.ended=true; heliRenderEnd(); setTimeout(function(){ heliHostFinish(code,key); },1200); }
+    });
+  }).catch(function(e){ console.error('[Heli] start failed',e); heliDispose(run); toast(_t('heliLoadFail')); });
+}
+function heliOverlay(run){
+  var old=document.getElementById('heli-overlay'); if(old) old.remove();
+  var el=document.createElement('div'); el.id='heli-overlay'; el.className='show';
+  el.innerHTML='<div id="heli-mount"></div><button type="button" class="bball-exit heli-exit" onclick="heliExitClick()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="dig-ov-end"><div class="dig-ov-btns"></div></div>';
+  el.querySelector('.heli-exit').setAttribute('aria-label',_t('heliLeave'));
+  if(run.watch){ var wx=el.querySelector('.heli-exit'); wx.className='watch-exit'; wx.insertAdjacentHTML('beforeend','<span></span>'); wx.querySelector('span').textContent=_t('watchExit'); wx.removeAttribute('aria-label'); }
+  document.body.appendChild(el); run.el=el;
+}
+function heliExitClick(){ if(_heli&&(_heli.watch||_heli.ended)){ heliBackToRoom(); return; } showConfirm({title:_t('heliLeaveQ'),confirmLabel:_t('heliLeave'),danger:true,onConfirm:heliBackToRoom}); }
+function heliDispose(run){
+  if(!run) return;
+  run.dead=true; clearTimeout(run.againT);
+  try{ if(run.game) run.game.stop(); }catch(e){}   // before the end this writes my leave record
+  try{ run.wn.close(); }catch(e){}
+  if(run.el&&run.el.parentNode) run.el.parentNode.removeChild(run.el);
+  if(_heli===run) _heli=null;
+}
+function heliTeardown(){ heliDispose(_heli); _heliLaunching=null; _heliStartBusy=false; heliLiveStop(); }
+function heliRenderEnd(){
+  var run=_heli; if(!run||!run.el||!run.ended) return;
+  var end=run.el.querySelector('.dig-ov-end'), btns=end.querySelector('.dig-ov-btns'), xb=run.el.querySelector('.heli-exit,.watch-exit');
+  if(xb) xb.style.display='none';
+  btns.innerHTML=(_roomIsHost?'<button type="button" onclick="roomHeliPlayAgain()">'+escHtml(_t('heliAgain'))+'</button>':'')
+    +'<button type="button" class="'+(_roomIsHost?'sec':'')+'" onclick="heliBackToRoom()">'+escHtml(_t('roomGameBackToRoom'))+'</button>';
+  end.classList.add('show');
+}
+function heliBackToRoom(){
+  var run=_heli; if(run){ if(!run.watch) _heliDone=run.key; heliDispose(run); }
+  _roomGameLastRenderKey=''; roomGameRenderTab();
+}
+function roomHeliPlayAgain(){ if(!roomGameHasPlayers()) return; heliBackToRoom(); roomHeliStartConfirm(); }
+function heliWatch(g){
+  if(_heli||!_roomCode) return;
+  var code=_roomCode, key=g.startedAt;
+  Promise.all([heliLoad(),db.ref('rooms/'+code+'/heli/cfg').once('value')]).then(function(r){
+    var cfg=r[1].val();
+    if(_heli||_roomCode!==code||!_roomGame||_roomGame.startedAt!==key||_roomGame.status!=='active'||!cfg||!cfg.players) return;
+    heliBegin(_roomGame,cfg,true);
+  }).catch(function(e){ console.error('[Heli] watch failed',e); toast(_t('heliLoadFail')); });
+}
+// ── the room lobby while the match runs: the live bar (round, round wins, 'left'); the host closes the match from here too ──
+var _heliLive=null;
+function heliLiveStop(){
+  var L=_heliLive; if(!L) return; _heliLive=null;
+  clearInterval(L.tick); L.offs.forEach(function(f){ try{ f(); }catch(e){} });
+}
+function heliLiveStart(g){
+  var code=_roomCode, key=g.startedAt;
+  if(_heliLive&&_heliLive.key===key&&_heliLive.code===code) return;
+  heliLiveStop();
+  var L=_heliLive={key:key,code:code,cfg:null,e:{},l:{},off:0,tick:0,offs:[],loading:false,retryAt:0};
+  L.tick=setInterval(function(){ if(_heliLive!==L) return; if(_roomCode!==code){ heliLiveStop(); return; } heliLiveRender(); },1000);
+  heliLiveLoad(L);
+}
+function heliLiveLoad(L){
+  if(L.loading||L.cfg||Date.now()<L.retryAt) return;
+  L.loading=true;
+  var base='rooms/'+L.code+'/heli/', acked=(_roomIsHost&&_heliStartP)?_heliStartP.catch(function(){}):Promise.resolve();
+  acked.then(function(){ return Promise.all([heliLoad(),db.ref(base+'cfg').once('value'),db.ref('.info/serverTimeOffset').once('value')]); }).then(function(r){
+    if(_heliLive!==L) return;
+    var cfg=r[1].val(); L.off=r[2].val()||0;
+    if(!cfg||!cfg.players||typeof cfg.t0!=='number'){ L.retryAt=Date.now()+5000; return; }
+    L.cfg=cfg;
+    ['e','l'].forEach(function(k){
+      var ref=db.ref(base+k), cb=function(s){ if(_heliLive!==L) return; L[k]=s.val()||{}; heliLiveRender(); };
+      ref.on('value',cb); L.offs.push(function(){ ref.off('value',cb); });
+    });
+    heliLiveRender();
+  }).catch(function(e){ console.error('[Heli] live status failed',e); L.retryAt=Date.now()+5000; }).then(function(){ L.loading=false; });
+}
+function heliLiveRender(){
+  var L=_heliLive, g=_roomGame; if(!L||!g||g.startedAt!==L.key) return;
+  if(!L.cfg){ heliLiveLoad(L); return; }
+  var ended=!!(L.e&&L.e[0]), msLeft=ended?0:HeliNet.fightEnd(L.cfg)-(Date.now()+L.off);
+  if(_roomIsHost&&(ended||msLeft<-15000||roomLiveAllLeft(L.cfg,L.l))) heliHostFinish(L.code,L.key);
+  if(!document.getElementById('rlb-rows')) return;
+  var sc={}; HeliNet.resolve(L.cfg,{e:L.e,l:L.l}).ranking.forEach(function(x){ sc[x.uid]=x.score; });
+  roomLiveBarFill(L.cfg,Math.min(msLeft,HeliNet.FIGHT_S*1000),L.l,sc);
+}
+// ═══════════════════════════ END CHOPPER STRIKE (online) ═════════════════════════════
 
 
 // ── announcements: a card in the middle of the screen that says what is happening. Once when a game starts (how to
@@ -9928,7 +10161,7 @@ function roomGameRenderTab(){
   var _lateK=(iJoined?1:0)+''+(roomJoinEligible(g)?1:0)+(roomJoinSheetUp()?1:0);   // a late joiner's Join bar (roomLateJoinBarHtml)
   var mode,key;
   if(roomLiveMatch(g)){ mode='match-live'; key='live:'+g.type+':'+g.status+':'+g.startedAt+':'+(g.finishedAt||'')+':'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
-  else if(!g||g.status==='cancelled'||_roomGameResultDismissed||(g.status==='finished'&&!g.winnerUid&&!g.memory&&g.type!=='wyr'&&g.type!=='nhie'&&g.type!=='ttal'&&g.type!=='rps'&&g.type!=='dig'&&g.type!=='bball'&&g.type!=='wiz')){ mode='idle'; key='idle:'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
+  else if(!g||g.status==='cancelled'||_roomGameResultDismissed||(g.status==='finished'&&!g.winnerUid&&!g.memory&&g.type!=='wyr'&&g.type!=='nhie'&&g.type!=='ttal'&&g.type!=='rps'&&g.type!=='dig'&&g.type!=='bball'&&g.type!=='wiz'&&g.type!=='heli')){ mode='idle'; key='idle:'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
   // The reveal overlay is a few seconds; this keeps the result on the Games tab itself until the
   // host starts the next game, so anyone arriving late can still see who won and what they drew.
   else if(g.status==='finished'){ mode='result'; key='result:'+g.finishedAt+':'+(g.winnerUid||'')+':'+roomEffectiveSel()+':'+_roomMembersN+':'+(_roomIsHost?1:0); }
@@ -9977,6 +10210,7 @@ function roomGameRenderTab(){
   if(!(liveOn&&g.type==='dig')) digLiveStop();
   if(!(liveOn&&g.type==='bball')) bballLiveStop();
   if(!(liveOn&&g.type==='wiz')) wizLiveStop();
+  if(!(liveOn&&g.type==='heli')) heliLiveStop();
   var _gameFs=mode==='drawing'||mode==='memory-active'||mode==='wyr-active'||mode==='nhie-active'||mode==='ttal-active'||mode==='rps-active'||mode==='scoring-host'||mode==='scoring-wait'||mode==='result';
   panel.classList.toggle('game-active',_gameFs);
   panel.classList.toggle('game-drawing',mode==='drawing');
@@ -10006,7 +10240,8 @@ function roomGameRenderTab(){
     panel.innerHTML=roomLiveBarHtml(g)+idleHtml();
     if(liveOn&&g.type==='dig'){ digLiveStart(g); digLiveRender(); }
     else if(liveOn&&g.type==='wiz'){ wizLiveStart(g); wizLiveRender(); }
-    if(g.type==='wiz'&&g.status==='finished'&&!(g.wizResult&&g.wizResult.ranking)) wizFillFinal(g);
+    if(g.type==='heli'){ if(liveOn){ heliLiveStart(g); heliLiveRender(); } else if(g.status==='finished'&&!(g.heliResult&&g.heliResult.ranking)) heliFillFinal(g); }
+    else if(g.type==='wiz'&&g.status==='finished'&&!(g.wizResult&&g.wizResult.ranking)) wizFillFinal(g);
     else if(liveOn){ bballLiveStart(g); bballLiveRender(); }
   } else if(mode==='result'){
     if(!_gameResultSounded){ _gameResultSounded=true; _roomGameResultShownAt=Date.now(); if(g.winnerUid){ sfx('win'); haptic('win'); juiceConfetti(); } }
@@ -10061,10 +10296,11 @@ function roomGameRenderTab(){
     }
     panel.innerHTML=resultHtml+roomGamePrevTableHtml();
   } else if(mode==='inviting'){
-    var gameIcon=g.type==='dig'||g.type==='bball'||g.type==='wiz'?_ic(_icGamepad,16):g.type==='memory'?_ic(_icBrain,16):g.type==='wyr'?_ic(_icScale,16):g.type==='nhie'?_ic(_icEyeOff,16):g.type==='ttal'?_ic(_icMask,16):g.type==='rps'?_ic(_icHand,16):_ic(_icBrush,16);
+    var gameIcon=g.type==='dig'||g.type==='bball'||g.type==='wiz'||g.type==='heli'?_ic(_icGamepad,16):g.type==='memory'?_ic(_icBrain,16):g.type==='wyr'?_ic(_icScale,16):g.type==='nhie'?_ic(_icEyeOff,16):g.type==='ttal'?_ic(_icMask,16):g.type==='rps'?_ic(_icHand,16):_ic(_icBrush,16);
     var gameName=_roomGameLabel(g.type);
     var topicStr=g.topic&&g.topic!==gameName?'<div style="font-size:13px;opacity:.7;margin-top:2px">'+escHtml(g.topic)+'</div>':'';
     if(g.type==='dig') topicStr='<div style="font-size:13px;opacity:.7;margin-top:2px">'+escHtml(_t('roomGameDigDesc'))+'</div>';
+    if(g.type==='heli') topicStr='<div style="font-size:13px;opacity:.7;margin-top:2px">'+escHtml(_t('roomGameHeliDesc'))+'</div>';
     if(g.type==='wiz') topicStr='<div style="font-size:13px;opacity:.7;margin-top:2px">'+escHtml(_t('roomGameWizDesc'))+'</div>';
     if(g.type==='bball') topicStr='<div style="font-size:13px;opacity:.7;margin-top:2px">'+escHtml(_t('roomGameBballDesc'))+'</div>';
     // the join step: the host starts once one other player joined (or it starts by itself when full); the others confirm
