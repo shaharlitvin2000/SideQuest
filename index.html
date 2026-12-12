@@ -9900,7 +9900,7 @@ function wizLiveRender(){
 // Lobby, status and result live in games/current like every room game. There is no server judge: every phone counts kills from the same death
 // records and round ends (e/<n>). One match of up to 2:00 (games/heli.js). When the end record e/0 is in, the host writes games/current/heliResult +
 // status 'finished'. Unranked: no points.
-var HELI_MAX_PLAYERS=10, HELI_V=256;
+var HELI_MAX_PLAYERS=10, HELI_V=257;
 var _heliStartP=null, _heliLoadP=null, _heli=null, _heliLaunching=null, _heliDone=null, _heliStartBusy=false, _heliRetries=0, _heliFinBusy=null;
 function heliLoad(){
   if(_heliLoadP) return _heliLoadP;

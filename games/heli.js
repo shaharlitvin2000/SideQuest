@@ -381,7 +381,7 @@ function start(o) {
     curN = n; endInfo = ends[n] || null; TEAMS = teamsOf({ seed: seed, players: cfgP }, n); world = genWorld((seed + n * 7919) >>> 0); gy = world.gy; shots = []; fx = [];
     list.forEach(function (w) { w.team = TEAMS.team[w.uid]; w.alive = !w.left && !(deaths[n] && (w.uid in deaths[n])); w.hp = SOL.hp; w.hide = false; w.meter = COVER.max; w.cdGun = w.cdNade = 0; w.vx = w.vy = 0; w.ai = {}; w.flash = 0; w.rk = 0; });
     ground = list.filter(function (w) { return w.team === 'ground'; }); air = list.filter(function (w) { return w.team === 'air'; });
-    ground.forEach(function (w, k) { var cv2 = world.covers[(k * 3 + 1) % world.covers.length]; w.x = w.rx = w.tx = clamp(cv2.x + (k % 2 ? 1 : -1) * (cv2.w / 2 + 14), 40, WW - 40); w.y = w.ry = w.ty = gy(w.x); w.a = w.ra = -Math.PI / 2 - (w.x < WW * 0.7 ? -0.6 : 0.6); });
+    ground.forEach(function (w, k) { var cv2 = world.covers[(k * 3 + 1) % world.covers.length]; w.pvx = 0; w.x = w.rx = w.tx = clamp(cv2.x + (k % 2 ? 1 : -1) * (cv2.w / 2 + 14), 40, WW - 40); w.y = w.ry = w.ty = gy(w.x); w.a = w.ra = -Math.PI / 2 - (w.x < WW * 0.7 ? -0.6 : 0.6); });
     H = { x: WW * 0.8, y: 260, rx: WW * 0.8, ry: 260, tx: WW * 0.8, ty: 260, vx: 0, vy: 0, dir: -1, tilt: 0, max: HELI.hpBase + HELI.hpPer * Math.max(1, ground.length), hp: 0, alive: true, flash: 0, lastBy: '', crit: false, smokeT: 0, shieldT: 0 };
     H.hp = H.max;
     air.forEach(function (w) { w.x = w.rx = H.x; w.y = w.ry = H.y; w.a = w.ra = Math.PI / 2 + 0.5; });
@@ -621,14 +621,22 @@ function start(o) {
   }
 
   // -- network in --
+  // how much later than usual an event reached this device (server stamp vs synced clock, minus this device's best case)
+  var latBase = null, STALE_S = 0.45;
+  function late(v) {
+    if (!net || !v || typeof v.at !== 'number' || !net.clock) return 0;
+    var l = (net.clock() - v.at) / 1000; if (latBase === null || l < latBase) latBase = l; else latBase += (l - latBase) * 0.01;
+    return Math.max(0, l - latBase);
+  }
   if (net) {
     net.on('pose', function (e) {
       var w = W[e.uid], v = e.v; if (!w || w.local || !v || ((v.f & 4) ? 1 : 0) !== (curN & 1)) return;
-      if (w.team === 'ground') { w.tx = v.x; w.ty = v.y; w.a = v.a; if (w.alive) w.hp = v.hp; w.hide = !!(v.f & 2) && w.alive; w.poseAt = Date.now(); }
-      else { w.a = v.a; if (w === owner() && !H.ownerLocal) { H.vx = (v.x - H.tx) * 10; H.vy = (v.y - H.ty) * 10; H.tx = v.x; H.ty = v.y; if (v.hp < H.hp) H.flash = 0.12; H.hp = Math.min(H.hp, v.hp); H.poseAt = Date.now(); } }
+      var lt = late(v), pdt = v.at && w.pAt ? (v.at - w.pAt) / 1000 : 0.1; if (v.at && w.pAt && v.at < w.pAt) return; w.pAt = v.at || 0; pdt = clamp(pdt, 0.06, 1);
+      if (w.team === 'ground') { var sv = SOL.speed * 1.3; w.pvx = lt > 0.4 || pdt > 0.5 ? 0 : clamp((v.x - w.tx) / pdt, -sv, sv); w.tx = v.x; w.ty = v.y; w.a = v.a; if (w.alive) w.hp = v.hp; w.hide = !!(v.f & 2) && w.alive; w.poseAt = Date.now(); }
+      else { w.a = v.a; if (w === owner() && !H.ownerLocal) { var hv = HELI.speed * 1.2, still = lt > 0.4 || pdt > 0.5; H.vx = still ? 0 : clamp((v.x - H.tx) / pdt, -hv, hv); H.vy = still ? 0 : clamp((v.y - H.ty) / pdt, -hv, hv); H.tx = v.x; H.ty = v.y; if (v.hp < H.hp) H.flash = 0.12; H.hp = Math.min(H.hp, v.hp); H.poseAt = Date.now(); } }
       if (typeof v.sk === 'number' && SKINS) w.skin = skinAt(v.sk);
     });
-    net.on('shot', function (e) { var w = W[e.uid], v = e.v; if (!w || w.local || !w.alive && w.team === 'ground') return; if (phase() !== 'fight') return; if (v.t === 2 || v.t === 3) { crewFx(w, v.t); return; } if ((v.t === 4 || v.t === 1 || v.t === 0) && (v.t === 4) !== (w.team === 'air' && powerOf(w) === 'bomb')) return; spawn(w, v.t, v.x, v.y, v.a); w.ra = w.a = v.a; w.muz = 0.06; });
+    net.on('shot', function (e) { var w = W[e.uid], v = e.v; if (!w || w.local || !w.alive && w.team === 'ground') return; if (phase() !== 'fight') return; if (late(v) > STALE_S && v.t !== 2 && v.t !== 3) return; if (v.t === 2 || v.t === 3) { crewFx(w, v.t); return; } if ((v.t === 4 || v.t === 1 || v.t === 0) && (v.t === 4) !== (w.team === 'air' && powerOf(w) === 'bomb')) return; spawn(w, v.t, v.x, v.y, v.a); w.ra = w.a = v.a; w.muz = 0.06; });
     net.on('death', function (e) { var w = W[e.uid]; if (w) solDie(w, e.by, e.n); });
     net.on('end', function (e) { onEnd(e.n, e.w, e.by, e.at); });
     net.on('leave', function (e) { var w = W[e.uid]; if (!w || w.left) return; w.left = true; if (w.team === 'ground') { w.alive = false; } addFeed(w.name + ' ' + S.left, w.team === 'air' ? 'o' : 'a'); var wasOwner = H.ownerLocal; takeOwner(); setRole(); renderRoster(); });
@@ -729,13 +737,17 @@ function start(o) {
       stepLocal(w, inp, dt, fight && !endInfo);
     });
     if (H.ownerLocal) { H.rx = H.x; H.ry = H.y; }
-    else if (H.alive) { var k = Math.min(1, dt * 10), ex = Math.min(0.15, (Date.now() - (H.poseAt || 0)) / 1000); H.rx += (H.tx + H.vx * ex - H.rx) * k; H.ry += (H.ty + H.vy * ex - H.ry) * k; H.x = H.rx; H.y = H.ry; }
+    else if (H.alive) { var ex = Math.min(0.2, (Date.now() - (H.poseAt || 0)) / 1000), hdx = H.tx + H.vx * ex - H.rx, hdy = H.ty + H.vy * ex - H.ry, hd = hyp(hdx, hdy); if (hd > 900) { H.rx += hdx; H.ry += hdy; } else if (hd > 0.5) { var st = Math.min(hd, (HELI.speed * 1.4 + hd * 3) * dt) / hd; H.rx += hdx * st; H.ry += hdy * st; } H.x = H.rx; H.y = H.ry; }
     if (H.alive) { if (Math.abs(H.vx) > 30) H.dir = H.vx > 0 ? 1 : -1; H.tilt += ((H.vx / HELI.speed) * 0.22 * 1 - H.tilt) * Math.min(1, dt * 4); }
     else if (H.fall) { if (!H.fall.landed) { H.fall.vy += 600 * dt; H.rx = clamp(H.rx + H.fall.vx * dt, 100, WW - 100); H.ry += H.fall.vy * dt; H.tilt += dt * 1.6 * H.dir; if (H.ry >= gy(H.rx) - 30) { H.ry = gy(H.rx) - 30; H.fall.landed = true; boom({ x: H.rx, y: H.ry + 10, team: 'none' }); boom({ x: H.rx - 60, y: H.ry, team: 'none' }); world.fires.push({ x: H.rx, y: gy(H.rx), s: 3 }); world.fires.push({ x: H.rx - 70 * H.dir, y: gy(H.rx - 70 * H.dir), s: 5 }); shake = 1; } } if (Math.random() < 0.5) fx.push({ smoke: 1, x: H.rx + (Math.random() - 0.5) * 60, y: H.ry, vx: 0, vy: -40, t: 0, life: 1.6, s: 12, sd: Math.random() * 9, dark: 1 }); }
     // remote soldiers
     list.forEach(function (w) {
       if (w.local) return;
-      if (w.team === 'ground') { var k2 = Math.min(1, dt * 12); w.moving = Math.abs(w.tx - w.rx) > 1.5; w.rx += (w.tx - w.rx) * k2; w.ry += (w.ty - w.ry) * k2; w.x = w.rx; w.y = w.ry; }
+      if (w.team === 'ground') {   // run toward the last known spot (plus a short guess ahead), never teleport unless far off
+        var ex2 = w.alive && !w.hide ? Math.min(0.2, (Date.now() - (w.poseAt || 0)) / 1000) : 0, gx = clamp(w.tx + (w.pvx || 0) * ex2, 20, WW - 20), ddx = gx - w.rx, ad = Math.abs(ddx);
+        if (ad > 520) w.rx = gx; else w.rx += Math.sign(ddx) * Math.min(ad, (SOL.speed * 1.5 + ad * 4) * dt);
+        var ty2 = Math.abs(gx - w.tx) > 1 && Math.abs(w.ty - gy(w.tx)) < 4 ? gy(gx) : w.ty, ddy = ty2 - w.ry; w.ry += Math.abs(ddy) > 300 ? ddy : ddy * Math.min(1, dt * 12);
+        w.moving = ad > 1.5; w.x = w.rx; w.y = w.ry; }
       var da = Math.atan2(Math.sin(w.a - w.ra), Math.cos(w.a - w.ra)); w.ra += da * Math.min(1, dt * 14);
     });
     list.forEach(function (w) { w.flash = Math.max(0, w.flash - dt); w.muz = Math.max(0, w.muz - dt); });
