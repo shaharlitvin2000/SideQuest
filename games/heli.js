@@ -36,7 +36,7 @@ var STR = {
   impact: 'IMPACT!', rpg: 'ROCKET!', nade: 'GRENADE!', critical: 'CRITICAL!', down: 'CHOPPER DOWN!', timeUp: 'TIME!', noCover: 'Get next to cover to hide',
   out: 'You are out. Watch your team!', heliDown: 'took down the chopper', left: 'left',
   youWin: 'You won!', youLose: 'You lost', round: 'Round {n}/2', swap: 'Round 2: teams swap!', roundWins: 'rounds', roleCrew: 'Your power: {p}',
-  pRocket: 'MISSILES', pRepair: 'REPAIR', pBomb: 'BOMBS', pShield: 'SHIELD', repaired: '+HP', shielded: 'SHIELD!', rotate: 'Turn your phone sideways to play', rotateBtn: 'Full screen', rotateSkip: 'Play like this',
+  pRocket: 'MISSILES', pRepair: 'REPAIR', pBomb: 'BOMBS', pShield: 'SHIELD', repaired: '+HP', shielded: 'SHIELD!', rotate: 'Turn your phone sideways to play', rotateBtn: 'Full screen', rotateSkip: 'Play like this', coverOut: 'COVER OVER!',
   hintKeysS: 'A D to move · W to jump · mouse to aim · click to shoot · E grenade · Shift to hide behind cover',
   hintKeysP: 'WASD to fly · mouse to aim · click to shoot · E rocket', hintKeysG: 'mouse to aim · click to use your power',
   hintTouchS: 'Left thumb moves (push up to jump) · hold FIRE to shoot, drag it to aim · COVER next to cover hides you',
@@ -538,7 +538,7 @@ function start(o) {
 
   // -- damage (only where the target lives) --
   function hurtSol(g, dmg, by) {
-    if (!g.alive || g.hide || phase() !== 'fight') return;
+    if (!g.alive || g.hide || g.protT > 0 || phase() !== 'fight') return;
     g.hp -= dmg; g.lastBy = by; dmgText(g.x, g.y - 60, dmg);
     if (g.hp <= 0) { g.hp = 0; solDie(g, by, curN); if (g === me && net) { sendPose(true); net.death(curN, by); } }
   }
@@ -678,11 +678,12 @@ function start(o) {
     if (w.team === 'ground') {
       if (!w.alive) return;
       if (fight && inp.cover) {
-        if (w.hide) { w.hide = false; sendPoseIf(w); }
+        if (w.hide) { w.hide = false; w.protT = 0.6; sendPoseIf(w); }
         else if (coverAt(w.x) && w.meter > 0.6) { var cvh = coverAt(w.x); w.hide = true; w.vx = 0; w.x = clamp(w.x, cvh.x - cvh.w / 2 + 18, cvh.x + cvh.w / 2 - 18); w.y = gy(w.x); sendPoseIf(w); }
         else if (w === me) { callout(w.x, w.y - 70, S.noCover, '#FFF9EC'); }
       }
-      if (w.hide) { w.meter -= dt; if (w.meter <= 0) { w.meter = 0; w.hide = false; sendPoseIf(w); } }
+      w.protT = Math.max(0, (w.protT || 0) - dt);
+      if (w.hide) { w.meter -= dt; if (w.meter <= 0) { w.meter = 0; w.hide = false; w.protT = 0.8; sendPoseIf(w); if (w === me) { callout(w.x, w.y - 80, S.coverOut, '#FF5A36'); snd('hit', 1); } } }
       else w.meter = Math.min(COVER.max, w.meter + COVER.regen * dt);
       w.vx = fight && !w.hide ? inp.mx * SOL.speed : 0;
       if (fight && inp.jump && w.ground && !w.hide) { w.vy = -SOL.jump; w.ground = false; }
