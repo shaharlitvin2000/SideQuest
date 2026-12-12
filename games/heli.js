@@ -23,6 +23,7 @@ var GUN = { speed: 1150, dmg: 7, cd: 0.15, life: 1.3, spread: 0.035 };
 var ROCKET = { speed: 720, dmg: 45, rad: 85, cd: 4.5, life: 2 };
 var NADE = { speed: 860, dmg: 40, rad: 95, cd: 4.5, fuse: 1.6, grav: 620 };
 var COVER = { max: 10, regen: 0.8, reach: 32 };
+var ONE_V_ONE = { dmg: 0.6, heliHp: 400 };   // one soldier on the ground: easier for them
 var HELI = { speed: 330, acc: 950, minY: 130, maxY: 540, hpBase: 300, hpPer: 260 };
 var CREW = ['rocket', 'repair', 'bomb', 'shield'], PCD = { rocket: 2.2, repair: 7, bomb: 2.4, shield: 12 }, BOMB = { dmg: 55, rad: 95, grav: 700 }, SHIELD_S = 3, REPAIR_K = 0.12;
 var SEATS = [[6, 20], [-18, 21], [28, 21], [-40, 21]], HS = 1.25, SS = 1.4;
@@ -382,7 +383,7 @@ function start(o) {
     list.forEach(function (w) { w.team = TEAMS.team[w.uid]; w.alive = !w.left && !(deaths[n] && (w.uid in deaths[n])); w.hp = SOL.hp; w.hide = false; w.meter = COVER.max; w.cdGun = w.cdNade = 0; w.vx = w.vy = 0; w.ai = {}; w.flash = 0; w.rk = 0; });
     ground = list.filter(function (w) { return w.team === 'ground'; }); air = list.filter(function (w) { return w.team === 'air'; });
     ground.forEach(function (w, k) { var cv2 = world.covers[(k * 3 + 1) % world.covers.length]; w.pvx = 0; w.x = w.rx = w.tx = clamp(cv2.x + (k % 2 ? 1 : -1) * (cv2.w / 2 + 14), 40, WW - 40); w.y = w.ry = w.ty = gy(w.x); w.a = w.ra = -Math.PI / 2 - (w.x < WW * 0.7 ? -0.6 : 0.6); });
-    H = { x: WW * 0.8, y: 260, rx: WW * 0.8, ry: 260, tx: WW * 0.8, ty: 260, vx: 0, vy: 0, dir: -1, tilt: 0, max: HELI.hpBase + HELI.hpPer * Math.max(1, ground.length), hp: 0, alive: true, flash: 0, lastBy: '', crit: false, smokeT: 0, shieldT: 0 };
+    H = { x: WW * 0.8, y: 260, rx: WW * 0.8, ry: 260, tx: WW * 0.8, ty: 260, vx: 0, vy: 0, dir: -1, tilt: 0, max: ground.length === 1 ? ONE_V_ONE.heliHp : HELI.hpBase + HELI.hpPer * ground.length, hp: 0, alive: true, flash: 0, lastBy: '', crit: false, smokeT: 0, shieldT: 0 };
     H.hp = H.max;
     air.forEach(function (w) { w.x = w.rx = H.x; w.y = w.ry = H.y; w.a = w.ra = Math.PI / 2 + 0.5; });
     rootEl.classList.remove('dead'); takeOwner(); setRole();
@@ -539,6 +540,7 @@ function start(o) {
   // -- damage (only where the target lives) --
   function hurtSol(g, dmg, by) {
     if (!g.alive || g.hide || g.protT > 0 || phase() !== 'fight') return;
+    if (ground.length === 1) dmg *= ONE_V_ONE.dmg;   // a lone soldier vs the chopper takes less damage
     g.hp -= dmg; g.lastBy = by; dmgText(g.x, g.y - 60, dmg);
     if (g.hp <= 0) { g.hp = 0; solDie(g, by, curN); if (g === me && net) { sendPose(true); net.death(curN, by); } }
   }
