@@ -989,7 +989,7 @@
               ".validate": "newData.isNumber() && (newData.val() + '').matches(/^([2-9]|10)$/)"
             },
             "ver": {
-              ".validate": "newData.isNumber() && newData.val() === 1"
+              ".validate": "newData.isNumber() && newData.val() === 2"
             },
             "players": {
               "$uid": {
@@ -1026,7 +1026,7 @@
                 ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2500"
               },
               "f": {
-                ".validate": "newData.isNumber() && (newData.val() + '').matches(/^[0-3]$/)"
+                ".validate": "newData.isNumber() && (newData.val() + '').matches(/^[0-7]$/)"
               },
               "sk": {
                 ".validate": "newData.isNumber() && (newData.val() + '').matches(/^[0-9]$/)"
@@ -1056,7 +1056,7 @@
                 ".validate": "newData.isNumber() && newData.val() >= -7 && newData.val() <= 7"
               },
               "t": {
-                ".validate": "newData.val() === 0 || newData.val() === 1"
+                ".validate": "newData.isNumber() && (newData.val() + '').matches(/^[0-4]$/)"
               },
               "at": {
                 ".validate": "newData.val() === now"
@@ -1070,7 +1070,7 @@
             "$uid": {
               "$n": {
                 ".write": "$uid === auth.uid && newData.exists() && root.child('rooms').child($code).child('members').child(auth.uid).exists() && root.child('rooms').child($code).child('heli').child('cfg').child('players').child(auth.uid).exists() && !root.child('rooms').child($code).child('heli').child('l').child(auth.uid).exists() && root.child('rooms').child($code).child('games').child('current').child('type').val() === 'heli' && root.child('rooms').child($code).child('games').child('current').child('status').val() === 'active'",
-                ".validate": "!data.exists() && $n === '0' && newData.hasChildren(['by','at'])",
+                ".validate": "!data.exists() && ($n === '0' || $n === '1') && newData.hasChildren(['by','at'])",
                 "by": {
                   ".validate": "newData.isString() && newData.val().length <= 128 && newData.val() !== auth.uid && (newData.val() === '' || root.child('rooms').child($code).child('heli').child('cfg').child('players').child(newData.val()).exists())"
                 },
@@ -1086,7 +1086,7 @@
           "e": {
             "$n": {
               ".write": "newData.exists() && root.child('rooms').child($code).child('members').child(auth.uid).exists() && root.child('rooms').child($code).child('heli').child('cfg').child('players').child(auth.uid).exists() && !root.child('rooms').child($code).child('heli').child('l').child(auth.uid).exists() && root.child('rooms').child($code).child('games').child('current').child('type').val() === 'heli' && root.child('rooms').child($code).child('games').child('current').child('status').val() === 'active'",
-              ".validate": "!data.exists() && $n === '0' && newData.hasChildren(['w','at'])",
+              ".validate": "!data.exists() && ($n === '0' || $n === '1') && newData.hasChildren(['w','at'])",
               "w": {
                 ".validate": "newData.isString() && (newData.val() === '' || newData.val() === 'air' || newData.val() === 'ground')"
               },
