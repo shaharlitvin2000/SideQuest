@@ -120,9 +120,9 @@ var HeliNet = {
     return u;
   },
   create: function (o) {
-    var lastK = 0, db = o.db, TS = o.ts, base = 'rooms/' + o.roomCode + '/heli/', uid = o.uid, offset = 0, gotOff = false, offs = [], subs = {}, closed = false, left = false;
+    var lastK = 0, db = o.db, TS = o.ts, base = 'rooms/' + o.roomCode + '/heli/', uid = o.uid, offset = 0, gotOff = false, offs = [], subs = {}, pend = {}, closed = false, left = false;
     function ref(p) { return db.ref(base + p); }
-    function emit(n, v) { (subs[n] || []).slice().forEach(function (cb) { try { cb(v); } catch (e) { console.warn('[Heli] ' + n, e); } }); }
+    function emit(n, v) { if (!subs[n]) { (pend[n] || (pend[n] = [])).push(v); return; } subs[n].slice().forEach(function (cb) { try { cb(v); } catch (e) { console.warn('[Heli] ' + n, e); } }); }
     function listen(r, ev, cb) { r.on(ev, cb, function (e) { console.warn('[Heli] listener', e && e.message); }); offs.push(function () { try { r.off(ev, cb); } catch (e) {} }); }
     listen(db.ref('.info/serverTimeOffset'), 'value', function (s) { var v = s.val(); if (typeof v === 'number') { offset = v; gotOff = true; } });
     function pose(s) { if (s.key !== uid) emit('pose', { uid: s.key, v: s.val() }); }
@@ -136,7 +136,7 @@ var HeliNet = {
     return {
       clock: function () { return Date.now() + offset; },
       ready: function (ms) { return new Promise(function (res) { var a = Date.now(); (function w() { if (gotOff || Date.now() - a > (ms || 2500)) res(gotOff); else setTimeout(w, 40); })(); }); },
-      on: function (n, cb) { (subs[n] || (subs[n] = [])).push(cb); },
+      on: function (n, cb) { (subs[n] || (subs[n] = [])).push(cb); var q = pend[n]; if (q) { delete pend[n]; q.forEach(function (v) { try { cb(v); } catch (e) { console.warn('[Heli] ' + n, e); } }); } },   // events that came in before the game listened are handed over
       pose: function (p) {
         if (closed || left || poseBusy > 6) return; poseBusy++;
         ref('p/' + uid).set({ x: Math.round(clamp(p.x, 0, WW)), y: Math.round(clamp(p.y, 0, 1200)), a: Math.round(p.a * 100) / 100, hp: Math.max(0, Math.round(p.hp)), f: p.f | 0, sk: p.sk | 0, at: TS }).then(function () { poseBusy--; }, function () { poseBusy--; });
@@ -355,7 +355,7 @@ function start(o) {
       x: 0, y: 0, vx: 0, vy: 0, a: 0, rx: 0, ry: 0, ra: 0, tx: 0, ty: 0, hide: false, meter: COVER.max, cdGun: 0, cdNade: 0, flash: 0, muz: 0, kills: 0, moving: false, ground: true, lastBy: '', skin: skinAt(mine ? o.mySkin : p.i), ai: {}, poseAt: 0 };
     W[u] = w; list.push(w); if (mine) me = w;
   });
-  var ground = [], air = [], H = { alive: false }, role = '', curN = -1, ends = {}, deaths = {}, endInfo = null;
+  var pendMine = null, ground = [], air = [], H = { alive: false }, role = '', curN = -1, ends = {}, deaths = {}, endInfo = null;
   var shots = [], fx = [], sessionOver = false, stopped = false, endRes = null, raf = 0, lastT = performance.now() / 1000, feedN = 0, fightAt = 0, endAt = 0;
   function owner() { for (var i = 0; i < air.length; i++) if (!air[i].left) return air[i]; return null; }
   function crew() { var p = owner(), out = [p]; air.forEach(function (w) { if (w !== p && !w.left) out.push(w); }); return out; }
@@ -379,7 +379,7 @@ function start(o) {
   }
   function roundStart(n) { if (n === 0) return t0 + LEAD_MS; var e = ends[n - 1]; return e ? e.at + ROUND_GAP_MS : null; }
   function enterRound(n) {
-    curN = n; endInfo = ends[n] || null; TEAMS = teamsOf({ seed: seed, players: cfgP }, n); world = genWorld((seed + n * 7919) >>> 0); gy = world.gy; shots = []; fx = [];
+    curN = n; endInfo = ends[n] || null; if (endInfo && n >= ROUNDS - 1) setTimeout(finishSession, END_GAP_MS); TEAMS = teamsOf({ seed: seed, players: cfgP }, n); world = genWorld((seed + n * 7919) >>> 0); gy = world.gy; shots = []; fx = [];
     list.forEach(function (w) { w.team = TEAMS.team[w.uid]; w.alive = !w.left && !(deaths[n] && (w.uid in deaths[n])); w.hp = SOL.hp; w.hide = false; w.meter = COVER.max; w.cdGun = w.cdNade = 0; w.vx = w.vy = 0; w.ai = {}; w.flash = 0; w.rk = 0; });
     ground = list.filter(function (w) { return w.team === 'ground'; }); air = list.filter(function (w) { return w.team === 'air'; });
     ground.forEach(function (w, k) { var cv2 = world.covers[(k * 3 + 1) % world.covers.length]; w.pvx = 0; w.x = w.rx = w.tx = clamp(cv2.x + (k % 2 ? 1 : -1) * (cv2.w / 2 + 14), 40, WW - 40); w.y = w.ry = w.ty = gy(w.x); w.a = w.ra = -Math.PI / 2 - (w.x < WW * 0.7 ? -0.6 : 0.6); });
@@ -646,8 +646,11 @@ function start(o) {
   function takeOwner() { var ow = owner(); H.ownerLocal = !!(ow && ow.local); if (H.ownerLocal) { H.x = H.rx; H.y = H.ry; } }
   takeOwner();
   var poseT = 0;
+  var saveT = 0, saveKey = 'hc_last_' + seed + '_' + t0;
+  try { var sv0 = JSON.parse(localStorage.getItem(saveKey) || 'null'); if (sv0 && me && sv0.u === me.uid) pendMine = sv0; } catch (e) {}
   function sendPose(force) {
     if (!net || !me || sessionOver) return; var t = performance.now(); if (!force && t - poseT < 100) return; poseT = t;
+    if (t - saveT > 500 || force) { saveT = t; try { var alive = me.team === 'ground' ? me.alive : H.alive && H.ownerLocal; if (alive && phase() === 'fight') localStorage.setItem(saveKey, JSON.stringify({ u: me.uid, n: curN, at: now(), hp: Math.round(me.team === 'ground' ? me.hp : H.hp), x: Math.round(me.team === 'ground' ? me.x : H.x), y: Math.round(me.team === 'ground' ? me.y : H.y) })); } catch (e) {} }
     if (me.team === 'ground') net.pose({ x: me.x, y: me.y, a: me.a, hp: me.hp, f: (me.alive ? 1 : 0) | (me.hide ? 2 : 0) | ((curN & 1) ? 4 : 0), sk: SKINS ? Math.max(0, SKINS.indexOf(me.skin)) : 0 });
     else net.pose({ x: H.x, y: H.y, a: me.a, hp: H.ownerLocal ? H.hp : 0, f: (H.alive ? 1 : 0) | ((curN & 1) ? 4 : 0), sk: SKINS ? Math.max(0, SKINS.indexOf(me.skin)) : 0 });
   }
@@ -725,6 +728,13 @@ function start(o) {
   function frame() {
     raf = requestAnimationFrame(frame);
     var t = performance.now() / 1000, dt = Math.min(0.05, t - lastT); lastT = t; if (stopped) return;
+    if (pendMine && me && phase() === 'fight') {   // back after a refresh: carry on with the health and spot I had, not a fresh start
+      var pm = pendMine; pendMine = null;
+      if (pm.n === curN && now() - pm.at < 20000) {
+        if (me.team === 'ground' && me.alive) { me.hp = Math.min(me.hp, Math.max(1, pm.hp)); me.x = me.rx = me.tx = pm.x; me.y = me.ry = me.ty = pm.y; sendPose(true); }
+        else if (me.team === 'air' && me === owner() && H.ownerLocal && H.alive && pm.hp > 0) { H.hp = Math.min(H.hp, pm.hp); H.x = H.rx = pm.x; H.y = H.ry = pm.y; sendPose(true); }
+      }
+    }
     var nw0 = now(); if (!sessionOver && curN < ROUNDS - 1 && ends[curN] && roundStart(curN + 1) !== null && nw0 >= roundStart(curN + 1)) enterRound(curN + 1);
     var ph = phase(), fight = ph === 'fight', nw = now();
     H.shieldT = Math.max(0, (H.shieldT || 0) - dt);
@@ -738,7 +748,7 @@ function start(o) {
       var inp = w === me && !o.autoplay ? myInput() : botInput(w, dt);
       stepLocal(w, inp, dt, fight && !endInfo);
     });
-    if (H.ownerLocal) { H.rx = H.x; H.ry = H.y; }
+    if (H.ownerLocal && H.alive) { H.rx = H.x; H.ry = H.y; }
     else if (H.alive) { var ex = Math.min(0.2, (Date.now() - (H.poseAt || 0)) / 1000), hdx = H.tx + H.vx * ex - H.rx, hdy = H.ty + H.vy * ex - H.ry, hd = hyp(hdx, hdy); if (hd > 900) { H.rx += hdx; H.ry += hdy; } else if (hd > 0.5) { var st = Math.min(hd, (HELI.speed * 1.4 + hd * 3) * dt) / hd; H.rx += hdx * st; H.ry += hdy * st; } H.x = H.rx; H.y = H.ry; }
     if (H.alive) { if (Math.abs(H.vx) > 30) H.dir = H.vx > 0 ? 1 : -1; H.tilt += ((H.vx / HELI.speed) * 0.22 * 1 - H.tilt) * Math.min(1, dt * 4); }
     else if (H.fall) { if (!H.fall.landed) { H.fall.vy += 600 * dt; H.rx = clamp(H.rx + H.fall.vx * dt, 100, WW - 100); H.ry += H.fall.vy * dt; H.tilt += dt * 1.6 * H.dir; if (H.ry >= gy(H.rx) - 30) { H.ry = gy(H.rx) - 30; H.fall.landed = true; boom({ x: H.rx, y: H.ry + 10, team: 'none' }); boom({ x: H.rx - 60, y: H.ry, team: 'none' }); world.fires.push({ x: H.rx, y: gy(H.rx), s: 3 }); world.fires.push({ x: H.rx - 70 * H.dir, y: gy(H.rx - 70 * H.dir), s: 5 }); shake = 1; } } if (Math.random() < 0.5) fx.push({ smoke: 1, x: H.rx + (Math.random() - 0.5) * 60, y: H.ry, vx: 0, vy: -40, t: 0, life: 1.6, s: 12, sd: Math.random() * 9, dark: 1 }); }

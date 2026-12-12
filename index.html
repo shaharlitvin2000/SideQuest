@@ -9900,7 +9900,7 @@ function wizLiveRender(){
 // Lobby, status and result live in games/current like every room game. There is no server judge: every phone counts kills from the same death
 // records and round ends (e/<n>). One match of up to 2:00 (games/heli.js). When the end record e/0 is in, the host writes games/current/heliResult +
 // status 'finished'. Unranked: no points.
-var HELI_MAX_PLAYERS=10, HELI_V=257;
+var HELI_MAX_PLAYERS=10, HELI_V=258;
 var _heliStartP=null, _heliLoadP=null, _heli=null, _heliLaunching=null, _heliDone=null, _heliStartBusy=false, _heliRetries=0, _heliFinBusy=null;
 function heliLoad(){
   if(_heliLoadP) return _heliLoadP;
@@ -9953,16 +9953,19 @@ function roomHeliHostBegin(joinedSnap){
 // host: at most one player is left in the match: count the stored round wins and close the match for everyone
 function heliHostFinish(code,key){
   if(!_roomIsHost||_roomCode!==code||!_roomGame||_roomGame.type!=='heli'||_roomGame.status!=='active'||_roomGame.startedAt!==key||_heliFinBusy===key) return;
-  _heliFinBusy=key;
-  Promise.all([heliLoad(),db.ref('rooms/'+code+'/heli').once('value')]).then(function(r){
+  _heliFinBusy=key; var retry=false;
+  Promise.all([heliLoad(),db.ref('rooms/'+code+'/heli').once('value'),db.ref('.info/serverTimeOffset').once('value')]).then(function(r){
     var d=r[1].val(); if(!d||!d.cfg) return;
     var L=d.l||{}, inMatch=Object.keys(d.cfg.players).filter(function(u){ return !L[u]; }).length;
-    if(!(d.e&&d.e[HeliNet.ROUNDS-1])&&inMatch>0&&Date.now()<HeliNet.roundEnd(d.cfg,d.e)+15000) return;
+    if(!(d.e&&d.e[HeliNet.ROUNDS-1])&&inMatch>0&&Date.now()+(r[2].val()||0)<HeliNet.roundEnd(d.cfg,d.e)+15000){ retry=true; return; }
     if(!_roomGame||_roomGame.startedAt!==key||_roomGame.status!=='active') return;
     var res=HeliNet.resolve(d.cfg,d), u={}, b='rooms/'+code+'/games/current/';
     u[b+'heliResult']={ranking:res.ranking,winners:res.winners,rounds:res.rounds}; u[b+'status']='finished'; u[b+'finishedAt']=firebase.database.ServerValue.TIMESTAMP;
     return db.ref().update(u);
-  }).catch(function(e){ console.warn('[Heli] finish failed',e&&e.code); }).then(function(){ if(_heliFinBusy===key) setTimeout(function(){ if(_heliFinBusy===key) _heliFinBusy=null; },3000); });
+  }).catch(function(e){ console.warn('[Heli] finish failed',e&&e.code); retry=true; }).then(function(){
+    // not over yet (the last round's end is still on its way, or time is not up): look again, until the match is closed
+    setTimeout(function(){ if(_heliFinBusy===key) _heliFinBusy=null; if(retry) heliHostFinish(code,key); },3000);
+  });
 }
 // a match that was closed without standings (an older server timeout): count them from the match's own records, show them in the
 // lobby's final card, and the host stores them so everyone gets the same list
