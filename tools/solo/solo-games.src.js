@@ -45,6 +45,94 @@ function _soloCanPlay(){
   return true;
 }
 
+// ══════════ VERIFIED RUNS + LEADERBOARD ══════════
+// Every run is played in fixed steps of SOLO_STEP seconds, its course comes from a seeded random generator, and the
+// player's inputs are recorded by step number. A run that beats the player's board score is sent to the soloSubmit
+// function, which loads this same file (verbatim copy: firebase/functions/solo-sim.js, written by tools/solo/build.js)
+// and plays the run again from the seed and the inputs. Only the score the SERVER gets goes on the board, so a changed
+// copy of the game in the browser (god mode, x10 score...) just gets the score its inputs really earn.
+// Gameplay code may use only + - * / Math.sqrt/floor/round/min/max/abs and _soloSin (no Math.sin/cos/hypot), because
+// those give the same bits in every browser and in Node; anything that changes the course draws from the game's seeded
+// generator, never Math.random (cosmetic things - particles, shake, stars - keep Math.random).
+var SOLO_STEP=1/240, SOLO_VER=1;
+var _soloSim=typeof __SOLO_SIM__!=='undefined'&&__SOLO_SIM__===true;   // true only inside the server's replay sandbox
+function _soloRng(seed){var a=seed>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+function _soloSeed(){ try{var u=new Uint32Array(1);crypto.getRandomValues(u);return u[0];}catch(e){return Math.floor(Math.random()*4294967296)>>>0;} }
+var _SOLO_2PI=6.283185307179586,_SOLO_PI=3.141592653589793;
+function _soloSin(x){   // sine from + - * / only (Taylor to x^17 on [-pi/2, pi/2]): identical in every engine
+  var r=x-Math.round(x/_SOLO_2PI)*_SOLO_2PI;
+  if(r>_SOLO_PI/2) r=_SOLO_PI-r; else if(r<-_SOLO_PI/2) r=-_SOLO_PI-r;
+  var r2=r*r,t=r,s=r;
+  for(var k=1;k<=8;k++){t=-t*r2/((2*k)*(2*k+1));s+=t;}
+  return s;
+}
+function _soloHyp(dx,dy){return Math.sqrt(dx*dx+dy*dy);}
+// a run's record: game, seed, the screen size it started at, and events as flat triplets [step, code, value]
+// codes: 1 press / 2 release (Roof Run), 3 resize (value vw*65536+vh), 4 direction (Sky Hop), 5 bird height (Dodge Run)
+function _soloRec(g,seed){ return {g:g,v:SOLO_VER,seed:seed,vw:window.innerWidth|0,vh:window.innerHeight|0,ev:[]}; }
+function _soloEv(rec,tick,code,val){ if(!rec||_soloSim) return; var e=rec.ev,n=e.length; if(code===5&&n&&e[n-3]===tick&&e[n-2]===5){e[n-1]=val;return;} if(n<900000) e.push(tick,code,val); }
+// replay: apply each event before the step it was recorded at; stop at death or at the step the run ended
+function _soloReplayRun(rec,end,api){
+  var ev=rec.ev,k=0,t=0;
+  api.init(rec.seed>>>0,rec.vw,rec.vh);
+  while(t<end&&api.alive()){
+    while(k<ev.length&&ev[k]===t){ api.apply(ev[k+1],ev[k+2]); k+=3; }
+    api.step(); t++;
+  }
+  return {s:api.score(),t:t,dead:!api.alive()};
+}
+var _soloReplayers={};
+if(_soloSim) window.__soloReplay=function(rec,end){ var r=_soloReplayers[rec.g]; return r?r(rec,end):null; };
+
+// board: the server's best per game for this player, and the top 10 shown on each game's start screen
+var _soloMine={},_soloMineAt={};
+function _soloNick(){ try{ return (localStorage.getItem('sq_nickname')||'').slice(0,20); }catch(e){ return ''; } }
+function _soloUid(){ try{ return firebase.auth().currentUser.uid; }catch(e){ return null; } }
+function _soloPack(rec){ // ticks as differences from the previous event: a much shorter payload
+  var e=rec.ev,o=new Array(e.length),last=0;
+  for(var i=0;i<e.length;i+=3){o[i]=e[i]-last;last=e[i];o[i+1]=e[i+1];o[i+2]=e[i+2];}
+  return {g:rec.g,v:rec.v,seed:rec.seed,vw:rec.vw,vh:rec.vh,ev:o};
+}
+function _soloFinish(rec,endTick,score,onBoard){
+  if(_soloSim||!rec||!(score>0)||score<=(_soloMine[rec.g]||0)) return;
+  var d=_soloPack(rec);d.end=endTick;d.claim=score;d.n=_soloNick();
+  try{ roomFn('soloSubmit')(d).then(function(r){
+    var x=r&&r.data;if(!x) return;
+    if(typeof x.best==='number') _soloMine[rec.g]=x.best;
+    _soloBoardLoad(rec.g,true);
+    if(onBoard) onBoard(x);
+  }).catch(function(e){ try{console.warn('[solo] submit failed',e&&e.message);}catch(_){} }); }catch(e){}
+}
+function _soloBoardLoad(g,force){
+  var el=document.getElementById(g+'-board');if(!el) return;
+  if(!force&&_soloMineAt[g]&&Date.now()-_soloMineAt[g]<15000){ return; }
+  _soloMineAt[g]=Date.now();
+  try{
+    var uid=_soloUid();
+    firebase.database().ref('soloBoard/'+g).orderByChild('s').limitToLast(10).once('value').then(function(snap){
+      var rows=[];snap.forEach(function(c){var v=c.val()||{};rows.push({k:c.key,n:String(v.n||''),s:+v.s||0});});
+      rows.sort(function(a,b){return b.s-a.s;});
+      if(uid){ var me=null;for(var i=0;i<rows.length;i++)if(rows[i].k===uid)me=rows[i]; if(me&&me.s>(_soloMine[g]||0))_soloMine[g]=me.s; }
+      _soloBoardRender(el,g,rows,uid);
+    }).catch(function(){});
+    if(uid&&!(g in _soloMine)) firebase.database().ref('soloBoard/'+g+'/'+uid+'/s').once('value').then(function(s){ var v=+s.val()||0; if(v>(_soloMine[g]||0)) _soloMine[g]=v; }).catch(function(){});
+  }catch(e){}
+}
+var _SOLO_BOARD_T={en:'Top players',he:'השחקנים הכי טובים',es:'Mejores jugadores',ru:'Лучшие игроки'};
+function _soloBoardRender(el,g,rows,uid){
+  el.textContent='';
+  if(!rows.length){ el.style.display='none'; return; }
+  el.style.display='';
+  var l=(typeof curLang!=='undefined'&&curLang)||'en',h=document.createElement('div');h.className='solo-board-h';h.textContent='🏆 '+(_SOLO_BOARD_T[l]||_SOLO_BOARD_T.en);el.appendChild(h);
+  for(var i=0;i<rows.length;i++){
+    var r=document.createElement('div');r.className='solo-board-r'+(rows[i].k===uid?' me':'');
+    var a=document.createElement('span');a.className='solo-board-i';a.textContent=(i+1)+'.';
+    var b=document.createElement('span');b.className='solo-board-n';b.textContent=rows[i].n||'?';b.dir='auto';
+    var c=document.createElement('span');c.className='solo-board-s';c.textContent=rows[i].s+(g==='tower'?'m':'');
+    r.appendChild(a);r.appendChild(b);r.appendChild(c);el.appendChild(r);
+  }
+}
+
 // ══════════ DODGE RUN (singleplayer) ══════════
 (function(){
 var _dg={active:false};
@@ -58,12 +146,14 @@ var _dCombo=0,_dComboT=0,_dGameTime=0,_dCheat=false,_dW0=0;
 var _dBASE=190,_dPX=0.15;
 var _dS=1,_dT=0,_dScroll=0;
 var _dTouchLastY=null;
+var _dRnd=Math.random,_dRec=null,_dTick=0,_dAcc=0;   // seeded course generator, the run's record, steps played, time not yet stepped
 var _dAudioCtx=null,_dSfxOn=true,_dSettingsFrom='start';
 var _dCompressor=null;
 var _dArpNotes=[523,587,659,784,880,1047,1175,1319,1568,1760,2093];
 
 function _dPick(arr){return arr[Math.floor(Math.random()*arr.length)];}
 function _dLerp(a,b,t){return a+(b-a)*t;}
+function _dPickR(arr){return arr[Math.floor(_dRnd()*arr.length)];}
 
 var _dLastSfxT=0;
 function _dEnsureAudio(){
@@ -119,13 +209,17 @@ function _dDrawStartBird(){
 }
 
 
-function _dResize(){
-  _ddpr=window.devicePixelRatio||1;
-  var vw=window.innerWidth,vh=window.innerHeight;
+function _dDims(vw,vh){
   // world scale: on a phone the world is the screen (scale 1); on a big screen the same ~440-unit-tall world is drawn larger,
   // so the fish and obstacles stay a readable size instead of shrinking into a huge empty canvas
   _dS=Math.max(1,Math.min(vw,vh)/440);
   _dW=vw/_dS;_dH=vh/_dS;
+}
+function _dResize(){
+  _ddpr=window.devicePixelRatio||1;
+  var vw=window.innerWidth,vh=window.innerHeight;
+  _dDims(vw,vh);
+  if(_dState==='playing'||_dState==='paused') _soloEv(_dRec,_dTick,3,(vw|0)*65536+(vh|0));
   _dc.width=vw*_ddpr;_dc.height=vh*_ddpr;
   _dctx.setTransform(_ddpr*_dS,0,0,_ddpr*_dS,0,0);
   _dInitStars();
@@ -136,7 +230,9 @@ function _dInitStars(){
   for(var i=0;i<34;i++) _dStars.push({x:Math.random()*_dW,y:Math.random()*_dH,size:.8+Math.random()*2.4,speed:.08+Math.random()*.3,alpha:.12+Math.random()*.25,wob:Math.random()*6});
 }
 
-function _dInit(){
+function _dInit(seed){
+  if(seed===undefined) seed=_soloSeed();
+  _dRnd=_soloRng(seed);_dRec=_soloRec('dodge',seed);_dTick=0;_dAcc=0;
   _dPlayer={x:_dW*_dPX,y:_dH/2,trail:[],wingPhase:0,tilt:0,glow:0};
   _dObs=[];_dOrbs=[];_dParts=[];_dPopups=[];
   _dScoreF=0;_dScore=0;_dSpeed=_dBASE;_dCheat=false;_dRealT0=_dNow();_dW0=_soloWT;_soloWStale=false;
@@ -181,15 +277,15 @@ function _dVertClear(newOb){
 
 function _dSpawnOb(){
   var types=_dDiff<4?['saw']:_dDiff<10?['saw','barrier']:_dDiff<20?['saw','barrier','missile']:['saw','barrier','missile','mine'];
-  var type=_dPick(types);
+  var type=_dPickR(types);
   var m=18;var bs=Math.min(.25,_dDiff*.01);   // obstacles reach the very top and bottom too, so hugging an edge is not a safe spot
-  var rawY=m+Math.random()*(_dH-m*2);
+  var rawY=m+_dRnd()*(_dH-m*2);
   var biasedY=_dPlayer?_dLerp(rawY,_dPlayer.y,bs):rawY;
   var y=Math.max(m,Math.min(_dH-m,biasedY));
   var ob;
-  if(type==='saw'){var r=16+Math.random()*10;ob={type:'saw',x:_dW+r+10,y:y,r:r,speed:1,rot:0};}
-  else if(type==='barrier'){var maxH=Math.min(140,70+_dDiff*3);var h=60+Math.random()*(maxH-60);var by=Math.max(0,Math.min(_dH-h,y-h/2));ob={type:'barrier',x:_dW+20,y:by,w:18,h:h,speed:.9,stripeOff:0};}
-  else if(type==='missile') ob={type:'missile',x:_dW+30,y:y,speed:1.6+Math.random()*.4,size:14};
+  if(type==='saw'){var r=16+_dRnd()*10;ob={type:'saw',x:_dW+r+10,y:y,r:r,speed:1,rot:0};}
+  else if(type==='barrier'){var maxH=Math.min(140,70+_dDiff*3);var h=60+_dRnd()*(maxH-60);var by=Math.max(0,Math.min(_dH-h,y-h/2));ob={type:'barrier',x:_dW+20,y:by,w:18,h:h,speed:.9,stripeOff:0};}
+  else if(type==='missile') ob={type:'missile',x:_dW+30,y:y,speed:1.6+_dRnd()*.4,size:14};
   else ob={type:'mine',x:_dW+20,y:y,r:12,speed:.7,pulsePhase:Math.random()*Math.PI*2};
   ob.hit=false;
   var nb=_dObBounds(ob);
@@ -207,7 +303,7 @@ function _dSpawnEdge(){
 }
 
 function _dSpawnSweep(){
-  var gapH=Math.max(90,140-_dDiff*1.5);var gapY=50+Math.random()*(_dH-gapH-100);
+  var gapH=Math.max(90,140-_dDiff*1.5);var gapY=50+_dRnd()*(_dH-gapH-100);
   var sx=_dW+30;
   for(var i=0;i<_dObs.length;i++){var ob2=_dObBounds(_dObs[i]);if(ob2.x1<sx+200&&ob2.x2>sx-200) return;}
   _dObs.push({type:'sweep',x:sx,w:24,gapY:gapY,gapH:gapH,speed:1,hit:false,warned:false});
@@ -215,12 +311,12 @@ function _dSpawnSweep(){
 }
 
 function _dSpawnOrb(){
-  var m=50;var y=m+Math.random()*(_dH-m*2);
+  var m=50;var y=m+_dRnd()*(_dH-m*2);
   for(var i=0;i<_dObs.length;i++){var ob2=_dObBounds(_dObs[i]);if(ob2.x2>_dW-40&&ob2.x1<_dW+60&&y>ob2.y1-30&&y<ob2.y2+30) return;}
   _dOrbs.push({x:_dW+20,y:y,r:10,pulse:Math.random()*Math.PI*2,rot:Math.random()*Math.PI*2,sparkles:[{a:0,d:18,s:1.2},{a:2.1,d:22,s:.9},{a:4.2,d:16,s:1.5}],collected:false});
 }
 
-function _dCircleRect(cx,cy,cr,rx,ry,rw,rh){var nx=Math.max(rx,Math.min(cx,rx+rw));var ny=Math.max(ry,Math.min(cy,ry+rh));return Math.hypot(cx-nx,cy-ny)<cr;}
+function _dCircleRect(cx,cy,cr,rx,ry,rw,rh){var nx=Math.max(rx,Math.min(cx,rx+rw));var ny=Math.max(ry,Math.min(cy,ry+rh));return _soloHyp(cx-nx,cy-ny)<cr;}
 
 function _dHitbox(){var s=4;return{x:_dPlayer.x-9+s,y:_dPlayer.y-11+s,w:18-s*2,h:22-s*2};}
 
@@ -265,6 +361,7 @@ function _dDie(){
   var isNew=_dScore>_dBest;
   if(_dImpossible()) isNew=false;
   if(isNew){_dBest=_dScore;soloBestSet('dodge',_dBest);}
+  if(!_dCheat) _soloFinish(_dRec,_dTick,_dScore);
   setTimeout(function(){
     document.getElementById('dodge-death-msg').textContent=_dDeathMsg();
     document.getElementById('dodge-death-lbl').textContent=isNew?_t('dodgeNewBest'):_t('dodgeDistance');
@@ -310,20 +407,20 @@ function _dUpdate(dt){
     var orb=_dOrbs[i];orb.x-=_dSpeed*.85*dt*mv;orb.pulse+=dt*5;orb.rot+=dt*3;for(var s=0;s<orb.sparkles.length;s++) orb.sparkles[s].a+=dt*orb.sparkles[s].s;
     if(orb.x<-30){_dOrbs.splice(i,1);continue;}
     if(!orb.collected&&_dState==='playing'){
-      var dx=_dPlayer.x-orb.x,dy=_dPlayer.y-orb.y,d=Math.hypot(dx,dy);
+      var dx=_dPlayer.x-orb.x,dy=_dPlayer.y-orb.y,d=_soloHyp(dx,dy);
       if(d<60&&d>0){var pull=(1-d/60)*200*dt;orb.x+=(dx/d)*pull;orb.y+=(dy/d)*pull;}
       if(d<20){orb.collected=true;_dCombo++;_dComboT=3.5;_dSfx('collect',_dCombo);var bonus=15*_dCombo;_dScoreF+=bonus;_dPlayer.glow=1;_dShake(1.5);_dSpawnParts(orb.x,orb.y,10,'#F5E9D8',140,.35);_dAddPopup(orb.x,orb.y,'+'+bonus,'#F5E9D8');if(_dCombo>1){document.getElementById('dodge-combo').textContent='x'+_dCombo;document.getElementById('dodge-combo').style.opacity='1';}_dOrbs.splice(i,1);}
     }
   }
   if(_dState==='playing'){
-    _dSpawnT-=dt;if(_dSpawnT<=0){_dSpawnOb();var iv=.6-_dDiff*.01;_dSpawnT=Math.max(.32,iv)*(.8+Math.random()*.4);}
-    _dOrbT-=dt;if(_dOrbT<=0){_dSpawnOrb();_dOrbT=2.5+Math.random()*1.5-_dDiff*.03;if(_dOrbT<1.2) _dOrbT=1.2;}
+    _dSpawnT-=dt;if(_dSpawnT<=0){_dSpawnOb();var iv=.6-_dDiff*.01;_dSpawnT=Math.max(.32,iv)*(.8+_dRnd()*.4);}
+    _dOrbT-=dt;if(_dOrbT<=0){_dSpawnOrb();_dOrbT=2.5+_dRnd()*1.5-_dDiff*.03;if(_dOrbT<1.2) _dOrbT=1.2;}
     // hiding at the top or bottom edge: after a moment there a saw comes straight along that edge
     if(_dPlayer.y<60||_dPlayer.y>_dH-60) _dEdgeT+=dt; else _dEdgeT=Math.max(0,_dEdgeT-dt*2);
     if(_dEdgeT>1.2&&_dSpawnEdge()) _dEdgeT=0;
-    _dSweepT-=dt;if(_dSweepT<=0&&_dDiff>6){_dSpawnSweep();_dSweepT=Math.max(5,12-_dDiff*.25)+Math.random()*3;}
+    _dSweepT-=dt;if(_dSweepT<=0&&_dDiff>6){_dSpawnSweep();_dSweepT=Math.max(5,12-_dDiff*.25)+_dRnd()*3;}
     _dScoreF+=_dSpeed*dt*.12;_dScore=Math.floor(_dScoreF);
-    if(_dSpeed>420||dt>.0501||_dGameTime>(_dNow()-_dRealT0)/1000+1||_soloAhead(_dGameTime,_dW0)||_dImpossible()){_dCheat=true;_dDie();_soloTamper();return;}
+    if(!_soloSim&&(_dSpeed>420||dt>.0501||_dGameTime>(_dNow()-_dRealT0)/1000+1||_soloAhead(_dGameTime,_dW0)||_dImpossible())){_dCheat=true;_dDie();_soloTamper();return;}
     document.getElementById('dodge-score').textContent=_dScore;
   }
   for(var i=_dPopups.length-1;i>=0;i--){var p=_dPopups[i];p.y-=40*dt;p.life-=dt;if(p.life<=0) _dPopups.splice(i,1);}
@@ -424,9 +521,11 @@ function _dLoop(now){
   var dt=(now-_dLastT)/1000;if(dt>.05)dt=.05;if(!(dt>0))dt=0;_dLastT=now;
   if(_dState==='playing'&&((++_soloTick)%60===0)&&!_soloClean()){ _soloTamper(); return; }
   _dT+=dt;_dScroll+=(_dState==='playing'?_dSpeed:_dState==='menu'?40:0)*dt;
-  _dUpdate(dt);_dDraw();
+  if(_dState==='playing'||_dState==='dead'){ _dAcc+=dt; while(_dAcc>=SOLO_STEP){ _dAcc-=SOLO_STEP; _dStep(); } }
+  _dDraw();
 }
 
+function _dStep(){ var pl=_dState==='playing'; _dUpdate(SOLO_STEP); if(pl) _dTick++; }
 function _dPause(){
   if(_dState!=='playing') return;
   _dState='paused';
@@ -460,8 +559,12 @@ function _dStartGame(){
 function _dRawY(e){return e.touches?e.touches[0].clientY:e.clientY;}
 function _dMoveBy(delta){
   if(_dState!=='playing') return;
+  _dSetY(Math.round((_dPlayer.y+delta)*4)/4);   // quarter units: a shorter record, same feel
+  _soloEv(_dRec,_dTick,5,_dPlayer.y);
+}
+function _dSetY(y){
   var prevY=_dPlayer.y;
-  _dPlayer.y=Math.max(14,Math.min(_dH-14,_dPlayer.y+delta));
+  _dPlayer.y=Math.max(14,Math.min(_dH-14,y));
   _dPlayer.tilt=(_dPlayer.y-prevY)*3;
 }
 
@@ -515,10 +618,19 @@ window.openDodgeGame=function(){
   try{applyTranslations();}catch(e){}
 };
 
-function _dSaveBest(){if(_dScore>_dBest&&!_dImpossible()){_dBest=_dScore;soloBestSet('dodge',_dBest);}}
+function _dSaveBest(){if(_dImpossible()) return; if(_dScore>_dBest){_dBest=_dScore;soloBestSet('dodge',_dBest);} if(_dState==='paused') _soloFinish(_dRec,_dTick,_dScore);}
 // Anti-cheat: the most a run can score in _dGameTime seconds (top speed the whole time plus an unbroken orb combo).
 // A run above it was changed from outside the game (debugger or script), so it ends at once and never becomes a best score.
 function _dImpossible(){var t=_dGameTime||0,n=Math.floor(t/1.2)+2;return _dCheat||_dScore>420*.12*t+15*n*(n+1)/2+20;}
+_soloReplayers.dodge=function(rec,end){
+  return _soloReplayRun(rec,end,{
+    init:function(seed,vw,vh){ _dDims(vw,vh);_dStars=[];_dInit(seed);_dState='playing'; },
+    alive:function(){ return _dState==='playing'; },
+    step:function(){ _dUpdate(SOLO_STEP); },
+    apply:function(c,v){ if(c===5) _dSetY(+v); else if(c===3) _dDims(Math.floor(v/65536),v%65536); },
+    score:function(){ return _dScore; }
+  });
+};
 _soloKick.push(function(){ _dState='dead'; var o=document.getElementById('dodge-overlay'); if(o) o.classList.remove('in-run','open'); _dg.active=false; if(_dFrameId){cancelAnimationFrame(_dFrameId);_dFrameId=null;} try{gpvQueue();}catch(e){} });
 window.closeDodgeGame=function(){
   if(_dState==='playing'){_dPause();return;}
@@ -558,6 +670,7 @@ var _twPLAT_GAP_MIN=70,_twPLAT_GAP_MAX=115;
 var _twGAP_CAP=135,_twREACH_SAFE=.8,_twLastPlat=null;
 var _twGenY=0;
 var _twPX_PER_M=50;
+var _twRnd=Math.random,_twRec=null,_twTick=0,_twAcc=0,_twRecDir=0,_twSimDir=0;   // seeded course generator, the run's record, steps played
 
 function _twPick(arr){return arr[Math.floor(Math.random()*arr.length)];}
 
@@ -641,13 +754,17 @@ function _twDrawCharStatic(ctx,x,y,scaleX,scaleY2,tilt,eyeDir,vyNorm){
   _flatCat(ctx,{x:x,y:y,sx:scaleX||1,sy:1+(scaleY2||0),tilt:tilt,eye:eyeDir,mood:vn<-.3?'up':vn>.3?'down':'idle'});
 }
 
-function _twResize(){
-  _twdpr=window.devicePixelRatio||1;
-  var vw=window.innerWidth,vh=window.innerHeight;
+function _twDims(vw,vh){
   // phones: the world is the screen. Wide screens: a portrait play column in the middle, drawn larger, with the sky around it
   _twS=vw>=700?Math.max(1,vh/720):1;
   _twVW=vw/_twS;_twH=vh/_twS;
   _twW=Math.min(_twVW,460);_twOX=(_twVW-_twW)/2;
+}
+function _twResize(){
+  _twdpr=window.devicePixelRatio||1;
+  var vw=window.innerWidth,vh=window.innerHeight;
+  _twDims(vw,vh);
+  if(_twState==='playing'||_twState==='paused') _soloEv(_twRec,_twTick,3,(vw|0)*65536+(vh|0));
   _twc.width=vw*_twdpr;_twc.height=vh*_twdpr;
   _twctx.setTransform(_twdpr*_twS,0,0,_twdpr*_twS,0,0);
   _twInitStars();
@@ -667,7 +784,9 @@ function _twSpawnParts(x,y,n,col,spr,life){
   for(var i=0;i<n;i++){var ang=Math.random()*Math.PI*2;var sp=spr*(.3+Math.random()*.7);_twParts.push({x:x,y:y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:life*(.5+Math.random()*.5),maxLife:life,size:2+Math.random()*4,color:col,shape:Math.random()>.5?'c':'s'});}
 }
 
-function _twInit(){
+function _twInit(seed){
+  if(seed===undefined) seed=_soloSeed();
+  _twRnd=_soloRng(seed);_twRec=_soloRec('tower',seed);_twTick=0;_twAcc=0;_twRecDir=0;_twSimDir=0;
   _twPlayer={x:_twW/2,y:0,vx:0,vy:0,squash:0,squashT:0,onGround:false};
   _twPlats=[];_twParts=[];_twPopups=[];_twCoins=[];_twCombo=0;_twComboT=0;
   var startY=Math.round(_twH*0.45);
@@ -690,11 +809,11 @@ function _twReach(gap){
   return d<0?0:_twMOVE*(v+Math.sqrt(d))/_twGRAV;
 }
 function _twGenPlatforms(upTo){
-  if(_twGenY===0) _twGenY=30-(_twPLAT_GAP_MIN+Math.random()*(_twPLAT_GAP_MAX-_twPLAT_GAP_MIN));
+  if(_twGenY===0) _twGenY=30-(_twPLAT_GAP_MIN+_twRnd()*(_twPLAT_GAP_MAX-_twPLAT_GAP_MIN));
   var heightM=Math.max(0,-_twMaxY/_twPX_PER_M);
   var diff=Math.min(100,heightM*.4);
   while(_twGenY>upTo){
-    var gap=_twPLAT_GAP_MIN+Math.random()*(_twPLAT_GAP_MAX-_twPLAT_GAP_MIN);
+    var gap=_twPLAT_GAP_MIN+_twRnd()*(_twPLAT_GAP_MAX-_twPLAT_GAP_MIN);
     gap+=diff*.5;
     if(gap>_twGAP_CAP) gap=_twGAP_CAP;
     _twGenY-=gap;
@@ -704,8 +823,8 @@ function _twGenPlatforms(upTo){
     if(diff>16) types.push('moving','crumble','crumble');
     if(diff>30) types.push('moving','moving','crumble','crumble');
     if(diff>50) types.push('crumble','crumble','crumble');
-    var type=_twPick(types);
-    var pw=type==='crumble'?55+Math.random()*25:type==='moving'?65+Math.random()*20:60+Math.random()*30;
+    var type=types[Math.floor(_twRnd()*types.length)];
+    var pw=type==='crumble'?55+_twRnd()*25:type==='moving'?65+_twRnd()*20:60+_twRnd()*30;
     pw=Math.max(40,pw-diff*.25);
     // worst case: take off from the far edge of the last platform (a 14px player overhang included) and land 10px inside
     // the near edge of this one; a moving platform may also have swung its full 60px away when the player arrives
@@ -713,9 +832,9 @@ function _twGenPlatforms(upTo){
     var reach=base-(type==='moving'?60:0),margin=type==='moving'?60:0;
     var lo=Math.max(pw/2+margin,lp.cx-reach),hi=Math.min(_twW-pw/2-margin,lp.cx+reach);
     if(lo>hi){type='normal';reach=base;lo=Math.max(pw/2,lp.cx-reach);hi=Math.min(_twW-pw/2,lp.cx+reach);}
-    var px=lo+Math.random()*(hi-lo);
+    var px=lo+_twRnd()*(hi-lo);
     _twLastPlat={cx:px,w:pw};
-    _twPlats.push({x:px-pw/2,y:_twGenY,w:pw,type:type,phase:Math.random()*Math.PI*2,ox:px-pw/2,crumbleT:0,dead:false,spd:2+diff*.04});
+    _twPlats.push({x:px-pw/2,y:_twGenY,w:pw,type:type,phase:_twRnd()*_SOLO_2PI,ox:px-pw/2,crumbleT:0,dead:false,spd:2+diff*.04});
     if(Math.random()<.4&&type!=='crumble'){
       _twCoins.push({x:px,y:_twGenY-35,r:8,pulse:Math.random()*Math.PI*2,collected:false});
     }
@@ -728,9 +847,14 @@ function _twUpdate(dt){
   if(_twShakeD>0){_twShakeX=(Math.random()-.5)*_twShakeD*2;_twShakeY=(Math.random()-.5)*_twShakeD*2;_twShakeD*=.86;if(_twShakeD<.3){_twShakeD=0;_twShakeX=0;_twShakeY=0;}}
 
   if(_twState==='playing'){
-    var dir=_twMoveDir;
-    if(_twKeysDown[37]||_twKeysDown[65]) dir=-1;
-    if(_twKeysDown[39]||_twKeysDown[68]) dir=1;
+    var dir;
+    if(_soloSim) dir=_twSimDir;
+    else{
+      dir=_twMoveDir;
+      if(_twKeysDown[37]||_twKeysDown[65]) dir=-1;
+      if(_twKeysDown[39]||_twKeysDown[68]) dir=1;
+      if(dir!==_twRecDir){ _twRecDir=dir; _soloEv(_twRec,_twTick,4,dir); }
+    }
     _twPlayer.vx=dir*_twMOVE;
     _twPlayer.vy+=_twGRAV*dt;
     _twPlayer.x+=_twPlayer.vx*dt;
@@ -746,7 +870,7 @@ function _twUpdate(dt){
       var px1=_twPlayer.x-pr,px2=_twPlayer.x+pr,py=_twPlayer.y+pb;
       for(var i=0;i<_twPlats.length;i++){
         var p=_twPlats[i];if(p.dead) continue;
-        var platX=p.type==='moving'?p.x+Math.sin(_twGameTime*(p.spd||2)+p.phase)*60:p.x;
+        var platX=p.type==='moving'?p.x+_soloSin(_twGameTime*(p.spd||2)+p.phase)*60:p.x;
         if(px2>platX&&px1<platX+p.w&&py>=p.y&&py-_twPlayer.vy*dt<=p.y+8){
           _twPlayer.y=p.y-pb;
           _twPlayer.vy=_twJUMP;_twBounceY=_twPlayer.y;
@@ -777,7 +901,7 @@ function _twUpdate(dt){
 
     // Anti-cheat ("flying"): a jump can never rise faster than the jump speed or higher than its arc above the last
     // platform (680^2 / (2*1400) = 165px). Anything past that was changed from outside the game, so the run ends at once and never sets a best.
-    if(_twPlayer.vy<-681||_twPlayer.y<_twBounceY-190||_twGRAV!==1400||_twJUMP!==-680||dt>.0501||_twGameTime>(_twNow()-_twRealT0)/1000+1||_soloAhead(_twGameTime,_twW0)){_twCheat=true;_twDie();_soloTamper();return;}
+    if(!_soloSim&&(_twPlayer.vy<-681||_twPlayer.y<_twBounceY-190||_twGRAV!==1400||_twJUMP!==-680||dt>.0501||_twGameTime>(_twNow()-_twRealT0)/1000+1||_soloAhead(_twGameTime,_twW0))){_twCheat=true;_twDie();_soloTamper();return;}
     if(_twPlayer.y<_twMaxY) _twMaxY=_twPlayer.y;
     var targetCam=_twMaxY-_twH*.65;
     if(targetCam<_twCamY) _twCamY+=(targetCam-_twCamY)*5*dt;
@@ -796,7 +920,7 @@ function _twUpdate(dt){
       var coin=_twCoins[ci];coin.pulse+=dt*5;
       if(coin.y>_twCamY+_twH+100){_twCoins.splice(ci,1);continue;}
       if(!coin.collected){
-        var cdx=_twPlayer.x-coin.x,cdy=_twPlayer.y-coin.y,cd=Math.hypot(cdx,cdy);
+        var cdx=_twPlayer.x-coin.x,cdy=_twPlayer.y-coin.y,cd=_soloHyp(cdx,cdy);
         if(cd<50&&cd>0){var pull=(1-cd/50)*180*dt;coin.x+=(cdx/cd)*pull;coin.y+=(cdy/cd)*pull;}
         if(cd<18){
           coin.collected=true;_twCombo++;_twComboT=3;
@@ -829,6 +953,7 @@ function _twDie(){
   var isNew=_twScore>_twBest;
   if(_twCheat) isNew=false;
   if(isNew){_twBest=_twScore;soloBestSet('tower',_twBest);}
+  if(!_twCheat) _soloFinish(_twRec,_twTick,_twScore);
   setTimeout(function(){
     document.getElementById('tower-death-msg').textContent=_twDeathMsg();
     document.getElementById('tower-death-lbl').textContent=isNew?_t('towerNewBest'):_t('towerHeight');
@@ -858,7 +983,7 @@ function _twRetryText(){
 
 function _twDrawPlatform(p){
   var c=_twctx,L=_FL;
-  var px=p.type==='moving'?p.x+Math.sin(_twGameTime*(p.spd||2)+p.phase)*60:p.x;
+  var px=p.type==='moving'?p.x+_soloSin(_twGameTime*(p.spd||2)+p.phase)*60:p.x;
   var py=p.y-_twCamY,pw=p.w;
   if(p.dead) return;
   if(p.type==='crumble'&&p.crumbleT>0){var sh=(1-p.crumbleT/.3)*3;c.save();c.translate((Math.random()-.5)*sh,(Math.random()-.5)*sh);}
@@ -940,8 +1065,10 @@ function _twLoop(now){
   _twFrameId=requestAnimationFrame(_twLoop);
   var dt=(now-_twLastT)/1000;if(dt>.05)dt=.05;if(!(dt>0))dt=0;_twLastT=now;
   if(_twState==='playing'&&((++_soloTick)%60===0)&&!_soloClean()){ _soloTamper(); return; }
-  _twUpdate(dt);_twDraw();
+  if(_twState==='playing'||_twState==='dead'){ _twAcc+=dt; while(_twAcc>=SOLO_STEP){ _twAcc-=SOLO_STEP; _twStep(); } }
+  _twDraw();
 }
+function _twStep(){ var pl=_twState==='playing'; _twUpdate(SOLO_STEP); if(pl) _twTick++; }
 
 function _twPause(){
   if(_twState!=='playing') return;
@@ -1066,7 +1193,16 @@ window.openTowerGame=function(){
   try{applyTranslations();}catch(e){}
 };
 
-function _twSaveBest(){if(_twScore>_twBest&&!_twCheat){_twBest=_twScore;soloBestSet('tower',_twBest);}}
+function _twSaveBest(){if(_twCheat) return; if(_twScore>_twBest){_twBest=_twScore;soloBestSet('tower',_twBest);} if(_twState==='paused') _soloFinish(_twRec,_twTick,_twScore);}
+_soloReplayers.tower=function(rec,end){
+  return _soloReplayRun(rec,end,{
+    init:function(seed,vw,vh){ _twDims(vw,vh);_twInit(seed);_twState='playing'; },
+    alive:function(){ return _twState==='playing'; },
+    step:function(){ _twUpdate(SOLO_STEP); },
+    apply:function(c,v){ if(c===4) _twSimDir=v<0?-1:v>0?1:0; else if(c===3) _twDims(Math.floor(v/65536),v%65536); },
+    score:function(){ return _twScore; }
+  });
+};
 _soloKick.push(function(){ _twState='dead'; var o=document.getElementById('tower-overlay'); if(o) o.classList.remove('in-run','open'); _twg.active=false; if(_twFrameId){cancelAnimationFrame(_twFrameId);_twFrameId=null;} try{_twShowControls(false);_twKeysDown={};_twSetDir(0);}catch(e){} try{gpvQueue();}catch(e){} });
 window.closeTowerGame=function(){
   if(_twState==='playing'){_twPause();return;}
