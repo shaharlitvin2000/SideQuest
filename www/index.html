@@ -1477,6 +1477,57 @@ input[type=text],input:not([type]),textarea,.rooms-join-row input{background:#FF
 /* no perfect circles: round things get a slightly lopsided, hand-cut shape */
 .home-skin-btn,.home-skin-btn canvas,.home-nick-av,.gsq-sq>svg,.room-close,.home-skin-btn::after,.dodge-close,.wz-b,.me-skin canvas{border-radius:53% 47% 51% 49% / 46% 54% 47% 53%!important}
 .home-feat-play,.landing-join-btn,.room-bar-btn,.room-topbar-invite,.gsq-pl,.home-feat-tag,.rg-chosen{border-radius:14px 9px 13px 8px / 9px 13px 8px 12px!important}
+/* phone density (Dec 2026): smaller tiles, icons and spacing so several things fit on one screen */
+@media (max-width:599px){
+  .home-top{height:48px;padding:0 12px}
+  .landing-nav-logo{font-size:19px}
+  .home-skin-btn{width:40px;height:40px;margin-inline-end:8px}
+  .home-skin-btn::after{width:15px;height:15px;background-size:9px}
+  .home-nick-chip{height:34px;font-size:13.5px}
+  .home-nick-av{width:26px;height:26px;font-size:12px}
+  .home-panel{padding:0 12px 16px}
+  .home-h{font-size:20px!important;margin:2px 0 10px}
+  .home-feat{height:124px;padding:12px 14px}
+  .home-feat h2{font-size:22px}
+  .home-feat p{font-size:12.5px;margin-top:3px;max-width:calc(100% - 120px)}
+  .home-feat-tag{top:10px;inset-inline-start:12px;font-size:11px;padding:3px 8px}
+  .home-feat-art{width:72px;height:72px;top:8px;inset-inline-end:14px}
+  .home-feat-play{height:38px;padding:0 14px;font-size:14px;inset-inline-end:12px;bottom:12px}
+  .home-feat .gpv{top:10px;bottom:10px;inset-inline-end:10px;width:80px}
+  .home-feat:has(.gpv--auto) p{max-width:calc(100% - 104px)}
+  .home-acts{gap:8px;margin-top:10px}
+  .home-card{aspect-ratio:auto;height:60px;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:0 12px;box-shadow:3px 3px 0 var(--ink)!important;border-width:2.5px!important}
+  .home-card svg{width:26px;height:26px;flex-shrink:0}
+  .home-card b{font-size:15px}
+  .home-card-txt>span{font-size:11.5px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .home-card-txt{min-width:0}
+  .home-sect{margin:16px 0 8px}
+  .home-sect h2{font-size:16px}
+  .home-grid{grid-template-columns:repeat(4,1fr);gap:10px 8px}
+  .home-grid .gsq-sq{border-width:2.5px!important;box-shadow:3px 3px 0 var(--ink)!important;border-radius:12px!important}
+  .home-grid .gsq-sq>svg{padding:6px;width:24px!important;height:24px!important;border-width:2.5px}
+  .home-grid .gsq-pl{top:4px;inset-inline-end:4px;font-size:9.5px;padding:0 4px;border-width:1.5px}
+  .home-grid .gsq-nm{margin-top:5px;font-size:12px;line-height:1.15}
+  .home-panel .lp-games{grid-template-columns:1fr 1fr;gap:10px}
+  .lp-games .lp-game{--art-h:108px;box-shadow:3px 3px 0 var(--ink)!important;border-width:2.5px!important;border-radius:12px!important}
+  .lp-game-play{width:28px;height:28px;top:calc(var(--art-h) - 36px);inset-inline-end:8px}
+  .lp-game-play svg{width:12px;height:12px}
+  .lp-game-cap{padding:7px 10px 8px;flex-direction:column;gap:1px}
+  .lp-game-cap b{font-size:13.5px}
+  .lp-game-cap span{font-size:11px}
+  .landing-join-inline{padding:12px;gap:8px}
+  .landing-top-rooms{margin-top:18px}
+  .me-list{gap:6px}
+  .me-skin-box{padding:10px 12px 12px}
+  .me-skin-h{font-size:14px;margin-bottom:6px}
+  .me-skins{grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px;padding:4px}
+  .me-skin{border-radius:12px;padding:2px}
+  .me-skin.on{transform:scale(1.06)}
+  .me-list .me-row{min-height:46px;padding:0 14px;font-size:14.5px;box-shadow:2px 2px 0 var(--ink)!important;border-width:2px!important}
+  .home-nav{height:calc(56px + env(safe-area-inset-bottom,0px))}
+  .home-nav-btn{gap:2px;font-size:11px}
+  .home-nav-btn svg{width:21px;height:21px}
+}
 /* ===== END PAPER ARCADE THEME ===== */
 </style>
 </head>
@@ -11076,6 +11127,6 @@ window.addEventListener('keydown',function(e){
 
 
 </script>
-<script src="/solo-games.js?v=261"></script>
+<script src="/solo-games.js?v=263"></script>
 </body>
 </html>

@@ -1097,7 +1097,7 @@ var _rGRAV=2300,_rJUMP=-500,_rCUT=-260,_rHOLD=.28,_rHOLDG=.18,_rPX=0;
 // one jump only. While the button is held (up to _rHOLD s) gravity is light, so a hold carries the cat much higher
 // (~155 units) than a quick tap (~60): let go and the rise is cut short.
 var _rV1=-_rJUMP-_rGRAV*_rHOLDG*_rHOLD,_rAPEX=-_rJUMP*_rHOLD-.5*_rGRAV*_rHOLDG*_rHOLD*_rHOLD+_rV1*_rV1/(2*_rGRAV),_rRISE=_rHOLD+_rV1/_rGRAV;
-var _rSPD0=270,_rSPDMAX=560,_rU_PER_M=30;
+var _rSPD0=270,_rSPDMAX=700,_rU_PER_M=30;
 var _rWALL=['#E8735A','#F2B45A','#7FB7BE','#C98BB9','#E9D3A6','#9CC77E'];
 var _rCAP=['#9E3F2C','#B57A23','#3F7A82','#7E4C74','#A88A55','#5E8A45'];
 
@@ -1180,33 +1180,47 @@ function _rFacade(r){
   }
 }
 
+// Gameplay randomness (roofs, gaps, chimneys, fish) comes ONLY from this seeded generator, so a run can be rebuilt
+// from its seed. Looks (facades, sky, particles, smoke) use Math.random and never touch it.
+var _rSeed=1,_rSeedS=1;
+function _rR(){_rSeedS=(_rSeedS+0x6D2B79F5)|0;var t=Math.imul(_rSeedS^(_rSeedS>>>15),1|_rSeedS);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;}
+function _rRS(a,b){return a+_rR()*(b-a);}
+// difficulty 0..1 by distance run: reaches 1 after ~2 minutes of good running, and keeps the hardest mix after that
+function _rDiff(){return Math.min(1,_rDist/52000);}
+function _rSpeedAt(dist){return Math.min(_rSPDMAX,_rSPD0+300*(1-Math.exp(-dist/22000))+Math.max(0,dist-52000)/700);}
 function _rAddRoof(){
-  // a gap the cat can always clear with ONE jump at the speed it will have then (double jump is spare),
-  // a height change it can reach, and chimneys kept away from both ends of the roof
-  var first=_rRoofs.length===0,spd=Math.min(_rSPDMAX,_rSpeed+30),d=Math.min(1,_rDist/9000);
-  var top,gap,w;
+  // A gap the cat can always clear with one full (held) jump at the speed it will have then, a height change it can
+  // reach, and chimneys kept away from both ends of the roof. Everything gets tighter as the difficulty goes up.
+  var first=_rRoofs.length===0,spd=Math.min(_rSPDMAX,_rSpeed+30),d=_rDiff();
+  var top,gap,w,want=0;
   if(first){top=_rBase;gap=0;w=_rW+260;}
   else{
-    top=_rLastTop+_rRnd(-46,52);top=Math.max(_rBase-70,Math.min(_rBase+50,top));
+    var step=30+d*45;                                   // height change between roofs: ±30 at the start, ±75 at the end
+    top=_rLastTop+_rRS(-step,step);top=Math.max(_rBase-80,Math.min(_rBase+60,top));
     var dy=top-_rLastTop;
     var air=_rRISE+Math.sqrt(2*Math.max(0,_rAPEX+dy-10)/_rGRAV);   // a full (held) jump
     var maxGap=spd*air*.62-20;
-    gap=_rRnd(46+d*40,Math.max(70,46+d*40+(maxGap-46-d*40)*(.55+d*.45)));
+    var gMin=Math.min(maxGap*.9,46+d*maxGap*.45),gHi=Math.max(gMin,maxGap*(.5+d*.5));
+    gap=_rRS(gMin,gHi);
+    // late in the run some gaps are right at the limit: only a full, well-timed jump makes it
+    if(d>.35&&_rR()<d*.3) gap=maxGap*_rRS(.88,1);
     gap=Math.min(gap,maxGap);
-    w=Math.max(230,_rRnd(spd*.95,spd*1.9));
+    want=_rR()<.4+d*.55?(_rR()<d*.85?(_rR()<d*.5?3:2):1):0;
+    w=Math.max(spd*.65,_rRS(spd*(.95-d*.3),spd*(1.9-d*.7)));
+    var minSep=Math.max(200,spd*(.85-d*.15));
+    if(want) w=Math.max(w,Math.max(150,spd*.6)+Math.max(150,spd*.85)+(want-1)*(minSep+32)+40);
   }
   var x=_rGenX+gap,ci=Math.floor(Math.random()*_rWALL.length);
   var r={x:x,w:w,top:top,col:ci,ch:[],ant:null,win:_rJit(40),j:_rJit(6),cols:Math.max(2,Math.floor((w-24)/34)),n:_rRoofN++};
   if(!first){
-    var a0=x+Math.max(100,spd*.4),a1=x+w-Math.max(150,spd*.85),cx=a0,minSep=Math.max(230,spd*.85);
-    var want=Math.random()<.45+d*.45?(Math.random()<d*.7?2:1):0;
-    while(want>0&&cx<=a1){var cw=_rRnd(24,32),ch=_rRnd(30,46+d*14),px=_rRnd(cx,Math.min(a1,cx+160));if(px>a1)break;r.ch.push({x:px-x,w:cw,h:ch,j:_rJit(4)});cx=px+cw+minSep;want--;}
+    var a0=x+Math.max(150,spd*.6),a1=x+w-Math.max(150,spd*.85),cx=a0;
+    while(want>0&&cx<=a1){var cw=_rRS(24,32),ch=_rRS(30+d*12,46+d*26),px=_rRS(cx,Math.min(a1,cx+160));if(px>a1)break;r.ch.push({x:px-x,w:cw,h:ch,j:_rJit(4)});cx=px+cw+minSep;want--;}
     if(Math.random()<.35){var ax=x+_rRnd(20,w-30),ok=true;for(var k=0;k<r.ch.length;k++)if(Math.abs(r.ch[k].x+x-ax)<50)ok=false;if(ok)r.ant={x:ax-x,h:_rRnd(26,44)};}
-    // fish: an arc over the gap, a row on the roof, or a fish on a chimney
-    var pick=Math.random();
+    // fish: an arc over the gap, a row on the roof, or a fish over a chimney
+    var pick=_rR();
     if(pick<.45&&gap>70){var n=3+Math.floor(gap/90);for(var i=0;i<n;i++){var t=(i+.5)/n;_rFish.push({x:_rGenX+gap*t-10,y:Math.min(_rLastTop,top)-30-Math.sin(t*Math.PI)*70,ph:Math.random()*6,got:false});}}
-    else if(pick<.8){var fx=x+_rRnd(60,Math.max(70,w*.4)),cnt=3+Math.floor(Math.random()*3);for(var i=0;i<cnt;i++){var px2=fx+i*34,bad=false;for(var k=0;k<r.ch.length;k++)if(px2>x+r.ch[k].x-30&&px2<x+r.ch[k].x+r.ch[k].w+30)bad=true;if(px2<x+w-20&&!bad)_rFish.push({x:px2,y:top-24,ph:i*.7,got:false});}}
-    for(var k=0;k<r.ch.length;k++) if(Math.random()<.5) _rFish.push({x:x+r.ch[k].x+r.ch[k].w/2,y:top-r.ch[k].h-70,ph:Math.random()*6,got:false});
+    else if(pick<.8){var fx=x+_rRS(60,Math.max(70,w*.4)),cnt=3+Math.floor(_rR()*3);for(var i=0;i<cnt;i++){var px2=fx+i*34,bad=false;for(var k=0;k<r.ch.length;k++)if(px2>x+r.ch[k].x-30&&px2<x+r.ch[k].x+r.ch[k].w+30)bad=true;if(px2<x+w-20&&!bad)_rFish.push({x:px2,y:top-24,ph:i*.7,got:false});}}
+    for(var k=0;k<r.ch.length;k++) if(_rR()<.5) _rFish.push({x:x+r.ch[k].x+r.ch[k].w/2,y:top-r.ch[k].h-70,ph:Math.random()*6,got:false});
   }
   _rFacade(r);
   _rRoofs.push(r);_rGenX=x+w;_rLastTop=top;
@@ -1216,6 +1230,7 @@ function _rInit(){
   _rRoofs=[];_rFish=[];_rParts=[];_rPopups=[];_rSmoke=[];
   _rSpeed=_rSPD0;_rDist=0;_rScore=0;_rFishPts=0;_rFishN=0;_rGameTime=0;_rCombo=0;_rComboT=0;
   _rGenX=-60;_rLastTop=_rBase;_rRoofN=0;
+  _rSeed=(Math.random()*4294967296)>>>0;_rSeedS=_rSeed;
   while(_rGenX<_rW*2) _rAddRoof();
   _rP={y:_rBase,vy:0,hold:0,ground:true,jumps:1,coyote:0,lastGround:_rBase,run:0,tilt:0,land:0};
   _rHeld=false;_rBuf=0;_rCheat=false;_rRealT0=_rNow();_rW0=_soloWT;_soloWStale=false;
@@ -1252,7 +1267,7 @@ function _rUpdate(dt){
   var mv=_rState==='playing'?_rSpeed*dt:_rState==='menu'?60*dt:0;
   if(_rState==='playing'){
     _rGameTime+=dt;
-    _rSpeed=Math.min(_rSPDMAX,_rSPD0+_rGameTime*5.2);
+    _rSpeed=_rSpeedAt(_rDist);
     _rDist+=mv;
     for(var i=0;i<_rRoofs.length;i++) _rRoofs[i].x-=mv;
     for(var i=0;i<_rFish.length;i++) _rFish[i].x-=mv;
