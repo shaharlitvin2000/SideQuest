@@ -686,7 +686,7 @@ var _twPLAT_GAP_MIN=70,_twPLAT_GAP_MAX=115;
 // reach is worked out for that worst case, then scaled down so a jump never needs a perfect input.
 var _twGAP_CAP=135,_twREACH_SAFE=.8,_twLastPlat=null;
 var _twGenY=0;
-var _twPX_PER_M=50;
+var _twPX_PER_M=50,_twY0=0;
 var _twRnd=Math.random,_twRec=null,_twTick=0,_twAcc=0,_twRecDir=0,_twSimDir=0;   // seeded course generator, the run's record, steps played
 
 function _twPick(arr){return arr[Math.floor(Math.random()*arr.length)];}
@@ -807,7 +807,7 @@ function _twInit(seed){
   _twPlayer={x:_twW/2,y:0,vx:0,vy:0,squash:0,squashT:0,onGround:false};
   _twPlats=[];_twParts=[];_twPopups=[];_twCoins=[];_twCombo=0;_twComboT=0;
   var startY=Math.round(_twH*0.45);
-  _twScore=0;_twMaxY=startY-14;_twCamY=_twMaxY-_twH*0.65;_twGameTime=0;
+  _twScore=0;_twMaxY=startY-14;_twY0=_twMaxY-_twJUMP*_twJUMP/(2*_twGRAV)-1;   // the top of a bounce on the first platform = 0 m_twCamY=_twMaxY-_twH*0.65;_twGameTime=0;
   _twMoveDir=0;_twKeysDown={};_twTouchId=null;
   _twShakeX=0;_twShakeY=0;_twShakeD=0;
   _twGenY=startY;
@@ -922,7 +922,7 @@ function _twUpdate(dt){
     if(_twPlayer.y<_twMaxY) _twMaxY=_twPlayer.y;
     var targetCam=_twMaxY-_twH*.65;
     if(targetCam<_twCamY) _twCamY+=(targetCam-_twCamY)*5*dt;
-    _twScore=Math.max(0,Math.floor(-_twMaxY/_twPX_PER_M));
+    _twScore=Math.max(0,Math.floor((_twY0-_twMaxY)/_twPX_PER_M));   // metres climbed from where the run started
     document.getElementById('tower-score').textContent=_twScore+'m';
 
     _twGenPlatforms(_twCamY-_twH);
