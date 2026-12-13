@@ -1093,7 +1093,10 @@ var _rScore=0,_rBest=0,_rDist=0,_rFishN=0,_rSpeed=0,_rGameTime=0,_rCheat=false,_
 var _rFrameId,_rLastT=0,_rShakeX=0,_rShakeY=0,_rShakeD=0,_rCombo=0,_rComboT=0;
 var _rAudioCtx=null,_rOutG=null,_rSfxOn=true,_rSettingsFrom='start';
 var _rHeld=false,_rBuf=0;
-var _rGRAV=2300,_rJUMP=-780,_rCUT=-360,_rPX=0;   // one jump only: hold for the full height, let go early for a small hop
+var _rGRAV=2300,_rJUMP=-500,_rCUT=-260,_rHOLD=.28,_rHOLDG=.18,_rPX=0;
+// one jump only. While the button is held (up to _rHOLD s) gravity is light, so a hold carries the cat much higher
+// (~155 units) than a quick tap (~60): let go and the rise is cut short.
+var _rV1=-_rJUMP-_rGRAV*_rHOLDG*_rHOLD,_rAPEX=-_rJUMP*_rHOLD-.5*_rGRAV*_rHOLDG*_rHOLD*_rHOLD+_rV1*_rV1/(2*_rGRAV),_rRISE=_rHOLD+_rV1/_rGRAV;
 var _rSPD0=270,_rSPDMAX=560,_rU_PER_M=30;
 var _rWALL=['#E8735A','#F2B45A','#7FB7BE','#C98BB9','#E9D3A6','#9CC77E'];
 var _rCAP=['#9E3F2C','#B57A23','#3F7A82','#7E4C74','#A88A55','#5E8A45'];
@@ -1185,8 +1188,8 @@ function _rAddRoof(){
   if(first){top=_rBase;gap=0;w=_rW+260;}
   else{
     top=_rLastTop+_rRnd(-46,52);top=Math.max(_rBase-70,Math.min(_rBase+50,top));
-    var dy=top-_rLastTop,v=-_rJUMP,apex=v*v/(2*_rGRAV);
-    var air=v/_rGRAV+Math.sqrt(2*Math.max(0,apex+dy-10)/_rGRAV);
+    var dy=top-_rLastTop;
+    var air=_rRISE+Math.sqrt(2*Math.max(0,_rAPEX+dy-10)/_rGRAV);   // a full (held) jump
     var maxGap=spd*air*.62-20;
     gap=_rRnd(46+d*40,Math.max(70,46+d*40+(maxGap-46-d*40)*(.55+d*.45)));
     gap=Math.min(gap,maxGap);
@@ -1214,7 +1217,7 @@ function _rInit(){
   _rSpeed=_rSPD0;_rDist=0;_rScore=0;_rFishPts=0;_rFishN=0;_rGameTime=0;_rCombo=0;_rComboT=0;
   _rGenX=-60;_rLastTop=_rBase;_rRoofN=0;
   while(_rGenX<_rW*2) _rAddRoof();
-  _rP={y:_rBase,vy:0,ground:true,jumps:1,coyote:0,lastGround:_rBase,run:0,tilt:0,land:0};
+  _rP={y:_rBase,vy:0,hold:0,ground:true,jumps:1,coyote:0,lastGround:_rBase,run:0,tilt:0,land:0};
   _rHeld=false;_rBuf=0;_rCheat=false;_rRealT0=_rNow();_rW0=_soloWT;_soloWStale=false;
   _rShakeX=0;_rShakeY=0;_rShakeD=0;
   document.getElementById('roof-score').textContent='0';
@@ -1235,11 +1238,11 @@ function _rPress(){
 }
 function _rRelease(){
   _rHeld=false;
-  if(_rState==='playing'&&_rP&&_rP.vy<_rCUT) _rP.vy=_rCUT;   // short tap = short hop
+  if(_rState==='playing'&&_rP){ _rP.hold=0; if(_rP.vy<_rCUT) _rP.vy=_rCUT; }   // short tap = short hop
 }
 function _rTryJump(){
   var p=_rP;
-  if(p.ground||p.coyote>0){p.vy=_rHeld?_rJUMP:_rCUT;p.ground=false;p.coyote=0;_rSfx('jump');_rSpawnParts(_rPX,p.y,5,'#FFF3D6',70,.25,true);return true;}
+  if(p.ground||p.coyote>0){p.vy=_rHeld?_rJUMP:_rCUT*1.3;p.hold=_rHeld?_rHOLD:0;p.ground=false;p.coyote=0;_rSfx('jump');_rSpawnParts(_rPX,p.y,5,'#FFF3D6',70,.25,true);return true;}
   return false;
 }
 
@@ -1258,7 +1261,8 @@ function _rUpdate(dt){
     while(_rRoofs.length&&_rRoofs[0].x+_rRoofs[0].w<-80) _rRoofs.shift();
     var p=_rP,prev=p.y;
     if(_rBuf>0){_rBuf-=dt;if(_rTryJump())_rBuf=0;}
-    p.vy+=_rGRAV*dt;if(p.vy>1500)p.vy=1500;
+    var hg=(p.hold>0&&_rHeld&&p.vy<0)?_rHOLDG:1;if(p.hold>0)p.hold-=dt;
+    p.vy+=_rGRAV*hg*dt;if(p.vy>1500)p.vy=1500;
     p.y+=p.vy*dt;
     if(p.coyote>0)p.coyote-=dt;
     var wasGround=p.ground;p.ground=false;
@@ -1282,8 +1286,8 @@ function _rUpdate(dt){
     p.tilt+=((p.ground?0:Math.max(-14,Math.min(16,p.vy/50)))-p.tilt)*Math.min(1,dt*12);
     // Anti-cheat: a cat can never rise faster than a jump, or higher than one jump above where it last stood,
     // and the run can never be ahead of the real clock. Past that the game was changed from outside, so the run ends.
-    var apexMax=_rJUMP*_rJUMP/(2*_rGRAV);
-    if(p.vy<_rJUMP-1||p.y<p.lastGround-apexMax-24||_rGRAV!==2300||_rJUMP!==-780||dt>.0501||_rGameTime>(_rNow()-_rRealT0)/1000+1||_soloAhead(_rGameTime,_rW0)||_rImpossible()){_rCheat=true;_rDie('wall');_soloTamper();return;}
+    var apexMax=_rAPEX;
+    if(p.vy<_rJUMP-1||p.y<p.lastGround-apexMax-24||_rGRAV!==2300||_rJUMP!==-500||_rHOLDG!==.18||_rHOLD!==.28||dt>.0501||_rGameTime>(_rNow()-_rRealT0)/1000+1||_soloAhead(_rGameTime,_rW0)||_rImpossible()){_rCheat=true;_rDie('wall');_soloTamper();return;}
     if(p.y>_rH+60){_rDie('fall');return;}
     for(var i=_rFish.length-1;i>=0;i--){
       var f=_rFish[i];if(f.x<-40){_rFish.splice(i,1);continue;}
