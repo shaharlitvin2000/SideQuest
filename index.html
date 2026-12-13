@@ -1024,14 +1024,14 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .dodge-settings-back{background:rgba(var(--ink-rgb),.06);border:1px solid rgba(var(--ink-rgb),.12);border-radius:var(--r);color:var(--ink);font-size:17px;font-weight:600;cursor:pointer;margin-top:16px;font-family:var(--font);padding:16px 0;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .1s}
 .dodge-settings-back:active{background:rgba(var(--ink-rgb),.15)}
 .dodge-settings-back svg{width:20px;height:20px;opacity:.6}
-.solo-board{margin-top:16px;width:min(280px,82vw);padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.4);color:#fff;font-size:13px;line-height:1.25}
+.solo-board{margin-top:16px;width:min(280px,82vw);padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.5);color:#fff;font-size:13px;line-height:1.25}
 .solo-board-h{font-weight:700;text-align:center;margin-bottom:4px;opacity:.9}
 .solo-board-r{display:flex;gap:8px;padding:2px 0}
 .solo-board-r.me{color:var(--acc);font-weight:700}
 .solo-board-i{width:22px;opacity:.7;flex:none}
 .solo-board-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .solo-board-s{font-variant-numeric:tabular-nums;font-weight:600}
-.solo-board-d{margin-top:10px}
+.solo-board-d{margin-top:22px}
 .solo-board-d .solo-board-r:nth-child(n+7){display:none}
 @media (max-height:700px){.solo-board .solo-board-r:nth-child(n+7){display:none}}
 @media (max-height:560px){.solo-board{display:none!important}}
@@ -1672,9 +1672,9 @@ input[type=text],input:not([type]),textarea,.rooms-join-row input{background:#FF
     <div class="dodge-final" id="dodge-final">0</div>
     <div class="dodge-lbl" id="dodge-death-lbl" data-i="dodgeDistance">distance</div>
     <div class="dodge-best" id="dodge-best"></div>
-    <div class="solo-board solo-board-d" id="dodge-dboard" style="display:none"></div>
     <button class="dodge-play" id="dodge-btn-retry" data-i="dodgeRetry">Try again</button>
     <button class="dodge-leave" id="dodge-btn-leave" data-i="dodgeExit">Exit</button>
+    <div class="solo-board solo-board-d" id="dodge-dboard" style="display:none"></div>
   </div>
   <div class="dodge-screen dodge-screen-pause" id="dodge-pause">
     <div class="dodge-pause-icon"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="3" width="5" height="18" rx="1.5"/><rect x="14" y="3" width="5" height="18" rx="1.5"/></svg></div>
@@ -1725,9 +1725,9 @@ input[type=text],input:not([type]),textarea,.rooms-join-row input{background:#FF
     <div class="tower-final" id="tower-final">0</div>
     <div class="tower-lbl" id="tower-death-lbl" data-i="towerHeight">height</div>
     <div class="tower-best" id="tower-best"></div>
-    <div class="solo-board solo-board-d" id="tower-dboard" style="display:none"></div>
     <button class="tower-play" id="tower-btn-retry" data-i="towerRetry">Try again</button>
     <button class="tower-leave" id="tower-btn-leave" data-i="towerExit">Exit</button>
+    <div class="solo-board solo-board-d" id="tower-dboard" style="display:none"></div>
   </div>
   <div class="tower-screen tower-screen-pause" id="tower-pause">
     <div class="tower-pause-icon"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="3" width="5" height="18" rx="1.5"/><rect x="14" y="3" width="5" height="18" rx="1.5"/></svg></div>
@@ -1776,9 +1776,9 @@ input[type=text],input:not([type]),textarea,.rooms-join-row input{background:#FF
     <div class="tower-lbl" id="roof-death-lbl" data-i="roofScore">score</div>
     <div class="roof-fishes" id="roof-fishes"></div>
     <div class="tower-best" id="roof-best"></div>
-    <div class="solo-board solo-board-d" id="roof-dboard" style="display:none"></div>
     <button class="tower-play" id="roof-btn-retry" data-i="towerRetry">Try again</button>
     <button class="tower-leave" id="roof-btn-leave" data-i="towerExit">Exit</button>
+    <div class="solo-board solo-board-d" id="roof-dboard" style="display:none"></div>
   </div>
   <div class="tower-screen tower-screen-pause" id="roof-pause">
     <div class="tower-pause-icon"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="3" width="5" height="18" rx="1.5"/><rect x="14" y="3" width="5" height="18" rx="1.5"/></svg></div>
@@ -11144,6 +11144,6 @@ window.addEventListener('keydown',function(e){
 
 
 </script>
-<script src="/solo-games.js?v=264"></script>
+<script src="/solo-games.js?v=265"></script>
 </body>
 </html>
