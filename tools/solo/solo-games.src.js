@@ -5,8 +5,10 @@
 // Solo best scores live only on this device. They are stored with a check value, so a number typed into
 // localStorage by hand is ignored (reads as 0). This stops casual edits; it cannot stop someone who reads the code.
 function _soloSig(k,n){var s=k+':'+n+':side-mission-best',h=5381;for(var i=0;i<s.length;i++){h=((h*33)^s.charCodeAt(i))>>>0;}return h.toString(36);}
-function soloBestGet(k){try{var v=localStorage.getItem(k+'_best2')||'',m=v.match(/^(\d{1,7})\.([0-9a-z]+)$/);return (m&&_soloSig(k,+m[1])===m[2])?+m[1]:0;}catch(e){return 0;}}
-function soloBestSet(k,n){if(!_soloWOk()||_soloWStale)return;try{localStorage.setItem(k+'_best2',n+'.'+_soloSig(k,n));}catch(e){}}
+function soloBestGet(k){try{var v=localStorage.getItem(k+'_best3')||'',m=v.match(/^(\d{1,7})\.([0-9a-z]+)$/);return (m&&_soloSig(k,+m[1])===m[2])?+m[1]:0;}catch(e){return 0;}}
+function soloBestSet(k,n){if(!_soloWOk()||_soloWStale)return;try{localStorage.setItem(k+'_best3',n+'.'+_soloSig(k,n));}catch(e){}}
+// 2026-12-14: every solo best was reset with the shared board (key _best2 -> _best3); the old values are removed
+try{['dodge','tower','roof'].forEach(function(k){localStorage.removeItem(k+'_best2');});}catch(e){}
 function soloBestRender(){
   [['dodge','dodgeBest'],['tower','towerBest'],['roof','roofBest']].forEach(function(g){
     var el=document.getElementById('lp-best-'+g[0]); if(!el) return;
@@ -132,12 +134,13 @@ function _soloBoardLoad(g){
   }catch(e){}
 }
 var _SOLO_BOARD_T={en:'Top players',he:'השחקנים הכי טובים',es:'Mejores jugadores',ru:'Лучшие игроки'};
+var _SOLO_BOARD_E={en:'No scores yet. Be the first!',he:'עוד אין שיאים. תהיה הראשון!',es:'Aún no hay puntuaciones. ¡Sé el primero!',ru:'Пока нет рекордов. Будь первым!'};
 function _soloBoardRender(el,g,rows,uid){
   if(!el) return;
   el.textContent='';
-  if(!rows.length){ el.style.display='none'; return; }
   el.style.display='';
   var l=(typeof curLang!=='undefined'&&curLang)||'en',h=document.createElement('div');h.className='solo-board-h';h.textContent='🏆 '+(_SOLO_BOARD_T[l]||_SOLO_BOARD_T.en);el.appendChild(h);
+  if(!rows.length){ var e=document.createElement('div');e.className='solo-board-e';e.textContent=_SOLO_BOARD_E[l]||_SOLO_BOARD_E.en;el.appendChild(e); }
   for(var i=0;i<rows.length;i++){
     var r=document.createElement('div');r.className='solo-board-r'+(rows[i].k===uid?' me':'');
     var a=document.createElement('span');a.className='solo-board-i';a.textContent=(i+1)+'.';
