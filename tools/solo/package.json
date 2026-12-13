@@ -4,5 +4,8 @@
   "description": "Builds /solo-games.js (obfuscated) from solo-games.src.js",
   "devDependencies": {
     "javascript-obfuscator": "5.11.0"
+  },
+  "dependencies": {
+    "tiny-inflate": "^1.0.3"
   }
 }

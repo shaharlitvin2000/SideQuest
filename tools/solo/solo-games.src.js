@@ -1812,4 +1812,10 @@ window.closeRoofGame=function(){
 };
 })();
 
+// Lock the entry points: the site's buttons call these by name, so a pasted copy of the games (the cheat that was used
+// on 2026-12-13 redefined openRoofGame & co. to run its own patched copy) can no longer take their place. Assigning to a
+// locked name is silently ignored; redeclaring it throws.
+if(!_soloSim) ['openDodgeGame','closeDodgeGame','openTowerGame','closeTowerGame','openRoofGame','closeRoofGame','_dPause','_twPause','_rPause','__soloBR'].forEach(function(k){
+  try{ Object.defineProperty(window,k,{value:window[k],writable:false,configurable:false,enumerable:false}); }catch(e){}
+});
 })();
