@@ -1093,7 +1093,7 @@ var _rScore=0,_rBest=0,_rDist=0,_rFishN=0,_rSpeed=0,_rGameTime=0,_rCheat=false,_
 var _rFrameId,_rLastT=0,_rShakeX=0,_rShakeY=0,_rShakeD=0,_rCombo=0,_rComboT=0;
 var _rAudioCtx=null,_rOutG=null,_rSfxOn=true,_rSettingsFrom='start';
 var _rHeld=false,_rBuf=0;
-var _rGRAV=2300,_rJUMP=-780,_rJUMP2=-660,_rCUT=-330,_rPX=0;
+var _rGRAV=2300,_rJUMP=-780,_rCUT=-360,_rPX=0;   // one jump only: hold for the full height, let go early for a small hop
 var _rSPD0=270,_rSPDMAX=560,_rU_PER_M=30;
 var _rWALL=['#E8735A','#F2B45A','#7FB7BE','#C98BB9','#E9D3A6','#9CC77E'];
 var _rCAP=['#9E3F2C','#B57A23','#3F7A82','#7E4C74','#A88A55','#5E8A45'];
@@ -1164,7 +1164,7 @@ function _rAddRoof(){
   var x=_rGenX+gap,ci=Math.floor(Math.random()*_rWALL.length);
   var r={x:x,w:w,top:top,col:ci,ch:[],ant:null,win:_rJit(40),j:_rJit(6),cols:Math.max(2,Math.floor((w-24)/34)),n:_rRoofN++};
   if(!first){
-    var a0=x+Math.max(100,spd*.4),a1=x+w-Math.max(120,spd*.6),cx=a0,minSep=Math.max(230,spd*.85);
+    var a0=x+Math.max(100,spd*.4),a1=x+w-Math.max(150,spd*.85),cx=a0,minSep=Math.max(230,spd*.85);
     var want=Math.random()<.45+d*.45?(Math.random()<d*.7?2:1):0;
     while(want>0&&cx<=a1){var cw=_rRnd(24,32),ch=_rRnd(30,46+d*14),px=_rRnd(cx,Math.min(a1,cx+160));if(px>a1)break;r.ch.push({x:px-x,w:cw,h:ch,j:_rJit(4)});cx=px+cw+minSep;want--;}
     if(Math.random()<.35){var ax=x+_rRnd(20,w-30),ok=true;for(var k=0;k<r.ch.length;k++)if(Math.abs(r.ch[k].x+x-ax)<50)ok=false;if(ok)r.ant={x:ax-x,h:_rRnd(26,44)};}
@@ -1199,7 +1199,7 @@ function _rPress(){
   if(_rState==='menu'){_rStartGame();return;}
   if(_rState!=='playing') return;
   _rHeld=true;
-  if(!_rTryJump()) _rBuf=.13;   // pressed a moment too early: jump as soon as the cat lands
+  if(!_rTryJump()) _rBuf=.13;   // pressed a moment too early: jump as soon as the cat lands (still held = high jump)
 }
 function _rRelease(){
   _rHeld=false;
@@ -1207,8 +1207,7 @@ function _rRelease(){
 }
 function _rTryJump(){
   var p=_rP;
-  if(p.ground||p.coyote>0){p.vy=_rJUMP;p.ground=false;p.coyote=0;p.jumps=1;_rSfx('jump');_rSpawnParts(_rPX,p.y,5,'#FFF3D6',70,.25,true);return true;}
-  if(p.jumps>0){p.jumps=0;p.vy=_rJUMP2;_rSfx('jump2');_rSpawnParts(_rPX,p.y-6,8,'#FFFFFF',110,.3);return true;}
+  if(p.ground||p.coyote>0){p.vy=_rHeld?_rJUMP:_rCUT;p.ground=false;p.coyote=0;_rSfx('jump');_rSpawnParts(_rPX,p.y,5,'#FFF3D6',70,.25,true);return true;}
   return false;
 }
 
@@ -1249,10 +1248,10 @@ function _rUpdate(dt){
     if(p.land>0)p.land-=dt;
     p.run+=dt*_rSpeed/34;
     p.tilt+=((p.ground?0:Math.max(-14,Math.min(16,p.vy/50)))-p.tilt)*Math.min(1,dt*12);
-    // Anti-cheat: a cat can never rise faster than a jump, or higher than a jump plus a double jump above where it last stood,
+    // Anti-cheat: a cat can never rise faster than a jump, or higher than one jump above where it last stood,
     // and the run can never be ahead of the real clock. Past that the game was changed from outside, so the run ends.
-    var apexMax=(_rJUMP*_rJUMP+_rJUMP2*_rJUMP2)/(2*_rGRAV);
-    if(p.vy<_rJUMP-1||p.y<p.lastGround-apexMax-24||_rGRAV!==2300||_rJUMP!==-780||_rJUMP2!==-660||dt>.0501||_rGameTime>(_rNow()-_rRealT0)/1000+1||_soloAhead(_rGameTime,_rW0)||_rImpossible()){_rCheat=true;_rDie('wall');_soloTamper();return;}
+    var apexMax=_rJUMP*_rJUMP/(2*_rGRAV);
+    if(p.vy<_rJUMP-1||p.y<p.lastGround-apexMax-24||_rGRAV!==2300||_rJUMP!==-780||dt>.0501||_rGameTime>(_rNow()-_rRealT0)/1000+1||_soloAhead(_rGameTime,_rW0)||_rImpossible()){_rCheat=true;_rDie('wall');_soloTamper();return;}
     if(p.y>_rH+60){_rDie('fall');return;}
     for(var i=_rFish.length-1;i>=0;i--){
       var f=_rFish[i];if(f.x<-40){_rFish.splice(i,1);continue;}
