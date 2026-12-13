@@ -8,10 +8,11 @@ const MAX_STEPS = 240 * 60 * 20;          // 20 minutes of play at 240 steps a s
 const MAX_EV_NUMS = 3 * 300000;           // 300k events
 
 function isInt(n) { return typeof n === 'number' && Number.isInteger(n); }
-// a real screen: phones (portrait ~0.45) up to ultrawide monitors (~2.4). Extreme sizes made near-empty worlds
-// (a 200x5000 Dodge Run, a 5000-wide first roof) that scored with no skill.
+// a real screen: phones (portrait ~0.45) up to a desktop window with DevTools docked below (~3.5). Extreme sizes made
+// near-empty worlds (a 200x5000 Dodge Run, a 5000-wide first roof) that scored with no skill. Same check in the client
+// (_soloScreenOk), which does not send a run that left these limits.
 function screenOk(w, h) {
-  return isInt(w) && isInt(h) && w >= 320 && h >= 320 && w <= 4000 && h <= 4000 && w / h >= 0.4 && w / h <= 2.5;
+  return isInt(w) && isInt(h) && w >= 240 && h >= 240 && w <= 4000 && h <= 4000 && w / h >= 0.4 && w / h <= 3.6;
 }
 
 function unpackSoloRun(d) {

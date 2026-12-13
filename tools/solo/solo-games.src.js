@@ -69,8 +69,9 @@ function _soloSin(x){   // sine from + - * / only (Taylor to x^17 on [-pi/2, pi/
 function _soloHyp(dx,dy){return Math.sqrt(dx*dx+dy*dy);}
 // a run's record: game, seed, the screen size it started at, and events as flat triplets [step, code, value]
 // codes: 1 press / 2 release (Roof Run), 3 resize (value vw*65536+vh), 4 direction (Sky Hop), 5 bird height (Dodge Run)
-function _soloRec(g,seed,tk){ return {g:g,v:SOLO_VER,seed:seed,tk:!!tk,vw:window.innerWidth|0,vh:window.innerHeight|0,ev:[]}; }
-function _soloEv(rec,tick,code,val){ if(!rec||_soloSim) return; var e=rec.ev,n=e.length; if(code===5&&n&&e[n-3]===tick&&e[n-2]===5){e[n-1]=val;return;} if(n<900000) e.push(tick,code,val); }
+function _soloScreenOk(w,h){ return w>=240&&h>=240&&w<=4000&&h<=4000&&w/h>=.4&&w/h<=3.6; }   // same limits as the server (solo-validate.js)
+function _soloRec(g,seed,tk){ var w=window.innerWidth|0,h=window.innerHeight|0; return {g:g,v:SOLO_VER,seed:seed,tk:!!tk&&_soloScreenOk(w,h),vw:w,vh:h,ev:[]}; }
+function _soloEv(rec,tick,code,val){ if(!rec||_soloSim) return; if(code===3&&!_soloScreenOk(Math.floor(val/65536),val%65536)) rec.tk=false; var e=rec.ev,n=e.length; if(code===5&&n&&e[n-3]===tick&&e[n-2]===5){e[n-1]=val;return;} if(n<900000) e.push(tick,code,val); }
 // replay: apply each event before the step it was recorded at; stop at death or at the step the run ended
 function _soloReplayRun(rec,end,api){
   var ev=rec.ev,k=0,t=0;

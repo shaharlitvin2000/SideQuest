@@ -3869,7 +3869,7 @@ async function soloSubmitImpl(data, uid, now) {
   if (!u.ok) throw new functions.https.HttpsError('invalid-argument', 'Bad run: ' + u.error);
   const tref = db.ref(`soloRuns/${uid}/${u.rec.g}/s${u.rec.seed}`);
   const issuedAt = (await tref.once('value')).val();
-  if (typeof issuedAt !== 'number') throw new functions.https.HttpsError('failed-precondition', 'Unknown run');
+  if (typeof issuedAt !== 'number' || now - issuedAt > SOLO_TICKET_MS) throw new functions.https.HttpsError('failed-precondition', 'Unknown run');
   // take the ticket: each seed counts once. (The first try runs on a local guess, often null; returning cur unchanged
   // then makes the server compare and retry with the real value, so `took` ends true only if WE removed it.)
   let took = false;
@@ -3901,7 +3901,7 @@ exports.soloSubmitImpl = soloSubmitImpl; // exposed for the test script
 exports.soloStart = functions.region('europe-west1').https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
   if (!uid) throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
-  if (await checkActionRateLimit(uid, 'solo_start', 30)) {
+  if (await checkActionRateLimit(uid, 'solo_start', 12)) {
     throw new functions.https.HttpsError('resource-exhausted', 'Too many requests. Please wait a moment.');
   }
   return soloStartImpl(data, uid, Date.now());
