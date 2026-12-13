@@ -9,7 +9,7 @@ const CACHE_NAME = 'flash-arena-v260';
 const urlsToCache = [
   '/',
   '/index.html',
-  '/solo-games.js?v=259',
+  '/solo-games.js?v=260',
   '/icon-192.png'
 ];
 

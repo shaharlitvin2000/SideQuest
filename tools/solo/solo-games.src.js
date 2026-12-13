@@ -1261,7 +1261,7 @@ function _rUpdate(dt){
       if(d<24){
         _rFish.splice(i,1);_rFishN++;_rCombo++;_rComboT=1.6;
         var pts=5*Math.min(_rCombo,3);_rFishPts+=pts;
-        _rSfx('fish',_rCombo);_rShake(1.2);_rSpawnParts(f.x,f.y,8,'#8FE3F2',120,.3);
+        _rSfx('fish',_rCombo);_rSpawnParts(f.x,f.y,8,'#8FE3F2',120,.3);
         _rPopup(f.x,f.y-10,'+'+pts,'#FFE7A6');
         var ce=document.getElementById('roof-combo');if(ce&&_rCombo>1){ce.textContent='x'+_rCombo;ce.style.opacity='1';}
       }
