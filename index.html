@@ -1024,6 +1024,17 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .dodge-settings-back{background:rgba(var(--ink-rgb),.06);border:1px solid rgba(var(--ink-rgb),.12);border-radius:var(--r);color:var(--ink);font-size:17px;font-weight:600;cursor:pointer;margin-top:16px;font-family:var(--font);padding:16px 0;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .1s}
 .dodge-settings-back:active{background:rgba(var(--ink-rgb),.15)}
 .dodge-settings-back svg{width:20px;height:20px;opacity:.6}
+.solo-board{margin-top:16px;width:min(280px,82vw);padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.4);color:#fff;font-size:13px;line-height:1.25}
+.solo-board-h{font-weight:700;text-align:center;margin-bottom:4px;opacity:.9}
+.solo-board-r{display:flex;gap:8px;padding:2px 0}
+.solo-board-r.me{color:var(--acc);font-weight:700}
+.solo-board-i{width:22px;opacity:.7;flex:none}
+.solo-board-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.solo-board-s{font-variant-numeric:tabular-nums;font-weight:600}
+.solo-board-d{margin-top:10px}
+.solo-board-d .solo-board-r:nth-child(n+7){display:none}
+@media (max-height:700px){.solo-board .solo-board-r:nth-child(n+7){display:none}}
+@media (max-height:560px){.solo-board{display:none!important}}
 .dodge-start-best{color:var(--acc);font-size:17px;font-weight:600;margin-top:20px;opacity:.8}
 .dodge-start-gear{position:absolute;top:calc(20px + env(safe-area-inset-top,0px));right:20px;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.06);border:none;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center}
 .dodge-start-gear:active{background:rgba(255,255,255,.12)}
@@ -1654,12 +1665,14 @@ input[type=text],input:not([type]),textarea,.rooms-join-row input{background:#FF
     <button class="dodge-play" id="dodge-btn-start" data-i="dodgePlay">Play</button>
     <div class="dodge-start-best" id="dodge-start-best"></div>
     <div class="dodge-hint"><span class="game-hint-touch" data-i="dodgeHint">Touch &amp; drag vertically to move</span><span class="game-hint-desk" data-i="dodgeHintDesk">Move the mouse up and down to steer</span></div>
+    <div class="solo-board" id="dodge-board" style="display:none"></div>
   </div>
   <div class="dodge-screen dodge-screen-death" id="dodge-death">
     <div class="dodge-death-msg" id="dodge-death-msg"></div>
     <div class="dodge-final" id="dodge-final">0</div>
     <div class="dodge-lbl" id="dodge-death-lbl" data-i="dodgeDistance">distance</div>
     <div class="dodge-best" id="dodge-best"></div>
+    <div class="solo-board solo-board-d" id="dodge-dboard" style="display:none"></div>
     <button class="dodge-play" id="dodge-btn-retry" data-i="dodgeRetry">Try again</button>
     <button class="dodge-leave" id="dodge-btn-leave" data-i="dodgeExit">Exit</button>
   </div>
@@ -1705,12 +1718,14 @@ input[type=text],input:not([type]),textarea,.rooms-join-row input{background:#FF
     <button class="tower-play" id="tower-btn-start" data-i="towerPlay">Play</button>
     <div class="tower-start-best" id="tower-start-best"></div>
     <div class="tower-hint"><span class="game-hint-touch" data-i="towerHint">Tap left/right to move</span><span class="game-hint-desk" data-i="towerHintDesk">Use the ← → arrow keys to move</span></div>
+    <div class="solo-board" id="tower-board" style="display:none"></div>
   </div>
   <div class="tower-screen tower-screen-death" id="tower-death">
     <div class="tower-death-msg" id="tower-death-msg"></div>
     <div class="tower-final" id="tower-final">0</div>
     <div class="tower-lbl" id="tower-death-lbl" data-i="towerHeight">height</div>
     <div class="tower-best" id="tower-best"></div>
+    <div class="solo-board solo-board-d" id="tower-dboard" style="display:none"></div>
     <button class="tower-play" id="tower-btn-retry" data-i="towerRetry">Try again</button>
     <button class="tower-leave" id="tower-btn-leave" data-i="towerExit">Exit</button>
   </div>
@@ -1753,6 +1768,7 @@ input[type=text],input:not([type]),textarea,.rooms-join-row input{background:#FF
     <button class="tower-play" id="roof-btn-start" data-i="towerPlay">Play</button>
     <div class="tower-start-best" id="roof-start-best"></div>
     <div class="tower-hint"><span class="game-hint-touch" data-i="roofHint">Tap for a small jump, hold for a high jump</span><span class="game-hint-desk" data-i="roofHintDesk">Space or ↑: tap for a small jump, hold for a high jump</span></div>
+    <div class="solo-board" id="roof-board" style="display:none"></div>
   </div>
   <div class="tower-screen tower-screen-death" id="roof-death">
     <div class="tower-death-msg" id="roof-death-msg"></div>
@@ -1760,6 +1776,7 @@ input[type=text],input:not([type]),textarea,.rooms-join-row input{background:#FF
     <div class="tower-lbl" id="roof-death-lbl" data-i="roofScore">score</div>
     <div class="roof-fishes" id="roof-fishes"></div>
     <div class="tower-best" id="roof-best"></div>
+    <div class="solo-board solo-board-d" id="roof-dboard" style="display:none"></div>
     <button class="tower-play" id="roof-btn-retry" data-i="towerRetry">Try again</button>
     <button class="tower-leave" id="roof-btn-leave" data-i="towerExit">Exit</button>
   </div>
@@ -11127,6 +11144,6 @@ window.addEventListener('keydown',function(e){
 
 
 </script>
-<script src="/solo-games.js?v=261"></script>
+<script src="/solo-games.js?v=264"></script>
 </body>
 </html>

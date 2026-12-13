@@ -3841,6 +3841,42 @@ exports.rpsMove = roomFns.https.onCall(async (data, context) => {
   return rpsMoveImpl(data, uid, Date.now());
 });
 
+// ── Solo games leaderboard (Sky Hop / Dodge Run / Roof Run) ──
+// The browser sends the whole run (seed + inputs by step). The server plays it again with the same game code
+// (solo-sim.js, see solo-replay.js) and only the score IT gets can go on the board: soloBoard/{game}/{uid} = {n, s, t},
+// written by this function only (rules: read for all, write for none). The client's own claim is never stored.
+const { replaySoloRun } = require('./solo-replay');
+const { unpackSoloRun, cleanSoloName } = require('./solo-validate');
+async function soloSubmitImpl(data, uid, now) {
+  const u = unpackSoloRun(data);
+  if (!u.ok) throw new functions.https.HttpsError('invalid-argument', 'Bad run: ' + u.error);
+  let res;
+  try { res = replaySoloRun(u.rec, u.end, 15000); } catch (e) {
+    console.warn('[soloSubmit] replay failed', uid, u.rec.g, e && e.message);
+    throw new functions.https.HttpsError('invalid-argument', 'Run could not be replayed');
+  }
+  const s = res && Number.isInteger(res.s) && res.s >= 0 && res.s < 10000000 ? res.s : 0;
+  if (typeof data.claim === 'number' && data.claim !== s) console.warn('[soloSubmit] score differs', uid, u.rec.g, 'claim', data.claim, 'server', s, 'steps', u.end, res && res.t);
+  const ref = db.ref(`soloBoard/${u.rec.g}/${uid}`);
+  const name = cleanSoloName(data.n);
+  const tx = await ref.transaction(cur => {
+    if (cur && typeof cur.s === 'number' && cur.s >= s) return;   // not better: leave it as it is
+    if (s <= 0) return;
+    return { n: name, s, t: now };
+  });
+  const v = tx.snapshot.val();
+  return { s, best: v && typeof v.s === 'number' ? v.s : 0, saved: tx.committed };
+}
+exports.soloSubmitImpl = soloSubmitImpl; // exposed for the test script
+exports.soloSubmit = functions.region('europe-west1').runWith({ timeoutSeconds: 30, memory: '512MB' }).https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;               // guests (anonymous auth) may play
+  if (!uid) throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  if (await checkActionRateLimit(uid, 'solo_submit', 10)) {
+    throw new functions.https.HttpsError('resource-exhausted', 'Too many requests. Please wait a moment.');
+  }
+  return soloSubmitImpl(data, uid, Date.now());
+});
+
 exports.memoryMove = roomFns.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;               // guests (anonymous auth) may play
   if (!uid) {

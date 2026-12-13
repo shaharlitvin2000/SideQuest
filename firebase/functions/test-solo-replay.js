@@ -4,7 +4,7 @@
 //   1) serve the repo root:  python -m http.server 5299 --bind 127.0.0.1
 //   2) node firebase/functions/test-solo-replay.js [rounds]
 'use strict';
-const { chromium } = require('playwright');
+const pw = require('playwright');
 const { replaySoloRun } = require('./solo-replay');
 const { unpackSoloRun } = require('./solo-validate');
 
@@ -36,9 +36,11 @@ async function playOnce(page, game, seconds, vw, vh) {
   }
   let subs = await page.evaluate(() => window.__subs);
   if (!subs.length) {   // still alive: pause and exit, which also submits the run
-    await page.click('#' + game + '-btn-pause');
-    await page.waitForTimeout(100);
-    await page.click('#' + game + '-btn-exit');
+    try {
+      await page.click('#' + game + '-btn-pause', { timeout: 2000 });
+      await page.waitForTimeout(100);
+      await page.click('#' + game + '-btn-exit', { timeout: 2000 });
+    } catch (e) { /* the run already ended (score 0: nothing sent) */ }
     await page.waitForTimeout(200);
     subs = await page.evaluate(() => window.__subs);
   }
@@ -48,7 +50,7 @@ async function playOnce(page, game, seconds, vw, vh) {
 
 (async () => {
   const games = (process.env.SOLO_GAMES || 'dodge,tower').split(',');
-  const browser = await chromium.launch();
+  const browser = await pw[process.env.SOLO_BROWSER || 'chromium'].launch(process.env.SOLO_EXE ? { executablePath: process.env.SOLO_EXE } : {});
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
   await page.goto(URL);

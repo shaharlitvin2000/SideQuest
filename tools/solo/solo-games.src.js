@@ -85,7 +85,7 @@ var _soloReplayers={};
 if(_soloSim) window.__soloReplay=function(rec,end){ var r=_soloReplayers[rec.g]; return r?r(rec,end):null; };
 
 // board: the server's best per game for this player, and the top 10 shown on each game's start screen
-var _soloMine={},_soloMineAt={};
+var _soloMine={};
 function _soloNick(){ try{ return (localStorage.getItem('sq_nickname')||'').slice(0,20); }catch(e){ return ''; } }
 function _soloUid(){ try{ return firebase.auth().currentUser.uid; }catch(e){ return null; } }
 function _soloPack(rec){ // ticks as differences from the previous event: a much shorter payload
@@ -99,27 +99,27 @@ function _soloFinish(rec,endTick,score,onBoard){
   try{ roomFn('soloSubmit')(d).then(function(r){
     var x=r&&r.data;if(!x) return;
     if(typeof x.best==='number') _soloMine[rec.g]=x.best;
-    _soloBoardLoad(rec.g,true);
+    _soloBoardLoad(rec.g);
     if(onBoard) onBoard(x);
   }).catch(function(e){ try{console.warn('[solo] submit failed',e&&e.message);}catch(_){} }); }catch(e){}
 }
-function _soloBoardLoad(g,force){
-  var el=document.getElementById(g+'-board');if(!el) return;
-  if(!force&&_soloMineAt[g]&&Date.now()-_soloMineAt[g]<15000){ return; }
-  _soloMineAt[g]=Date.now();
+function _soloBoardLoad(g){
+  if(_soloSim) return;
   try{
     var uid=_soloUid();
     firebase.database().ref('soloBoard/'+g).orderByChild('s').limitToLast(10).once('value').then(function(snap){
       var rows=[];snap.forEach(function(c){var v=c.val()||{};rows.push({k:c.key,n:String(v.n||''),s:+v.s||0});});
       rows.sort(function(a,b){return b.s-a.s;});
       if(uid){ var me=null;for(var i=0;i<rows.length;i++)if(rows[i].k===uid)me=rows[i]; if(me&&me.s>(_soloMine[g]||0))_soloMine[g]=me.s; }
-      _soloBoardRender(el,g,rows,uid);
+      _soloBoardRender(document.getElementById(g+'-board'),g,rows,uid);
+      _soloBoardRender(document.getElementById(g+'-dboard'),g,rows,uid);
     }).catch(function(){});
     if(uid&&!(g in _soloMine)) firebase.database().ref('soloBoard/'+g+'/'+uid+'/s').once('value').then(function(s){ var v=+s.val()||0; if(v>(_soloMine[g]||0)) _soloMine[g]=v; }).catch(function(){});
   }catch(e){}
 }
 var _SOLO_BOARD_T={en:'Top players',he:'השחקנים הכי טובים',es:'Mejores jugadores',ru:'Лучшие игроки'};
 function _soloBoardRender(el,g,rows,uid){
+  if(!el) return;
   el.textContent='';
   if(!rows.length){ el.style.display='none'; return; }
   el.style.display='';
@@ -605,7 +605,7 @@ window.openDodgeGame=function(){
   document.getElementById('dodge-settings-back').onclick=function(){document.getElementById('dodge-settings').style.display='none';if(_dSettingsFrom==='start') document.getElementById('dodge-start').style.display='flex';else document.getElementById('dodge-pause').style.display='flex';};
   var bestEl=document.getElementById('dodge-start-best');
   if(bestEl) bestEl.textContent=_dBest>0?_t('dodgeBest').replace('{n}',_dBest):'';
-  _dDrawStartBird();
+  _dDrawStartBird();_soloBoardLoad('dodge');
   _dState='menu';_dg.active=true;
   _dInit();_dLastT=performance.now();
   document.getElementById('dodge-hud').style.opacity='0';
@@ -1180,7 +1180,7 @@ window.openTowerGame=function(){
   document.getElementById('tower-settings-back').onclick=function(){document.getElementById('tower-settings').style.display='none';if(_twSettingsFrom==='start') document.getElementById('tower-start').style.display='flex';else document.getElementById('tower-pause').style.display='flex';};
   var bestEl=document.getElementById('tower-start-best');
   if(bestEl) bestEl.textContent=_twBest>0?_t('towerBest').replace('{n}',_twBest):'';
-  _twDrawStartChar();
+  _twDrawStartChar();_soloBoardLoad('tower');
   _twState='menu';_twg.active=true;
   _twInit();_twLastT=performance.now();
   document.getElementById('tower-hud').style.opacity='0';
@@ -1229,11 +1229,12 @@ var _rScore=0,_rBest=0,_rDist=0,_rFishN=0,_rSpeed=0,_rGameTime=0,_rCheat=false,_
 var _rFrameId,_rLastT=0,_rShakeX=0,_rShakeY=0,_rShakeD=0,_rCombo=0,_rComboT=0;
 var _rAudioCtx=null,_rOutG=null,_rSfxOn=true,_rSettingsFrom='start';
 var _rHeld=false,_rBuf=0;
+var _rRec=null,_rTick=0,_rAcc=0;   // the run's record and steps played (see VERIFIED RUNS)
 var _rGRAV=2300,_rJUMP=-500,_rCUT=-260,_rHOLD=.28,_rHOLDG=.18,_rPX=0;
 // one jump only. While the button is held (up to _rHOLD s) gravity is light, so a hold carries the cat much higher
 // (~155 units) than a quick tap (~60): let go and the rise is cut short.
 var _rV1=-_rJUMP-_rGRAV*_rHOLDG*_rHOLD,_rAPEX=-_rJUMP*_rHOLD-.5*_rGRAV*_rHOLDG*_rHOLD*_rHOLD+_rV1*_rV1/(2*_rGRAV),_rRISE=_rHOLD+_rV1/_rGRAV;
-var _rSPD0=270,_rSPDMAX=560,_rU_PER_M=30;
+var _rSPD0=270,_rSPDMAX=700,_rU_PER_M=30;
 var _rWALL=['#E8735A','#F2B45A','#7FB7BE','#C98BB9','#E9D3A6','#9CC77E'];
 var _rCAP=['#9E3F2C','#B57A23','#3F7A82','#7E4C74','#A88A55','#5E8A45'];
 
@@ -1262,16 +1263,20 @@ function _rSfx(t,n){
   else if(t==='death'){_rTone('sawtooth',420,70,.5,.22);}
 }
 
-function _rResize(){
-  _rdpr=window.devicePixelRatio||1;
-  var vw=window.innerWidth,vh=window.innerHeight;
+function _rDims(vw,vh){
   // a phone held upright still sees ~560 units ahead; a big screen draws the same world larger
   _rS=Math.min(vh/430,vw/460);
   _rW=vw/_rS;_rH=vh/_rS;
-  _rc.width=vw*_rdpr;_rc.height=vh*_rdpr;
-  _rctx.setTransform(_rdpr*_rS,0,0,_rdpr*_rS,0,0);
   _rBase=Math.min(_rH-130,_rH*.5+120);
   _rPX=Math.min(170,_rW*.26);
+}
+function _rResize(){
+  _rdpr=window.devicePixelRatio||1;
+  var vw=window.innerWidth,vh=window.innerHeight;
+  _rDims(vw,vh);
+  if(_rState==='playing'||_rState==='paused') _soloEv(_rRec,_rTick,3,(vw|0)*65536+(vh|0));
+  _rc.width=vw*_rdpr;_rc.height=vh*_rdpr;
+  _rctx.setTransform(_rdpr*_rS,0,0,_rdpr*_rS,0,0);
   _rInitSky();
 }
 
@@ -1316,42 +1321,61 @@ function _rFacade(r){
   }
 }
 
+// Gameplay randomness (roofs, gaps, chimneys, fish) comes ONLY from this seeded generator, so a run can be rebuilt
+// from its seed. Looks (facades, sky, particles, smoke) use Math.random and never touch it.
+var _rSeed=1,_rSeedS=1;
+function _rR(){_rSeedS=(_rSeedS+0x6D2B79F5)|0;var t=Math.imul(_rSeedS^(_rSeedS>>>15),1|_rSeedS);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;}
+function _rRS(a,b){return a+_rR()*(b-a);}
+// difficulty 0..1 by distance run: reaches 1 after ~2 minutes of good running, and keeps the hardest mix after that
+function _rDiff(){return Math.min(1,_rDist/52000);}
+// e^-x from + - * / only, so the speed is the same in every browser and on the server (x >= 0)
+function _rExpNeg(x){var r=-x/1024,t=1,s=1;for(var k=1;k<=10;k++){t=t*r/k;s+=t;}for(var k=0;k<10;k++)s*=s;return s;}
+function _rSpeedAt(dist){return Math.min(_rSPDMAX,_rSPD0+300*(1-_rExpNeg(dist/22000))+Math.max(0,dist-52000)/700);}
 function _rAddRoof(){
-  // a gap the cat can always clear with ONE jump at the speed it will have then (double jump is spare),
-  // a height change it can reach, and chimneys kept away from both ends of the roof
-  var first=_rRoofs.length===0,spd=Math.min(_rSPDMAX,_rSpeed+30),d=Math.min(1,_rDist/9000);
-  var top,gap,w;
+  // A gap the cat can always clear with one full (held) jump at the speed it will have then, a height change it can
+  // reach, and chimneys kept away from both ends of the roof. Everything gets tighter as the difficulty goes up.
+  var first=_rRoofs.length===0,spd=Math.min(_rSPDMAX,_rSpeed+30),d=_rDiff();
+  var top,gap,w,want=0;
   if(first){top=_rBase;gap=0;w=_rW+260;}
   else{
-    top=_rLastTop+_rRnd(-46,52);top=Math.max(_rBase-70,Math.min(_rBase+50,top));
+    var step=30+d*45;                                   // height change between roofs: ±30 at the start, ±75 at the end
+    top=_rLastTop+_rRS(-step,step);top=Math.max(_rBase-80,Math.min(_rBase+60,top));
     var dy=top-_rLastTop;
     var air=_rRISE+Math.sqrt(2*Math.max(0,_rAPEX+dy-10)/_rGRAV);   // a full (held) jump
     var maxGap=spd*air*.62-20;
-    gap=_rRnd(46+d*40,Math.max(70,46+d*40+(maxGap-46-d*40)*(.55+d*.45)));
+    var gMin=Math.min(maxGap*.9,46+d*maxGap*.45),gHi=Math.max(gMin,maxGap*(.5+d*.5));
+    gap=_rRS(gMin,gHi);
+    // late in the run some gaps are right at the limit: only a full, well-timed jump makes it
+    if(d>.35&&_rR()<d*.3) gap=maxGap*_rRS(.88,1);
     gap=Math.min(gap,maxGap);
-    w=Math.max(230,_rRnd(spd*.95,spd*1.9));
+    want=_rR()<.4+d*.55?(_rR()<d*.85?(_rR()<d*.5?3:2):1):0;
+    w=Math.max(spd*.65,_rRS(spd*(.95-d*.3),spd*(1.9-d*.7)));
+    var minSep=Math.max(200,spd*(.85-d*.15));
+    if(want) w=Math.max(w,Math.max(150,spd*.6)+Math.max(150,spd*.85)+(want-1)*(minSep+32)+40);
   }
   var x=_rGenX+gap,ci=Math.floor(Math.random()*_rWALL.length);
   var r={x:x,w:w,top:top,col:ci,ch:[],ant:null,win:_rJit(40),j:_rJit(6),cols:Math.max(2,Math.floor((w-24)/34)),n:_rRoofN++};
   if(!first){
-    var a0=x+Math.max(100,spd*.4),a1=x+w-Math.max(150,spd*.85),cx=a0,minSep=Math.max(230,spd*.85);
-    var want=Math.random()<.45+d*.45?(Math.random()<d*.7?2:1):0;
-    while(want>0&&cx<=a1){var cw=_rRnd(24,32),ch=_rRnd(30,46+d*14),px=_rRnd(cx,Math.min(a1,cx+160));if(px>a1)break;r.ch.push({x:px-x,w:cw,h:ch,j:_rJit(4)});cx=px+cw+minSep;want--;}
+    var a0=x+Math.max(150,spd*.6),a1=x+w-Math.max(150,spd*.85),cx=a0;
+    while(want>0&&cx<=a1){var cw=_rRS(24,32),ch=_rRS(30+d*12,46+d*26),px=_rRS(cx,Math.min(a1,cx+160));if(px>a1)break;r.ch.push({x:px-x,w:cw,h:ch,j:_rJit(4)});cx=px+cw+minSep;want--;}
     if(Math.random()<.35){var ax=x+_rRnd(20,w-30),ok=true;for(var k=0;k<r.ch.length;k++)if(Math.abs(r.ch[k].x+x-ax)<50)ok=false;if(ok)r.ant={x:ax-x,h:_rRnd(26,44)};}
-    // fish: an arc over the gap, a row on the roof, or a fish on a chimney
-    var pick=Math.random();
-    if(pick<.45&&gap>70){var n=3+Math.floor(gap/90);for(var i=0;i<n;i++){var t=(i+.5)/n;_rFish.push({x:_rGenX+gap*t-10,y:Math.min(_rLastTop,top)-30-Math.sin(t*Math.PI)*70,ph:Math.random()*6,got:false});}}
-    else if(pick<.8){var fx=x+_rRnd(60,Math.max(70,w*.4)),cnt=3+Math.floor(Math.random()*3);for(var i=0;i<cnt;i++){var px2=fx+i*34,bad=false;for(var k=0;k<r.ch.length;k++)if(px2>x+r.ch[k].x-30&&px2<x+r.ch[k].x+r.ch[k].w+30)bad=true;if(px2<x+w-20&&!bad)_rFish.push({x:px2,y:top-24,ph:i*.7,got:false});}}
-    for(var k=0;k<r.ch.length;k++) if(Math.random()<.5) _rFish.push({x:x+r.ch[k].x+r.ch[k].w/2,y:top-r.ch[k].h-70,ph:Math.random()*6,got:false});
+    // fish: an arc over the gap, a row on the roof, or a fish over a chimney
+    var pick=_rR();
+    if(pick<.45&&gap>70){var n=3+Math.floor(gap/90);for(var i=0;i<n;i++){var t=(i+.5)/n;_rFish.push({x:_rGenX+gap*t-10,y:Math.min(_rLastTop,top)-30-_soloSin(t*_SOLO_PI)*70,ph:Math.random()*6,got:false});}}
+    else if(pick<.8){var fx=x+_rRS(60,Math.max(70,w*.4)),cnt=3+Math.floor(_rR()*3);for(var i=0;i<cnt;i++){var px2=fx+i*34,bad=false;for(var k=0;k<r.ch.length;k++)if(px2>x+r.ch[k].x-30&&px2<x+r.ch[k].x+r.ch[k].w+30)bad=true;if(px2<x+w-20&&!bad)_rFish.push({x:px2,y:top-24,ph:i*.7,got:false});}}
+    for(var k=0;k<r.ch.length;k++) if(_rR()<.5) _rFish.push({x:x+r.ch[k].x+r.ch[k].w/2,y:top-r.ch[k].h-70,ph:Math.random()*6,got:false});
   }
   _rFacade(r);
   _rRoofs.push(r);_rGenX=x+w;_rLastTop=top;
 }
 
-function _rInit(){
+function _rInit(seed){
+  if(seed===undefined) seed=_soloSeed();
+  _rRec=_soloRec('roof',seed);_rTick=0;_rAcc=0;
   _rRoofs=[];_rFish=[];_rParts=[];_rPopups=[];_rSmoke=[];
   _rSpeed=_rSPD0;_rDist=0;_rScore=0;_rFishPts=0;_rFishN=0;_rGameTime=0;_rCombo=0;_rComboT=0;
   _rGenX=-60;_rLastTop=_rBase;_rRoofN=0;
+  _rSeed=seed>>>0;_rSeedS=_rSeed;
   while(_rGenX<_rW*2) _rAddRoof();
   _rP={y:_rBase,vy:0,hold:0,ground:true,jumps:1,coyote:0,lastGround:_rBase,run:0,tilt:0,land:0};
   _rHeld=false;_rBuf=0;_rCheat=false;_rRealT0=_rNow();_rW0=_soloWT;_soloWStale=false;
@@ -1369,10 +1393,14 @@ function _rPopup(x,y,t,c){_rPopups.push({x:x,y:y,text:t,color:c,life:.8,maxLife:
 function _rPress(){
   if(_rState==='menu'){_rStartGame();return;}
   if(_rState!=='playing') return;
+  _soloEv(_rRec,_rTick,1,0);_rPressApply();
+}
+function _rPressApply(){
   _rHeld=true;
   if(!_rTryJump()) _rBuf=.13;   // pressed a moment too early: jump as soon as the cat lands (still held = high jump)
 }
 function _rRelease(){
+  if(_rState==='playing') _soloEv(_rRec,_rTick,2,0);
   _rHeld=false;
   if(_rState==='playing'&&_rP){ _rP.hold=0; if(_rP.vy<_rCUT) _rP.vy=_rCUT; }   // short tap = short hop
 }
@@ -1388,7 +1416,7 @@ function _rUpdate(dt){
   var mv=_rState==='playing'?_rSpeed*dt:_rState==='menu'?60*dt:0;
   if(_rState==='playing'){
     _rGameTime+=dt;
-    _rSpeed=Math.min(_rSPDMAX,_rSPD0+_rGameTime*5.2);
+    _rSpeed=_rSpeedAt(_rDist);
     _rDist+=mv;
     for(var i=0;i<_rRoofs.length;i++) _rRoofs[i].x-=mv;
     for(var i=0;i<_rFish.length;i++) _rFish[i].x-=mv;
@@ -1423,11 +1451,11 @@ function _rUpdate(dt){
     // Anti-cheat: a cat can never rise faster than a jump, or higher than one jump above where it last stood,
     // and the run can never be ahead of the real clock. Past that the game was changed from outside, so the run ends.
     var apexMax=_rAPEX;
-    if(p.vy<_rJUMP-1||p.y<p.lastGround-apexMax-24||_rGRAV!==2300||_rJUMP!==-500||_rHOLDG!==.18||_rHOLD!==.28||dt>.0501||_rGameTime>(_rNow()-_rRealT0)/1000+1||_soloAhead(_rGameTime,_rW0)||_rImpossible()){_rCheat=true;_rDie('wall');_soloTamper();return;}
+    if(!_soloSim&&(p.vy<_rJUMP-1||p.y<p.lastGround-apexMax-24||_rGRAV!==2300||_rJUMP!==-500||_rHOLDG!==.18||_rHOLD!==.28||dt>.0501||_rGameTime>(_rNow()-_rRealT0)/1000+1||_soloAhead(_rGameTime,_rW0)||_rImpossible())){_rCheat=true;_rDie('wall');_soloTamper();return;}
     if(p.y>_rH+60){_rDie('fall');return;}
     for(var i=_rFish.length-1;i>=0;i--){
       var f=_rFish[i];if(f.x<-40){_rFish.splice(i,1);continue;}
-      var dx=_rPX-f.x,dy=(p.y-16)-f.y,d=Math.hypot(dx,dy);
+      var dx=_rPX-f.x,dy=(p.y-16)-f.y,d=_soloHyp(dx,dy);
       if(d<60&&d>0){var pull=(1-d/60)*260*dt;f.x+=dx/d*pull;f.y+=dy/d*pull;}
       if(d<24){
         _rFish.splice(i,1);_rFishN++;_rCombo++;_rComboT=1.6;
@@ -1459,6 +1487,7 @@ function _rDie(why){
   _rP.dead=true;_rP.spin=0;if(why!=='fall'){_rP.vy=-420;_rSpawnParts(_rPX+8,_rP.y-14,22,'#FF6B4A',260,.6);_rSpawnParts(_rPX+8,_rP.y-14,12,'#fff',180,.4);}
   var isNew=_rScore>_rBest&&!_rCheat&&!_rImpossible();
   if(isNew){_rBest=_rScore;soloBestSet('roof',_rBest);}
+  if(!_rCheat) _soloFinish(_rRec,_rTick,_rScore);
   setTimeout(function(){
     if(_rState!=='dead') return;
     var pool=isNew?['roofDeathBest1','roofDeathBest2']:why==='fall'?['roofDeathFall1','roofDeathFall2','roofDeathFall3']:why==='chimney'?['roofDeathChim1','roofDeathChim2','roofDeathChim3']:['roofDeathWall1','roofDeathWall2'];
@@ -1634,12 +1663,15 @@ function _rLoop(now){
   _rFrameId=requestAnimationFrame(_rLoop);
   var dt=(now-_rLastT)/1000;if(dt>.05)dt=.05;if(!(dt>0))dt=0;_rLastT=now;
   if(_rState==='playing'&&((++_soloTick)%60===0)&&!_soloClean()){ _soloTamper(); return; }
-  if(_rState!=='paused') _rUpdate(dt);
+  if(_rState==='playing'||_rState==='dead'){ _rAcc+=dt; while(_rAcc>=SOLO_STEP){ _rAcc-=SOLO_STEP; _rStep(); } }
+  else if(_rState==='menu') _rUpdate(dt);
   _rDraw();
 }
 
+function _rStep(){ var pl=_rState==='playing'; _rUpdate(SOLO_STEP); if(pl) _rTick++; }
 function _rPause(){
   if(_rState!=='playing') return;
+  _soloEv(_rRec,_rTick,2,1);   // the hold ends without cutting the jump (replayed as just that)
   _rState='paused';_rHeld=false;
   document.getElementById('roof-pause').style.display='flex';
   document.getElementById('roof-hud').style.opacity='0';
@@ -1721,13 +1753,14 @@ window.openRoofGame=function(){
   document.getElementById('roof-btn-pause').onclick=function(e){e.stopPropagation();_rPause();};
   document.getElementById('roof-btn-resume').onclick=function(){_rResume();};
   document.getElementById('roof-btn-settings').onclick=function(){_rSettingsFrom='pause';document.getElementById('roof-pause').style.display='none';document.getElementById('roof-settings').style.display='flex';};
-  document.getElementById('roof-btn-exit').onclick=function(){_rState='menu';closeRoofGame();};
+  document.getElementById('roof-btn-exit').onclick=function(){if(_rState==='paused'&&!_rCheat&&!_rImpossible())_soloFinish(_rRec,_rTick,_rScore);_rState='menu';closeRoofGame();};
   document.getElementById('roof-btn-leave').onclick=function(){_rState='menu';closeRoofGame();};
   document.getElementById('roof-start-gear').onclick=function(e){e.stopPropagation();_rSettingsFrom='start';document.getElementById('roof-start').style.display='none';document.getElementById('roof-settings').style.display='flex';};
   document.getElementById('roof-settings-back').onclick=function(){document.getElementById('roof-settings').style.display='none';if(_rSettingsFrom==='start') document.getElementById('roof-start').style.display='flex';else document.getElementById('roof-pause').style.display='flex';};
   var bestEl=document.getElementById('roof-start-best');
   if(bestEl) bestEl.textContent=_rBest>0?_t('roofBest').replace('{n}',_rBest):'';
   _rDrawStartChar();
+  _soloBoardLoad('roof');
   _rState='menu';_rg.active=true;_rScroll=0;
   _rInit();_rLastT=performance.now();
   document.getElementById('roof-hud').style.opacity='0';
@@ -1740,6 +1773,15 @@ window.openRoofGame=function(){
   try{applyTranslations();}catch(e){}
 };
 
+_soloReplayers.roof=function(rec,end){
+  return _soloReplayRun(rec,end,{
+    init:function(seed,vw,vh){ _rDims(vw,vh);_rInit(seed);_rState='playing'; },
+    alive:function(){ return _rState==='playing'; },
+    step:function(){ _rUpdate(SOLO_STEP); },
+    apply:function(c,v){ if(c===1) _rPressApply(); else if(c===2){ _rHeld=false; if(v!==1&&_rP){ _rP.hold=0; if(_rP.vy<_rCUT) _rP.vy=_rCUT; } } else if(c===3) _rDims(Math.floor(v/65536),v%65536); },
+    score:function(){ return _rScore; }
+  });
+};
 _soloKick.push(function(){ _rState='dead'; var o=document.getElementById('roof-overlay'); if(o) o.classList.remove('in-run','open'); _rg.active=false; if(_rFrameId){cancelAnimationFrame(_rFrameId);_rFrameId=null;} try{gpvQueue();}catch(e){} });
 window.closeRoofGame=function(){
   if(_rState==='playing'){_rPause();return;}

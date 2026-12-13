@@ -301,6 +301,14 @@
       }
     },
 
+    "soloBoard": {
+      ".read": "auth !== null",
+      ".write": false,
+      "$game": {
+        ".indexOn": ["s"]
+      }
+    },
+
     "leaderboard": {
       ".read": "auth !== null",
       ".indexOn": ["pts", "seasonPts"],

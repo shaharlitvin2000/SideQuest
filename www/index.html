@@ -1024,6 +1024,17 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .dodge-settings-back{background:rgba(var(--ink-rgb),.06);border:1px solid rgba(var(--ink-rgb),.12);border-radius:var(--r);color:var(--ink);font-size:17px;font-weight:600;cursor:pointer;margin-top:16px;font-family:var(--font);padding:16px 0;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .1s}
 .dodge-settings-back:active{background:rgba(var(--ink-rgb),.15)}
 .dodge-settings-back svg{width:20px;height:20px;opacity:.6}
+.solo-board{margin-top:16px;width:min(280px,82vw);padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.4);color:#fff;font-size:13px;line-height:1.25}
+.solo-board-h{font-weight:700;text-align:center;margin-bottom:4px;opacity:.9}
+.solo-board-r{display:flex;gap:8px;padding:2px 0}
+.solo-board-r.me{color:var(--acc);font-weight:700}
+.solo-board-i{width:22px;opacity:.7;flex:none}
+.solo-board-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.solo-board-s{font-variant-numeric:tabular-nums;font-weight:600}
+.solo-board-d{margin-top:10px}
+.solo-board-d .solo-board-r:nth-child(n+7){display:none}
+@media (max-height:700px){.solo-board .solo-board-r:nth-child(n+7){display:none}}
+@media (max-height:560px){.solo-board{display:none!important}}
 .dodge-start-best{color:var(--acc);font-size:17px;font-weight:600;margin-top:20px;opacity:.8}
 .dodge-start-gear{position:absolute;top:calc(20px + env(safe-area-inset-top,0px));right:20px;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.06);border:none;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center}
 .dodge-start-gear:active{background:rgba(255,255,255,.12)}
@@ -1477,6 +1488,57 @@ input[type=text],input:not([type]),textarea,.rooms-join-row input{background:#FF
 /* no perfect circles: round things get a slightly lopsided, hand-cut shape */
 .home-skin-btn,.home-skin-btn canvas,.home-nick-av,.gsq-sq>svg,.room-close,.home-skin-btn::after,.dodge-close,.wz-b,.me-skin canvas{border-radius:53% 47% 51% 49% / 46% 54% 47% 53%!important}
 .home-feat-play,.landing-join-btn,.room-bar-btn,.room-topbar-invite,.gsq-pl,.home-feat-tag,.rg-chosen{border-radius:14px 9px 13px 8px / 9px 13px 8px 12px!important}
+/* phone density (Dec 2026): smaller tiles, icons and spacing so several things fit on one screen */
+@media (max-width:599px){
+  .home-top{height:48px;padding:0 12px}
+  .landing-nav-logo{font-size:19px}
+  .home-skin-btn{width:40px;height:40px;margin-inline-end:8px}
+  .home-skin-btn::after{width:15px;height:15px;background-size:9px}
+  .home-nick-chip{height:34px;font-size:13.5px}
+  .home-nick-av{width:26px;height:26px;font-size:12px}
+  .home-panel{padding:0 12px 16px}
+  .home-h{font-size:20px!important;margin:2px 0 10px}
+  .home-feat{height:124px;padding:12px 14px}
+  .home-feat h2{font-size:22px}
+  .home-feat p{font-size:12.5px;margin-top:3px;max-width:calc(100% - 120px)}
+  .home-feat-tag{top:10px;inset-inline-start:12px;font-size:11px;padding:3px 8px}
+  .home-feat-art{width:72px;height:72px;top:8px;inset-inline-end:14px}
+  .home-feat-play{height:38px;padding:0 14px;font-size:14px;inset-inline-end:12px;bottom:12px}
+  .home-feat .gpv{top:10px;bottom:10px;inset-inline-end:10px;width:80px}
+  .home-feat:has(.gpv--auto) p{max-width:calc(100% - 104px)}
+  .home-acts{gap:8px;margin-top:10px}
+  .home-card{aspect-ratio:auto;height:60px;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:0 12px;box-shadow:3px 3px 0 var(--ink)!important;border-width:2.5px!important}
+  .home-card svg{width:26px;height:26px;flex-shrink:0}
+  .home-card b{font-size:15px}
+  .home-card-txt>span{font-size:11.5px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .home-card-txt{min-width:0}
+  .home-sect{margin:16px 0 8px}
+  .home-sect h2{font-size:16px}
+  .home-grid{grid-template-columns:repeat(4,1fr);gap:10px 8px}
+  .home-grid .gsq-sq{border-width:2.5px!important;box-shadow:3px 3px 0 var(--ink)!important;border-radius:12px!important}
+  .home-grid .gsq-sq>svg{padding:6px;width:24px!important;height:24px!important;border-width:2.5px}
+  .home-grid .gsq-pl{top:4px;inset-inline-end:4px;font-size:9.5px;padding:0 4px;border-width:1.5px}
+  .home-grid .gsq-nm{margin-top:5px;font-size:12px;line-height:1.15}
+  .home-panel .lp-games{grid-template-columns:1fr 1fr;gap:10px}
+  .lp-games .lp-game{--art-h:108px;box-shadow:3px 3px 0 var(--ink)!important;border-width:2.5px!important;border-radius:12px!important}
+  .lp-game-play{width:28px;height:28px;top:calc(var(--art-h) - 36px);inset-inline-end:8px}
+  .lp-game-play svg{width:12px;height:12px}
+  .lp-game-cap{padding:7px 10px 8px;flex-direction:column;gap:1px}
+  .lp-game-cap b{font-size:13.5px}
+  .lp-game-cap span{font-size:11px}
+  .landing-join-inline{padding:12px;gap:8px}
+  .landing-top-rooms{margin-top:18px}
+  .me-list{gap:6px}
+  .me-skin-box{padding:10px 12px 12px}
+  .me-skin-h{font-size:14px;margin-bottom:6px}
+  .me-skins{grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px;padding:4px}
+  .me-skin{border-radius:12px;padding:2px}
+  .me-skin.on{transform:scale(1.06)}
+  .me-list .me-row{min-height:46px;padding:0 14px;font-size:14.5px;box-shadow:2px 2px 0 var(--ink)!important;border-width:2px!important}
+  .home-nav{height:calc(56px + env(safe-area-inset-bottom,0px))}
+  .home-nav-btn{gap:2px;font-size:11px}
+  .home-nav-btn svg{width:21px;height:21px}
+}
 /* ===== END PAPER ARCADE THEME ===== */
 </style>
 </head>
@@ -1603,12 +1665,14 @@ input[type=text],input:not([type]),textarea,.rooms-join-row input{background:#FF
     <button class="dodge-play" id="dodge-btn-start" data-i="dodgePlay">Play</button>
     <div class="dodge-start-best" id="dodge-start-best"></div>
     <div class="dodge-hint"><span class="game-hint-touch" data-i="dodgeHint">Touch &amp; drag vertically to move</span><span class="game-hint-desk" data-i="dodgeHintDesk">Move the mouse up and down to steer</span></div>
+    <div class="solo-board" id="dodge-board" style="display:none"></div>
   </div>
   <div class="dodge-screen dodge-screen-death" id="dodge-death">
     <div class="dodge-death-msg" id="dodge-death-msg"></div>
     <div class="dodge-final" id="dodge-final">0</div>
     <div class="dodge-lbl" id="dodge-death-lbl" data-i="dodgeDistance">distance</div>
     <div class="dodge-best" id="dodge-best"></div>
+    <div class="solo-board solo-board-d" id="dodge-dboard" style="display:none"></div>
     <button class="dodge-play" id="dodge-btn-retry" data-i="dodgeRetry">Try again</button>
     <button class="dodge-leave" id="dodge-btn-leave" data-i="dodgeExit">Exit</button>
   </div>
@@ -1654,12 +1718,14 @@ input[type=text],input:not([type]),textarea,.rooms-join-row input{background:#FF
     <button class="tower-play" id="tower-btn-start" data-i="towerPlay">Play</button>
     <div class="tower-start-best" id="tower-start-best"></div>
     <div class="tower-hint"><span class="game-hint-touch" data-i="towerHint">Tap left/right to move</span><span class="game-hint-desk" data-i="towerHintDesk">Use the ← → arrow keys to move</span></div>
+    <div class="solo-board" id="tower-board" style="display:none"></div>
   </div>
   <div class="tower-screen tower-screen-death" id="tower-death">
     <div class="tower-death-msg" id="tower-death-msg"></div>
     <div class="tower-final" id="tower-final">0</div>
     <div class="tower-lbl" id="tower-death-lbl" data-i="towerHeight">height</div>
     <div class="tower-best" id="tower-best"></div>
+    <div class="solo-board solo-board-d" id="tower-dboard" style="display:none"></div>
     <button class="tower-play" id="tower-btn-retry" data-i="towerRetry">Try again</button>
     <button class="tower-leave" id="tower-btn-leave" data-i="towerExit">Exit</button>
   </div>
@@ -1702,6 +1768,7 @@ input[type=text],input:not([type]),textarea,.rooms-join-row input{background:#FF
     <button class="tower-play" id="roof-btn-start" data-i="towerPlay">Play</button>
     <div class="tower-start-best" id="roof-start-best"></div>
     <div class="tower-hint"><span class="game-hint-touch" data-i="roofHint">Tap for a small jump, hold for a high jump</span><span class="game-hint-desk" data-i="roofHintDesk">Space or ↑: tap for a small jump, hold for a high jump</span></div>
+    <div class="solo-board" id="roof-board" style="display:none"></div>
   </div>
   <div class="tower-screen tower-screen-death" id="roof-death">
     <div class="tower-death-msg" id="roof-death-msg"></div>
@@ -1709,6 +1776,7 @@ input[type=text],input:not([type]),textarea,.rooms-join-row input{background:#FF
     <div class="tower-lbl" id="roof-death-lbl" data-i="roofScore">score</div>
     <div class="roof-fishes" id="roof-fishes"></div>
     <div class="tower-best" id="roof-best"></div>
+    <div class="solo-board solo-board-d" id="roof-dboard" style="display:none"></div>
     <button class="tower-play" id="roof-btn-retry" data-i="towerRetry">Try again</button>
     <button class="tower-leave" id="roof-btn-leave" data-i="towerExit">Exit</button>
   </div>
@@ -11076,6 +11144,6 @@ window.addEventListener('keydown',function(e){
 
 
 </script>
-<script src="/solo-games.js?v=261"></script>
+<script src="/solo-games.js?v=264"></script>
 </body>
 </html>
