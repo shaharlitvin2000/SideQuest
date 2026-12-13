@@ -13,7 +13,7 @@ const ROUNDS = +process.argv[2] || 3;
 
 async function playOnce(page, game, seconds, vw, vh) {
   await page.setViewportSize({ width: vw, height: vh });
-  await page.evaluate(() => { window.__subs = []; window.roomFn = () => (d) => { window.__subs.push(JSON.parse(JSON.stringify(d))); return Promise.resolve({ data: { best: 0 } }); }; });
+  await page.evaluate(() => { window.__subs = []; window.roomFn = (name) => (d) => { if (name === 'soloStart') return Promise.resolve({ data: { seed: Math.floor(Math.random() * 4294967296) } }); window.__subs.push(JSON.parse(JSON.stringify(d))); return Promise.resolve({ data: { best: 0 } }); }; });
   const open = { dodge: 'openDodgeGame', tower: 'openTowerGame', roof: 'openRoofGame' }[game];
   await page.evaluate((o) => window[o](), open);
   await page.waitForTimeout(300);
@@ -50,11 +50,11 @@ async function playOnce(page, game, seconds, vw, vh) {
 
 (async () => {
   const games = (process.env.SOLO_GAMES || 'dodge,tower').split(',');
-  const browser = await pw[process.env.SOLO_BROWSER || 'chromium'].launch(process.env.SOLO_EXE ? { executablePath: process.env.SOLO_EXE } : {});
+  const browser = await pw[process.env.SOLO_BROWSER || 'chromium'].launch(Object.assign({ args: (process.env.SOLO_BROWSER || 'chromium') === 'chromium' ? ['--mute-audio'] : [], firefoxUserPrefs: (process.env.SOLO_BROWSER === 'firefox') ? { 'media.volume_scale': '0.0' } : undefined }, process.env.SOLO_EXE ? { executablePath: process.env.SOLO_EXE } : {}));
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
   await page.goto(URL);
-  await page.evaluate(() => { localStorage.setItem('sq_nickname', 'Tester'); localStorage.setItem('sq_tutorial_done', '1'); });
+  await page.evaluate(() => { ['dodge_sfx', 'tower_sfx', 'roof_sfx'].forEach((k) => localStorage.setItem(k, '0')); localStorage.setItem('sq_nickname', 'Tester'); localStorage.setItem('sq_tutorial_done', '1'); });
   await page.reload();
   await page.waitForTimeout(1500);
   let fails = 0;

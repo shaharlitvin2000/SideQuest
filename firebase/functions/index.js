@@ -3846,10 +3846,39 @@ exports.rpsMove = roomFns.https.onCall(async (data, context) => {
 // (solo-sim.js, see solo-replay.js) and only the score IT gets can go on the board: soloBoard/{game}/{uid} = {n, s, t},
 // written by this function only (rules: read for all, write for none). The client's own claim is never stored.
 const { replaySoloRun } = require('./solo-replay');
-const { unpackSoloRun, cleanSoloName } = require('./solo-validate');
+const { unpackSoloRun, cleanSoloName, SOLO_GAMES } = require('./solo-validate');
+// A run must use a seed the server handed out (soloStart) to this player for this game, once, and must have taken at
+// least as long in real time as its steps say: no seed shopping, no runs made offline and sent in a batch.
+// soloRuns/{uid}/{game}/{seed} = issued at (ms); no client access (root rules deny it).
+const SOLO_TICKETS_KEEP = 4, SOLO_TICKET_MS = 12 * 3600 * 1000;
+async function soloStartImpl(data, uid, now) {
+  const g = data && data.g;
+  if (!SOLO_GAMES[g]) throw new functions.https.HttpsError('invalid-argument', 'Bad game');
+  const seed = crypto.randomBytes(4).readUInt32BE(0);
+  const ref = db.ref(`soloRuns/${uid}/${g}`);
+  const snap = await ref.once('value');
+  const old = Object.entries(snap.val() || {}).sort((a, b) => b[1] - a[1]);
+  const upd = { ['s' + seed]: now };   // 's' prefix: numeric keys could read back as an array
+  old.forEach(([k, at], i) => { if (i >= SOLO_TICKETS_KEEP - 1 || now - at > SOLO_TICKET_MS) upd[k] = null; });
+  await ref.update(upd);
+  return { seed };
+}
+exports.soloStartImpl = soloStartImpl; // exposed for the test script
 async function soloSubmitImpl(data, uid, now) {
   const u = unpackSoloRun(data);
   if (!u.ok) throw new functions.https.HttpsError('invalid-argument', 'Bad run: ' + u.error);
+  const tref = db.ref(`soloRuns/${uid}/${u.rec.g}/s${u.rec.seed}`);
+  const issuedAt = (await tref.once('value')).val();
+  if (typeof issuedAt !== 'number') throw new functions.https.HttpsError('failed-precondition', 'Unknown run');
+  // take the ticket: each seed counts once. (The first try runs on a local guess, often null; returning cur unchanged
+  // then makes the server compare and retry with the real value, so `took` ends true only if WE removed it.)
+  let took = false;
+  await tref.transaction(cur => { took = cur === issuedAt; return took ? null : cur; });
+  if (!took) throw new functions.https.HttpsError('failed-precondition', 'Unknown run');
+  if (now - issuedAt < (u.end / 240) * 1000 - 5000) {   // faster than real time: not played by a person in this window
+    console.warn('[soloSubmit] too fast', uid, u.rec.g, 'steps', u.end, 'ms', now - issuedAt);
+    throw new functions.https.HttpsError('failed-precondition', 'Run too fast');
+  }
   let res;
   try { res = replaySoloRun(u.rec, u.end, 15000); } catch (e) {
     console.warn('[soloSubmit] replay failed', uid, u.rec.g, e && e.message);
@@ -3858,7 +3887,8 @@ async function soloSubmitImpl(data, uid, now) {
   const s = res && Number.isInteger(res.s) && res.s >= 0 && res.s < 10000000 ? res.s : 0;
   if (typeof data.claim === 'number' && data.claim !== s) console.warn('[soloSubmit] score differs', uid, u.rec.g, 'claim', data.claim, 'server', s, 'steps', u.end, res && res.t);
   const ref = db.ref(`soloBoard/${u.rec.g}/${uid}`);
-  const name = cleanSoloName(data.n);
+  let name = cleanSoloName(data.n);
+  if (hasProfanity(name) || hasHarmfulContent(name)) name = 'Player';
   const tx = await ref.transaction(cur => {
     if (cur && typeof cur.s === 'number' && cur.s >= s) return;   // not better: leave it as it is
     if (s <= 0) return;
@@ -3868,7 +3898,15 @@ async function soloSubmitImpl(data, uid, now) {
   return { s, best: v && typeof v.s === 'number' ? v.s : 0, saved: tx.committed };
 }
 exports.soloSubmitImpl = soloSubmitImpl; // exposed for the test script
-exports.soloSubmit = functions.region('europe-west1').runWith({ timeoutSeconds: 30, memory: '512MB' }).https.onCall(async (data, context) => {
+exports.soloStart = functions.region('europe-west1').https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+  if (!uid) throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  if (await checkActionRateLimit(uid, 'solo_start', 30)) {
+    throw new functions.https.HttpsError('resource-exhausted', 'Too many requests. Please wait a moment.');
+  }
+  return soloStartImpl(data, uid, Date.now());
+});
+exports.soloSubmit = functions.region('europe-west1').runWith({ timeoutSeconds: 30, memory: '1GB', maxInstances: 10 }).https.onCall(async (data, context) => {
   const uid = context.auth?.uid;               // guests (anonymous auth) may play
   if (!uid) throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
   if (await checkActionRateLimit(uid, 'solo_submit', 10)) {

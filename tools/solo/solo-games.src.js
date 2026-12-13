@@ -69,7 +69,7 @@ function _soloSin(x){   // sine from + - * / only (Taylor to x^17 on [-pi/2, pi/
 function _soloHyp(dx,dy){return Math.sqrt(dx*dx+dy*dy);}
 // a run's record: game, seed, the screen size it started at, and events as flat triplets [step, code, value]
 // codes: 1 press / 2 release (Roof Run), 3 resize (value vw*65536+vh), 4 direction (Sky Hop), 5 bird height (Dodge Run)
-function _soloRec(g,seed){ return {g:g,v:SOLO_VER,seed:seed,vw:window.innerWidth|0,vh:window.innerHeight|0,ev:[]}; }
+function _soloRec(g,seed,tk){ return {g:g,v:SOLO_VER,seed:seed,tk:!!tk,vw:window.innerWidth|0,vh:window.innerHeight|0,ev:[]}; }
 function _soloEv(rec,tick,code,val){ if(!rec||_soloSim) return; var e=rec.ev,n=e.length; if(code===5&&n&&e[n-3]===tick&&e[n-2]===5){e[n-1]=val;return;} if(n<900000) e.push(tick,code,val); }
 // replay: apply each event before the step it was recorded at; stop at death or at the step the run ended
 function _soloReplayRun(rec,end,api){
@@ -93,8 +93,21 @@ function _soloPack(rec){ // ticks as differences from the previous event: a much
   for(var i=0;i<e.length;i+=3){o[i]=e[i]-last;last=e[i];o[i+1]=e[i+1];o[i+2]=e[i+2];}
   return {g:rec.g,v:rec.v,seed:rec.seed,vw:rec.vw,vh:rec.vh,ev:o};
 }
+// seeds come from the server (soloStart), one per run, fetched ahead so Play never waits. A run started without one
+// (offline, or Play pressed before it arrived) is played normally but never sent: the server would refuse it.
+var _soloTk={},_soloTkBusy={};
+function _soloTickets(g){
+  if(_soloSim) return;
+  var p=_soloTk[g]||(_soloTk[g]=[]),want=2-p.length-(_soloTkBusy[g]||0);
+  for(var i=0;i<want;i++){
+    _soloTkBusy[g]=(_soloTkBusy[g]||0)+1;
+    try{ roomFn('soloStart')({g:g}).then(function(r){ var sd=r&&r.data&&r.data.seed; if(typeof sd==='number') p.push(sd>>>0); }).catch(function(){}).then(function(){ _soloTkBusy[g]--; }); }
+    catch(e){ _soloTkBusy[g]--; }
+  }
+}
+function _soloTake(g){ var p=_soloTk[g],sd=p&&p.length?p.shift():null; _soloTickets(g); return sd; }
 function _soloFinish(rec,endTick,score,onBoard){
-  if(_soloSim||!rec||!(score>0)||score<=(_soloMine[rec.g]||0)) return;
+  if(_soloSim||!rec||!rec.tk||!(score>0)||score<=(_soloMine[rec.g]||0)) return;
   var d=_soloPack(rec);d.end=endTick;d.claim=score;d.n=_soloNick();
   try{ roomFn('soloSubmit')(d).then(function(r){
     var x=r&&r.data;if(!x) return;
@@ -231,8 +244,8 @@ function _dInitStars(){
 }
 
 function _dInit(seed){
-  if(seed===undefined) seed=_soloSeed();
-  _dRnd=_soloRng(seed);_dRec=_soloRec('dodge',seed);_dTick=0;_dAcc=0;
+  var tk=seed!=null; if(!tk) seed=_soloSeed();
+  _dRnd=_soloRng(seed);_dRec=_soloRec('dodge',seed,tk);_dTick=0;_dAcc=0;
   _dPlayer={x:_dW*_dPX,y:_dH/2,trail:[],wingPhase:0,tilt:0,glow:0};
   _dObs=[];_dOrbs=[];_dParts=[];_dPopups=[];
   _dScoreF=0;_dScore=0;_dSpeed=_dBASE;_dCheat=false;_dRealT0=_dNow();_dW0=_soloWT;_soloWStale=false;
@@ -545,7 +558,7 @@ document.addEventListener('visibilitychange',function(){ if(document.hidden) _dP
 function _dStartGame(){
   if(!_soloCanPlay()){ _soloTamper(); return; }
   _dEnsureAudio();
-  _dInit();_dState='playing';
+  _dInit(_soloTake('dodge'));_dState='playing';
   document.getElementById('dodge-overlay').classList.add('in-run');
   document.getElementById('dodge-start').style.display='none';
   var dd=document.getElementById('dodge-death');dd.style.display='none';dd.classList.remove('visible');
@@ -605,7 +618,7 @@ window.openDodgeGame=function(){
   document.getElementById('dodge-settings-back').onclick=function(){document.getElementById('dodge-settings').style.display='none';if(_dSettingsFrom==='start') document.getElementById('dodge-start').style.display='flex';else document.getElementById('dodge-pause').style.display='flex';};
   var bestEl=document.getElementById('dodge-start-best');
   if(bestEl) bestEl.textContent=_dBest>0?_t('dodgeBest').replace('{n}',_dBest):'';
-  _dDrawStartBird();_soloBoardLoad('dodge');
+  _dDrawStartBird();_soloBoardLoad('dodge');_soloTickets('dodge');
   _dState='menu';_dg.active=true;
   _dInit();_dLastT=performance.now();
   document.getElementById('dodge-hud').style.opacity='0';
@@ -785,8 +798,8 @@ function _twSpawnParts(x,y,n,col,spr,life){
 }
 
 function _twInit(seed){
-  if(seed===undefined) seed=_soloSeed();
-  _twRnd=_soloRng(seed);_twRec=_soloRec('tower',seed);_twTick=0;_twAcc=0;_twRecDir=0;_twSimDir=0;
+  var tk=seed!=null; if(!tk) seed=_soloSeed();
+  _twRnd=_soloRng(seed);_twRec=_soloRec('tower',seed,tk);_twTick=0;_twAcc=0;_twRecDir=0;_twSimDir=0;
   _twPlayer={x:_twW/2,y:0,vx:0,vy:0,squash:0,squashT:0,onGround:false};
   _twPlats=[];_twParts=[];_twPopups=[];_twCoins=[];_twCombo=0;_twComboT=0;
   var startY=Math.round(_twH*0.45);
@@ -1091,7 +1104,7 @@ document.addEventListener('visibilitychange',function(){ if(document.hidden) _tw
 function _twStartGame(){
   if(!_soloCanPlay()){ _soloTamper(); return; }
   _twEnsureAudio();
-  _twInit();_twState='playing';
+  _twInit(_soloTake('tower'));_twState='playing';
   document.getElementById('tower-overlay').classList.add('in-run');
   _twSetDir(0);
   document.getElementById('tower-start').style.display='none';
@@ -1180,7 +1193,7 @@ window.openTowerGame=function(){
   document.getElementById('tower-settings-back').onclick=function(){document.getElementById('tower-settings').style.display='none';if(_twSettingsFrom==='start') document.getElementById('tower-start').style.display='flex';else document.getElementById('tower-pause').style.display='flex';};
   var bestEl=document.getElementById('tower-start-best');
   if(bestEl) bestEl.textContent=_twBest>0?_t('towerBest').replace('{n}',_twBest):'';
-  _twDrawStartChar();_soloBoardLoad('tower');
+  _twDrawStartChar();_soloBoardLoad('tower');_soloTickets('tower');
   _twState='menu';_twg.active=true;
   _twInit();_twLastT=performance.now();
   document.getElementById('tower-hud').style.opacity='0';
@@ -1370,8 +1383,8 @@ function _rAddRoof(){
 }
 
 function _rInit(seed){
-  if(seed===undefined) seed=_soloSeed();
-  _rRec=_soloRec('roof',seed);_rTick=0;_rAcc=0;
+  var tk=seed!=null; if(!tk) seed=_soloSeed();
+  _rRec=_soloRec('roof',seed,tk);_rTick=0;_rAcc=0;
   _rRoofs=[];_rFish=[];_rParts=[];_rPopups=[];_rSmoke=[];
   _rSpeed=_rSPD0;_rDist=0;_rScore=0;_rFishPts=0;_rFishN=0;_rGameTime=0;_rCombo=0;_rComboT=0;
   _rGenX=-60;_rLastTop=_rBase;_rRoofN=0;
@@ -1689,7 +1702,7 @@ document.addEventListener('visibilitychange',function(){ if(document.hidden) _rP
 function _rStartGame(){
   if(!_soloCanPlay()){ _soloTamper(); return; }
   _rEnsureAudio();
-  _rInit();_rState='playing';
+  _rInit(_soloTake('roof'));_rState='playing';
   document.getElementById('roof-overlay').classList.add('in-run');
   document.getElementById('roof-start').style.display='none';
   var dd=document.getElementById('roof-death');dd.style.display='none';dd.classList.remove('visible');
@@ -1760,7 +1773,7 @@ window.openRoofGame=function(){
   var bestEl=document.getElementById('roof-start-best');
   if(bestEl) bestEl.textContent=_rBest>0?_t('roofBest').replace('{n}',_rBest):'';
   _rDrawStartChar();
-  _soloBoardLoad('roof');
+  _soloBoardLoad('roof');_soloTickets('roof');
   _rState='menu';_rg.active=true;_rScroll=0;
   _rInit();_rLastT=performance.now();
   document.getElementById('roof-hud').style.opacity='0';

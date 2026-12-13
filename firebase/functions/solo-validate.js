@@ -8,6 +8,11 @@ const MAX_STEPS = 240 * 60 * 20;          // 20 minutes of play at 240 steps a s
 const MAX_EV_NUMS = 3 * 300000;           // 300k events
 
 function isInt(n) { return typeof n === 'number' && Number.isInteger(n); }
+// a real screen: phones (portrait ~0.45) up to ultrawide monitors (~2.4). Extreme sizes made near-empty worlds
+// (a 200x5000 Dodge Run, a 5000-wide first roof) that scored with no skill.
+function screenOk(w, h) {
+  return isInt(w) && isInt(h) && w >= 320 && h >= 320 && w <= 4000 && h <= 4000 && w / h >= 0.4 && w / h <= 2.5;
+}
 
 function unpackSoloRun(d) {
   if (!d || typeof d !== 'object') return { ok: false, error: 'no data' };
@@ -15,8 +20,7 @@ function unpackSoloRun(d) {
   if (!codes) return { ok: false, error: 'game' };
   if (d.v !== SOLO_VER) return { ok: false, error: 'version' };
   if (!isInt(d.seed) || d.seed < 0 || d.seed > 0xFFFFFFFF) return { ok: false, error: 'seed' };
-  const sizeOk = (n) => isInt(n) && n >= 200 && n <= 5000;
-  if (!sizeOk(d.vw) || !sizeOk(d.vh)) return { ok: false, error: 'size' };
+  if (!screenOk(d.vw, d.vh)) return { ok: false, error: 'size' };
   if (!isInt(d.end) || d.end < 1 || d.end > MAX_STEPS) return { ok: false, error: 'end' };
   if (!Array.isArray(d.ev) || d.ev.length % 3 !== 0 || d.ev.length > MAX_EV_NUMS) return { ok: false, error: 'events' };
   const ev = new Array(d.ev.length);
@@ -29,7 +33,7 @@ function unpackSoloRun(d) {
     if (!codes.includes(c)) return { ok: false, error: 'event code' };
     if (typeof v !== 'number' || !Number.isFinite(v)) return { ok: false, error: 'event value' };
     if (c === 3) {   // resize: vw*65536+vh, both in range
-      if (!isInt(v) || !sizeOk(Math.floor(v / 65536)) || !sizeOk(v % 65536)) return { ok: false, error: 'resize' };
+      if (!isInt(v) || !screenOk(Math.floor(v / 65536), v % 65536)) return { ok: false, error: 'resize' };
     } else if (c === 4) {
       if (v !== -1 && v !== 0 && v !== 1) return { ok: false, error: 'direction' };
     } else if (c === 5) {
@@ -50,4 +54,4 @@ function cleanSoloName(n) {
   return Array.from(s).slice(0, 20).join('') || 'Player';
 }
 
-module.exports = { unpackSoloRun, cleanSoloName, SOLO_GAMES, MAX_STEPS };
+module.exports = { unpackSoloRun, cleanSoloName, screenOk, SOLO_GAMES, MAX_STEPS };
