@@ -1314,6 +1314,7 @@ function _rInitSky(){
   _rSky1=_rSkyLayer(110,250,16,5);_rSky2=_rSkyLayer(60,170,26,7);
   _rClouds=[];for(var i=0;i<6;i++)_rClouds.push({x:_rRnd(0,_rW*1.6),y:_rRnd(.12,.55),w:_rRnd(90,220),j:_rJit(8),d:_rRnd(.03,.08)});
   _rStars=[];for(var i=0;i<26;i++)_rStars.push({x:Math.random(),y:Math.random()*.5,s:_rRnd(1.5,3.5),t:Math.random()*6});
+  _rSkyArt();
 }
 var _rClouds=[],_rStars=[];
 // the facade of a roof's building: one of four styles, windows placed with small irregularities, some missing,
@@ -1339,6 +1340,7 @@ function _rFacade(r){
     if(r.ant&&Math.abs(r.ant.x-px)<60) ok=false;
     if(ok) r.props.push({k:kind,x:px,w:kind==='line'?_rRnd(60,110):0,c:[_rPick(['#FF5A36','#FFC531','#F4EEE0']),_rPick(['#6B5BFF','#3FC4A8','#F4EEE0']),_rPick(['#FFC531','#E86A5A'])]});
   }
+  _rFacadeArt(r);
 }
 
 // Gameplay randomness (roofs, gaps, chimneys, fish) comes ONLY from this seeded generator, so a run can be rebuilt
@@ -1522,6 +1524,94 @@ function _rDie(why){
   },700);
 }
 
+// ── artist art (v275): Kenney CC0 sprites in /art/roof.png (see CREDITS.md). Looks only: nothing here touches the
+// seeded gameplay RNG. If the picture has not loaded yet, the older hand-coded drawing below is used.
+var _rAF={"far_treePine":[0,0,70,169],"near_treePine":[72,0,70,169],"far_tower":[144,0,48,163],"near_tower":[194,0,48,163],"far_towerAlt":[244,0,48,163],"near_towerAlt":[294,0,48,163],"cloud2":[344,0,196,156],"far_house1":[542,0,138,149],"near_house1":[682,0,138,149],"far_houseAlt1":[822,0,111,149],"near_houseAlt1":[0,171,111,149],"cloud3":[113,171,216,139],"cloud1":[331,171,203,121],"cloud5":[536,171,203,121],"moon":[741,171,110,113],"fish_blue":[853,171,80,80],"fish_orange":[935,171,80,80],"fish_pink":[0,322,80,80],"fish_green":[82,322,80,80],"w_beige_TopLeft":[164,322,70,70],"w_beige_TopMid":[236,322,70,70],"w_beige_TopRight":[308,322,70,70],"w_beige_MidLeft":[380,322,70,70],"w_beige_MidRight":[452,322,70,70],"w_beige_base":[524,322,70,70],"w_beige_Alt":[596,322,70,70],"w_beige_Alt2":[668,322,70,70],"w_dark_TopLeft":[740,322,70,70],"w_dark_TopMid":[812,322,70,70],"w_dark_TopRight":[884,322,70,70],"w_dark_MidLeft":[0,404,70,70],"w_dark_MidRight":[72,404,70,70],"w_dark_base":[144,404,70,70],"w_dark_Alt":[216,404,70,70],"w_dark_Alt2":[288,404,70,70],"w_gray_TopLeft":[360,404,70,70],"w_gray_TopMid":[432,404,70,70],"w_gray_TopRight":[504,404,70,70],"w_gray_MidLeft":[576,404,70,70],"w_gray_MidRight":[648,404,70,70],"w_gray_base":[720,404,70,70],"w_gray_Alt":[792,404,70,70],"w_gray_Alt2":[864,404,70,70],"w_rose_TopLeft":[936,404,70,70],"w_rose_TopMid":[0,476,70,70],"w_rose_TopRight":[72,476,70,70],"w_rose_MidLeft":[144,476,70,70],"w_rose_MidRight":[216,476,70,70],"w_rose_base":[288,476,70,70],"w_rose_Alt":[360,476,70,70],"w_rose_Alt2":[432,476,70,70],"w_sage_TopLeft":[504,476,70,70],"w_sage_TopMid":[576,476,70,70],"w_sage_TopRight":[648,476,70,70],"w_sage_MidLeft":[720,476,70,70],"w_sage_MidRight":[792,476,70,70],"w_sage_base":[864,476,70,70],"w_sage_Alt":[936,476,70,70],"w_sage_Alt2":[0,548,70,70],"win_window_on":[72,548,70,70],"win_window_off":[144,548,70,70],"win_windowCheckered_on":[216,548,70,70],"win_windowCheckered_off":[288,548,70,70],"win_windowLow_on":[360,548,70,70],"win_windowLow_off":[432,548,70,70],"win_windowLowCheckered_on":[504,548,70,70],"win_windowLowCheckered_off":[576,548,70,70],"p_chimney":[648,548,70,70],"p_chimneyLow":[720,548,70,70],"p_chimneyThin":[792,548,70,70],"p_anemometer":[864,548,70,70],"p_fenceLow":[936,548,70,70],"p_awningRed":[0,620,70,70],"p_awningGreen":[72,620,70,70],"p_awningGreenRed":[144,620,70,70],"p_signHangingCup":[216,620,70,70],"p_signHangingBed":[288,620,70,70],"p_signHangingCoin":[360,620,70,70],"far_castleSmall":[432,620,72,56],"near_castleSmall":[506,620,72,56],"far_houseSmallAlt2":[580,620,50,46],"near_houseSmallAlt2":[632,620,50,46],"far_houseSmall2":[684,620,50,46],"near_houseSmall2":[736,620,50,46],"far_houseSmall1":[788,620,50,33],"near_houseSmall1":[840,620,50,33],"cap_red":[892,620,70,26],"cap_grey":[0,692,70,26],"cap_yellow":[72,692,70,26]};
+var _rImg=null,_rFar=[],_rNear=[];
+var _rFAMS=['beige','dark','gray','rose','sage'],_rCAPS=['red','grey','yellow'],_rWINK=['window','windowCheckered','window'];
+var _rSIL=['house1','houseAlt1','houseSmall1','houseSmallAlt2','tower','towerAlt','castleSmall','houseSmall2','treePine'];
+function _rArtLoad(){
+  if(_rImg||typeof Image==='undefined'||typeof __SOLO_SIM__!=='undefined') return;
+  try{_rImg=new Image();_rImg.src='/art/roof.png?v=275';}catch(e){_rImg=null;}
+}
+function _rArt(){return !!(_rImg&&_rImg.complete&&_rImg.naturalWidth>0);}
+function _rSpr(c,n,x,y,w,h){var f=_rAF[n];if(f)c.drawImage(_rImg,f[0],f[1],f[2],f[3],x,y,w,h);}
+function _rSprPart(c,n,sx,sy,sw,sh,x,y,w,h){var f=_rAF[n];if(f)c.drawImage(_rImg,f[0]+sx,f[1]+sy,sw,sh,x,y,w,h);}
+// a building's tiles: wall colour, roof edge, one window style, windows in a pattern with a few left out
+function _rFacadeArt(r){
+  var T=34,cols=Math.max(2,Math.round(r.w/T)),pat=Math.floor(Math.random()*3);
+  r.a={fam:_rPick(_rFAMS),cap:_rPick(_rCAPS),cols:cols,tw:r.w/cols,th:T,wk:_rPick(_rWINK),cells:[],aw:[],sign:null,props:[]};
+  for(var row=0;row<26;row++){var line=[];
+    for(var k=0;k<cols;k++){
+      var edge=k===0||k===cols-1,win=!edge&&(pat===0||(pat===1&&k%2===1)||(pat===2&&row%2===0))&&row>0&&Math.random()>.08;
+      var v=Math.random(),wall=v<.12?'Alt':v<.2?'Alt2':'base';
+      line.push({w:wall,win:win,lit:Math.random()<.45});
+    }
+    r.a.cells.push(line);}
+  // an awning over a window in the second row, or a hanging shop sign by the edge
+  if(Math.random()<.35){var k=1+Math.floor(Math.random()*Math.max(1,cols-2));if(r.a.cells[2][k].win)r.a.aw.push({k:k,n:_rPick(['awningRed','awningGreen','awningGreenRed'])});}
+  if(Math.random()<.3) r.a.sign={n:_rPick(['signHangingCup','signHangingBed','signHangingCoin']),right:Math.random()<.5};
+  // roof decoration kept clear of chimneys (it is never something to jump over)
+  var tries=Math.random()<.6?2:1;
+  for(var t=0;t<tries;t++){var kind=_rPick(['fenceLow','anemometer','fenceLow']),px=_rRnd(20,r.w-60),ok=true;
+    for(var k=0;k<r.ch.length;k++) if(Math.abs(r.ch[k].x-px)<75) ok=false;
+    for(var k=0;k<r.a.props.length;k++) if(Math.abs(r.a.props[k].x-px)<70) ok=false;
+    if(ok) r.a.props.push({n:kind,x:px});}
+}
+function _rSkyArt(){
+  function layer(pre,sc0,sc1,gap){var a=[],x=-60;while(x<_rW*2+300){var n=_rPick(_rSIL),f=_rAF[pre+n],s=_rRnd(sc0,sc1);a.push({n:pre+n,x:x,s:s,w:f[2]*s,h:f[3]*s});x+=f[2]*s*_rRnd(.55,.95)+_rRnd(0,gap);}return {b:a,span:x};}
+  _rFar=layer('far_',.55,.85,10);_rNear=layer('near_',.6,.9,30);
+}
+function _rDrawSilLayer(L,par,base,col){
+  var c=_rctx,off=(_rScroll*par)%L.span;
+  for(var pass=0;pass<2;pass++) for(var i=0;i<L.b.length;i++){var b=L.b[i],x=b.x-off+pass*L.span;if(x>_rW+30||x+b.w<-30)continue;_rSpr(c,b.n,x,base-b.h+2,b.w,b.h);}
+  c.fillStyle=col;c.fillRect(-20,base,_rW+40,_rH-base+30);
+}
+function _rDrawRoofArt(r){
+  var c=_rctx,A=r.a,x=r.x,y=r.top,w=r.w;
+  if(x>_rW+40||x+w<-40) return;
+  var tw=A.tw,th=A.th,fam='w_'+A.fam+'_',bot=_rH+20;
+  for(var row=0;row<A.cells.length;row++){var yy=y+8+row*th;if(yy>bot)break;var line=A.cells[row];
+    for(var k=0;k<A.cols;k++){var cl=line[k],xx=x+k*tw,n;
+      if(row===0) n=k===0?'TopLeft':k===A.cols-1?'TopRight':'TopMid';
+      else n=k===0?'MidLeft':k===A.cols-1?'MidRight':cl.w;
+      _rSpr(c,fam+n,xx-.4,yy-.4,tw+.8,th+.8);
+      if(cl.win&&row>0) _rSpr(c,'win_'+A.wk+'_'+(cl.lit?'on':'off'),xx+tw*.12,yy+th*.08,tw*.76,th*.84);
+    }}
+  for(var i=0;i<A.aw.length;i++){var a=A.aw[i];_rSpr(c,'p_'+a.n,x+a.k*tw+tw*.04,y+8+2*th-th*.12,tw*.92,th*.5);}
+  if(A.sign){var sx=A.sign.right?x+w-2:x-th*.9+2;_rSpr(c,'p_'+A.sign.n,sx,y+8+th*1.15,th*.9,th*.9);}
+  // roof edge: the top of the pack's roof tile, a little wider than the wall
+  var cw=26*(th/70)*1.4,n=Math.ceil((w+12)/th);
+  for(var k=0;k<n;k++){var segW=Math.min(th,w+12-k*th);_rSprPart(c,'cap_'+A.cap,0,0,70*segW/th,26,x-6+k*th,y-2,segW,cw);}
+  c.fillStyle='rgba(20,10,40,.25)';c.fillRect(x-6,y-2+cw,w+12,2);
+  for(var k=0;k<A.props.length;k++){var p=A.props[k],px=x+p.x;
+    var S=p.n==='fenceLow'?th*1.1:th*.95;_rSpr(c,'p_'+p.n,px,y+1-S,S,S);}
+  // chimneys (solid, the cat can land on them): the pack's chimney, cap kept, body stretched to the chimney's height
+  for(var k=0;k<r.ch.length;k++){var h=r.ch[k],cx=x+h.x,ct=y-h.h;
+    _rSprPart(c,'p_chimney',6,26,58,44,cx,ct+5,h.w,h.h-3);
+    _rSprPart(c,'p_chimney',0,0,70,26,cx-4,ct-6,h.w+8,13);
+  }
+}
+var _rFISHC=['blue','orange','pink','green'];
+function _rDrawFishArt(f){
+  var c=_rctx,b=Math.sin(_rT*4+f.ph)*3,s=30;
+  if(f.fc==null) f.fc=_rFISHC[Math.floor(Math.random()*4)];
+  c.save();c.translate(f.x,f.y+b);c.rotate(Math.sin(_rT*5+f.ph)*.08);_rSpr(c,'fish_'+f.fc,-s/2,-s/2,s,s);c.restore();
+}
+function _rDrawSkyArt(){
+  var c=_rctx,g=c.createLinearGradient(0,0,0,_rBase+40);
+  g.addColorStop(0,'#3B2F6B');g.addColorStop(.35,'#6C4384');g.addColorStop(.62,'#BE6585');g.addColorStop(.85,'#F3A273');g.addColorStop(1,'#F9C27C');
+  c.fillStyle=g;c.fillRect(-20,-40,_rW+40,_rH+80);
+  var bh=(_rBase-20)/8;
+  c.fillStyle='#FFF1C9';
+  for(var i=0;i<_rStars.length;i++){var st=_rStars[i],sx=st.x*_rW,sy=st.y*bh*3,z=st.s*.55*(.6+.4*Math.sin(_rT*2+st.t));if(sy>bh*3)continue;c.globalAlpha=.8;c.fillRect(sx-z/2,sy-z/2,z,z);}
+  c.globalAlpha=1;
+  _rSpr(c,'moon',_rW*.78-40,Math.max(30,bh*1.3-40),80,82);
+  for(var i=0;i<_rClouds.length;i++){var cl=_rClouds[i],w=cl.w*.5,span=_rW+w*2,cx=((cl.x-_rScroll*cl.d)%span+span)%span-w,cy=cl.y*bh*5-w*.3;
+    var cn='cloud'+[1,2,3,5][i%4],cf=_rAF[cn];c.globalAlpha=.5;_rSpr(c,cn,cx,cy,w,w*cf[3]/cf[2]);}
+  c.globalAlpha=1;
+}
+
 // ── drawing ──
 function _rWob(c,pts){c.beginPath();c.moveTo(pts[0],pts[1]);for(var i=2;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);c.closePath();}
 function _rBlob(c,x,y,r,j,n,k){   // lumpy round shape: no perfect circles
@@ -1644,8 +1734,13 @@ function _rDrawCat(){
   c.restore();
 }
 function _rDraw(){
-  var c=_rctx,L=_FL;
+  var c=_rctx,L=_FL,art=_rArt();
   c.save();c.translate(_rShakeX,_rShakeY);
+  if(art){
+    _rDrawSkyArt();
+    _rDrawSilLayer(_rFar,.12,_rBase+30,'#7A5794');
+    _rDrawSilLayer(_rNear,.32,_rBase+60,'#523C78');
+  } else {
   // dusk sky: flat bands, but each edge wavy like a painted wash
   var bands=['#3B2F6B','#4E3778','#6C4384','#91518A','#BE6585','#E07F7A','#F3A273','#F9C27C'],bh=(_rBase-20)/bands.length;
   c.fillStyle=bands[0];c.fillRect(-20,-40,_rW+40,_rH+80);
@@ -1667,10 +1762,11 @@ function _rDraw(){
     c.lineTo(cx+w*.9,cy+4+jj[3]);c.lineTo(cx+w*.1,cy+4-jj[4]);c.closePath();c.fill();}
   _rDrawSkyLayer(_rSky1,.12,'#7A5794','#C79BC2',_rBase+30);
   _rDrawSkyLayer(_rSky2,.32,'#523C78','#F3C47A',_rBase+60);
+  }
   for(var i=0;i<_rSmoke.length;i++){var s=_rSmoke[i];c.globalAlpha=Math.max(0,s.life/1.6)*.7;c.fillStyle='#E9E1EF';_rBlob(c,s.x,s.y,s.r,s.j,8);c.fill();}
   c.globalAlpha=1;
-  for(var i=0;i<_rRoofs.length;i++) _rDrawRoof(_rRoofs[i]);
-  for(var i=0;i<_rFish.length;i++){var f=_rFish[i];if(f.x>-30&&f.x<_rW+30)_rDrawFish(f);}
+  for(var i=0;i<_rRoofs.length;i++){if(art)_rDrawRoofArt(_rRoofs[i]);else _rDrawRoof(_rRoofs[i]);}
+  for(var i=0;i<_rFish.length;i++){var f=_rFish[i];if(f.x>-30&&f.x<_rW+30){if(art)_rDrawFishArt(f);else _rDrawFish(f);}}
   _rDrawCat();
   for(var i=0;i<_rParts.length;i++){var p=_rParts[i];c.globalAlpha=Math.max(0,p.life/p.maxLife);c.fillStyle=p.color;c.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size);}
   c.globalAlpha=1;
@@ -1759,6 +1855,7 @@ window.openRoofGame=function(){
   try{gpvQueue();}catch(e){}
   var ov=document.getElementById('roof-overlay');
   ov.classList.add('open');
+  _rArtLoad();
   _rc=document.getElementById('roof-canvas');_rctx=_rc.getContext('2d');
   _rResize();
   _rg._resizeHandler=function(){if(_rg.active) _rResize();};
