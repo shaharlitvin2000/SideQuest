@@ -2,7 +2,7 @@
 // Everything here comes from the client, so nothing is trusted: wrong types, sizes or codes reject the whole run.
 'use strict';
 
-const SOLO_GAMES = { dodge: [3, 5], tower: [3, 4], roof: [1, 2, 3] };   // event codes each game may record
+const SOLO_GAMES = { dodge: [3, 5], tower: [3, 4], roof: [1, 2, 3], stack: [1, 3] };   // event codes each game may record
 const SOLO_VER = 1;
 const MAX_STEPS = 240 * 60 * 20;          // 20 minutes of play at 240 steps a second
 const MAX_EV_NUMS = 3 * 300000;           // 300k events

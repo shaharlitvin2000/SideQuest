@@ -1,5 +1,5 @@
 // End-to-end check that the server replay gets the SAME score as the browser, using the real (obfuscated) solo-games.js.
-// Plays each solo game in headless Chromium with random inputs, catches the run the game sends to soloSubmit, and replays
+// Plays each solo game (SOLO_GAMES=dodge,tower,roof,stack) in headless Chromium with random inputs, catches the run the game sends to soloSubmit, and replays
 // it with solo-replay.js. Also checks that a changed run (an input moved, a score claimed too high) does not pass.
 //   1) serve the repo root:  python -m http.server 5299 --bind 127.0.0.1
 //   2) node firebase/functions/test-solo-replay.js [rounds]
@@ -14,7 +14,7 @@ const ROUNDS = +process.argv[2] || 3;
 async function playOnce(page, game, seconds, vw, vh) {
   await page.setViewportSize({ width: vw, height: vh });
   await page.evaluate(() => { window.__subs = []; window.roomFn = (name) => (d) => { if (name === 'soloStart') return Promise.resolve({ data: { seed: Math.floor(Math.random() * 4294967296) } }); window.__subs.push(JSON.parse(JSON.stringify(d))); return Promise.resolve({ data: { best: 0 } }); }; });
-  const open = { dodge: 'openDodgeGame', tower: 'openTowerGame', roof: 'openRoofGame' }[game];
+  const open = { dodge: 'openDodgeGame', tower: 'openTowerGame', roof: 'openRoofGame', stack: 'openStackGame' }[game];
   await page.evaluate((o) => window[o](), open);
   await page.waitForTimeout(300);
   await page.click('#' + game + '-btn-start');
@@ -29,6 +29,9 @@ async function playOnce(page, game, seconds, vw, vh) {
       const k = ['ArrowLeft', 'ArrowRight', null][Math.floor(Math.random() * 3)];
       if (k) { await page.keyboard.down(k); await page.waitForTimeout(60 + Math.random() * 300); await page.keyboard.up(k); }
       else await page.waitForTimeout(100 + Math.random() * 200);
+    } else if (game === 'stack') {
+      await page.waitForTimeout(250 + Math.random() * 900);
+      await page.keyboard.press('Space');
     } else {
       await page.keyboard.down('Space'); await page.waitForTimeout(30 + Math.random() * 300); await page.keyboard.up('Space');
       await page.waitForTimeout(100 + Math.random() * 500);
@@ -44,7 +47,7 @@ async function playOnce(page, game, seconds, vw, vh) {
     await page.waitForTimeout(200);
     subs = await page.evaluate(() => window.__subs);
   }
-  await page.evaluate((g) => { try { window['close' + { dodge: 'Dodge', tower: 'Tower', roof: 'Roof' }[g] + 'Game'](); } catch (e) {} }, game);
+  await page.evaluate((g) => { try { window['close' + { dodge: 'Dodge', tower: 'Tower', roof: 'Roof', stack: 'Stack' }[g] + 'Game'](); } catch (e) {} }, game);
   return subs[0] || null;
 }
 
@@ -54,7 +57,7 @@ async function playOnce(page, game, seconds, vw, vh) {
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
   await page.goto(URL);
-  await page.evaluate(() => { ['dodge_sfx', 'tower_sfx', 'roof_sfx'].forEach((k) => localStorage.setItem(k, '0')); localStorage.setItem('sq_nickname', 'Tester'); localStorage.setItem('sq_tutorial_done', '1'); });
+  await page.evaluate(() => { ['dodge_sfx', 'tower_sfx', 'roof_sfx', 'stack_sfx'].forEach((k) => localStorage.setItem(k, '0')); localStorage.setItem('sq_nickname', 'Tester'); localStorage.setItem('sq_tutorial_done', '1'); });
   await page.reload();
   await page.waitForTimeout(1500);
   let fails = 0;
