@@ -11041,7 +11041,7 @@ function anaSet(on){
 function csYearFill(){
   var sel=document.getElementById('cs-year'); if(!sel||sel.options.length) return;
   var y=new Date().getFullYear(), h='<option value="" selected disabled>—</option>';
-  for(var i=y;i>=y-100;i--) h+='<option value="'+i+'">'+i+'</option>';
+  for(var i=y-13;i>=y-100;i--) h+='<option value="'+i+'">'+i+'</option>';
   sel.innerHTML=h;
 }
 function csYearPicked(){
@@ -11066,7 +11066,7 @@ function acknowledgeSafety(withAna){
   if(!_csGet('fa_by')){
     var sel=document.getElementById('cs-year'), y=parseInt(sel&&sel.value,10);
     if(!y){ var box=document.getElementById('cs-age'); if(box) box.classList.add('err'); toast(_t('csYearNeed')); return; }
-    if(new Date().getFullYear()-y<13){ _csSet('fa_u13','1'); csBlockUnder13(); return; }
+    if(new Date().getFullYear()-y<13){ csBlockUnder13(); return; }
     _csSet('fa_by',String(y));
   }
   _csSet('fa_safety_ack','1'); _csSet('gdpr-accepted-v1','true'); _csSet('fa_consent_v2','1');
@@ -11082,7 +11082,8 @@ function maybeShowSafety(){
   var safetyAck=null, gdprHandled=null;
   try{ safetyAck=localStorage.getItem('fa_safety_ack'); }catch(e){}
   try{ gdprHandled=localStorage.getItem('gdpr-accepted-v1')||localStorage.getItem('gdpr-declined-v1'); }catch(e){}
-  if(_csGet('fa_u13')==='1'){ setTimeout(csBlockUnder13,300); return true; }
+  // v272: the year list only offers 13+ years, so the old under-13 lock is lifted for anyone who had it.
+  if(_csGet('fa_u13')){ _csSet('fa_u13',null); }
   try{ anaApply(); }catch(e){}
   if(!safetyAck||!gdprHandled||!_csGet('fa_consent_v2')||!_csGet('fa_by')){ setTimeout(openSafety,500); return true; }
   return false;
