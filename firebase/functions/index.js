@@ -2993,6 +2993,7 @@ exports.createFeedPost = functions
 // in the room, a per-uid rate limit, the shared abuse budget, the content filter, and a room-level cap on stored messages.
 const ROOM_CHAT_KEEP = 200;        // newest messages kept per room
 const ROOM_CHAT_PRUNE_EVERY = 25;  // prune check runs every N messages (one read of the newest KEEP, then a bounded delete)
+const ROOM_QUICK_CHAT = ['\u{1F44D}', '\u{1F44F}', '\u{1F602}', '\u{1F525}', '\u{1F62E}', '\u{1F389}', '\u2764\uFE0F', 'GG'];
 exports.sendRoomChat = roomFns.https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
   if (!uid) {
@@ -3030,6 +3031,12 @@ exports.sendRoomChat = roomFns.https.onCall(async (data, context) => {
   }
   if (!memberSnap.exists()) {
     throw new functions.https.HttpsError('permission-denied', 'Not a member of this room');
+  }
+  // Public (listed) rooms: strangers can walk in, so only the fixed quick reactions are allowed there;
+  // free text works only in private rooms (joined with the code). Same list as ROOM_QUICK_CHAT in index.html.
+  const privSnap = await db.ref(`rooms/${roomCode}/meta/private`).once('value');
+  if (privSnap.val() !== true && ROOM_QUICK_CHAT.indexOf(text) < 0) {
+    throw new functions.https.HttpsError('permission-denied', 'Public rooms allow quick reactions only');
   }
   const userData = userSnap.val();   // guests have no users/ record; a real account's record may carry an admin block
   if (userData && userData.blocked === true && await isUserBlocked(uid)) {
