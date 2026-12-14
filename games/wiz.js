@@ -186,6 +186,7 @@ var CSS = '.wz-root{position:absolute;inset:0;overflow:hidden;background:#F6EEDC
   '.wz-boost{right:98px;bottom:0;width:58px;height:58px}.wz-shield{right:84px;bottom:80px;width:58px;height:58px}.wz-bomb,.wz-boost,.wz-shield{display:none!important}' +
   '.wz-root.desk .wz-stick{display:none}.wz-root.desk .wz-btns{bottom:calc(10px + env(safe-area-inset-bottom,0px));right:12px;width:auto;height:auto;display:flex;gap:8px}.wz-root.desk .wz-b{position:static;width:54px;height:54px}.wz-root.desk .wz-fire{display:none}' +
   '.wz-root.touch .wz-stick{display:block}.wz-root.touch .wz-b kbd{display:none}.wz-root.touch .wz-hp{bottom:calc(180px + env(safe-area-inset-bottom,0px));width:150px;height:16px}.wz-root.touch .wz-hp span{line-height:11px;font-size:10px}.wz-root.touch .wz-mine{bottom:calc(200px + env(safe-area-inset-bottom,0px))}.wz-root.touch .wz-feed{bottom:auto;top:calc(var(--maptop,140px) + 6px)}' +
+  '.wz-root.touch.land .wz-hp{bottom:calc(6px + env(safe-area-inset-bottom,0px));width:min(180px,30vw)}.wz-root.touch.land .wz-mine{left:auto;right:calc(12px + env(safe-area-inset-right,0px));top:76px;bottom:auto;transform:none;max-width:22vw;justify-content:flex-end}.wz-root.touch.land .wz-feed{top:auto;bottom:calc(172px + env(safe-area-inset-bottom,0px))}.wz-root.touch.land .wz-board{flex-basis:min(230px,24vw)}' +
   '.wz-root.watch .wz-btns,.wz-root.watch .wz-stick,.wz-root.watch .wz-hp,.wz-root.watch .wz-mine{display:none}' +
   '.wz-hint{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;bottom:calc(44px + env(safe-area-inset-bottom,0px));text-align:center;font-size:13px;font-weight:800;opacity:0;transition:opacity .4s;pointer-events:none;color:#1D1A16;background:#FFF9EC;border:2.5px solid #1D1A16;border-radius:10px;box-shadow:3px 3px 0 #1D1A16;padding:6px 12px}.wz-hint.show{opacity:1}' +
   '.wz-out{position:absolute;left:0;right:0;top:46%;text-align:center;pointer-events:none;display:none;font-size:17px;font-weight:900;color:#FFF9EC;-webkit-text-stroke:3px #1D1A16;paint-order:stroke fill}.wz-out.show{display:block}' +
@@ -532,11 +533,13 @@ function start(o) {
     var r = rootEl.getBoundingClientRect(); cw = Math.max(200, r.width); ch = Math.max(200, r.height); dpr = Math.min(window.devicePixelRatio || 1, 2);
     cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
     var top, bot, side = touch ? 6 : 12;
-    if (touch && !watch) { top = 40 + 23 * Math.min(list.length, 8); bot = 214; }
+    var land = touch && cw > ch * 1.2; rootEl.classList.toggle('land', land);   // phone on its side: arena fills the height, board/stick/fire sit at the sides
+    if (land) { top = 8; bot = watch ? 8 : 30; side = watch ? 6 : Math.min(240, Math.max(150, cw * 0.22)); }
+    else if (touch && !watch) { top = 40 + 23 * Math.min(list.length, 8); bot = 214; }
     else { top = cw > ch * 1.25 ? 16 : 40 + 23 * Math.min(list.length, 8); bot = 74; }
     if (!touch && cw > ch * 1.25) side = 250;   // wide screens: the board sits beside the arena
     scale = Math.min((cw - side * 2) / MW, (ch - top - bot) / MH);
-    if (touch && !watch && scale < 0.5) { top = 100; bot = 190; scale = Math.min((cw - side * 2) / MW, (ch - top - bot) / MH); }
+    if (touch && !watch && !land && scale < 0.5) { top = 100; bot = 190; scale = Math.min((cw - side * 2) / MW, (ch - top - bot) / MH); }
     offX = (cw - MW * scale) / 2; offY = top + Math.max(0, (ch - top - bot - MH * scale) / 2);
     rootEl.style.setProperty('--maptop', Math.round(offY) + 'px');
     var k = Math.min(3, scale * dpr); if (map && Math.abs(k - mapK) > 0.05) { mapK = k; mapImg = paintMap(map, k, seed + curN); }
