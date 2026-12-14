@@ -319,8 +319,21 @@ function nameTag(c, x, y, nm, isMe, hpk, col) {
   c.restore();
 }
 
+// -- artist art (Kenney CC0 packs, see CREDITS.md): scenery, crates, barrels and the wrecked tank come from /art/heli.png.
+// Looks only (cover sizes and hit areas are unchanged). Until the picture loads, the hand-drawn shapes are used.
+var HAF = {"town_tower":[0,0,150,503],"town_towerAlt":[152,0,150,503],"mountainC":[304,0,220,319],"mountainA":[526,0,220,218],"town_houseAlt1":[748,0,150,201],"mountainB":[0,505,220,180],"town_house1":[222,505,150,162],"rock":[374,505,140,140],"town_houseSmall2":[516,505,150,137],"barrelGrey":[668,505,96,119],"barrelRed":[766,505,96,119],"barrelGreen":[864,505,96,119],"town_castleSmall":[0,687,150,118],"moon":[152,687,110,113],"town_houseSmall1":[264,687,150,100],"crateWood":[416,687,96,96],"crateAmmo":[514,687,96,96],"crateArmor":[612,687,96,96],"crateRepair":[710,687,96,96]};
+var HIMG = null, HPAT = null;
+function heliArtLoad() { if (HIMG || typeof Image === 'undefined') return; try { HIMG = new Image(); HIMG.src = '/art/heli.png?v=277'; } catch (e) { HIMG = null; } }
+function heliArt() { return !!(HIMG && HIMG.complete && HIMG.naturalWidth > 0); }
+function hspr(c, n, x, y, w, h) { var f = HAF[n]; if (f) c.drawImage(HIMG, f[0], f[1], f[2], f[3], x, y, w, h); }
+function hpat(c) {   // the rock texture as a repeating pattern (made once from its spot in the atlas)
+  if (HPAT) return HPAT; var f = HAF.rock, cv = document.createElement('canvas'); cv.width = f[2]; cv.height = f[3];
+  cv.getContext('2d').drawImage(HIMG, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); HPAT = c.createPattern(cv, 'repeat'); return HPAT;
+}
+var HTOWN = ['town_house1', 'town_houseAlt1', 'town_houseSmall1', 'town_tower', 'town_towerAlt', 'town_castleSmall', 'town_houseSmall2'];
+
 function start(o) {
-  injectCss();
+  injectCss(); heliArtLoad();
   var S = Object.assign({}, STR, o.strings || {}), CAT = o.drawCat || null, SKINS = o.skins || null; SND.on = typeof o.sound === 'function' ? o.sound : null;
   function skinAt(k) { return SKINS && SKINS.length ? SKINS[((k | 0) % SKINS.length + SKINS.length) % SKINS.length] : null; }
   var mount = o.mount, net = o.net || null, watch = !!o.watch, clock = o.clock || function () { return Date.now(); }, t0 = o.t0, seed = o.seed >>> 0;
@@ -797,13 +810,16 @@ function start(o) {
     world.stars.forEach(function (s) { var x = ((s.x * (cw + 200) - camX * scale * 0.04) % (cw + 200) + cw + 200) % (cw + 200) - 100, y = s.y * ch * 0.7, a = 0.5 + 0.5 * Math.sin(tn * 2 + s.tw); c.fillStyle = 'rgba(255,248,220,' + (0.35 + a * 0.6) + ')'; var r = s.s; c.beginPath(); c.moveTo(x, y - r * 1.6); c.lineTo(x + r * 0.5, y); c.lineTo(x, y + r * 1.6); c.lineTo(x - r * 0.5, y); c.closePath(); c.fill(); if (r > 1.6) c.fillRect(x - r * 1.4, y - 0.4, r * 2.8, 0.8); });
     // moon: an 11-sided faceted moon
     var mx = cw * 0.78 - camX * scale * 0.06, my = ch * 0.14, mr = Math.min(cw, ch) * 0.055 + 14;
+    var ART = heliArt();
+    if (ART) hspr(c, 'moon', mx - mr * 1.1, my - mr * 1.1, mr * 2.2, mr * 2.25); else {
     c.fillStyle = 'rgba(255,240,200,.05)'; jag(c, mx, my, mr * 1.45, 11, 0.3, 0.06); c.fill();
     jag(c, mx, my, mr, 11, 0.3, 0.05); c.fillStyle = '#F4EBCF'; c.fill();
-    c.fillStyle = '#DCCFAE'; poly(c, [mx - mr * 0.2, my - mr * 0.5, mx + mr * 0.3, my - mr * 0.2, mx, my + mr * 0.2]); c.fill(); poly(c, [mx - mr * 0.6, my + mr * 0.1, mx - mr * 0.2, my + mr * 0.4, mx - mr * 0.5, my + mr * 0.6]); c.fill();
+    c.fillStyle = '#DCCFAE'; poly(c, [mx - mr * 0.2, my - mr * 0.5, mx + mr * 0.3, my - mr * 0.2, mx, my + mr * 0.2]); c.fill(); poly(c, [mx - mr * 0.6, my + mr * 0.1, mx - mr * 0.2, my + mr * 0.4, mx - mr * 0.5, my + mr * 0.6]); c.fill(); }
     c.save(); c.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
     // far mountains (parallax)
     layer(c, 0.25, function () {
       var base = GY - 170; c.fillStyle = '#18234A';
+      if (ART) { world.peaks.forEach(function (p, i) { var n = ['mountainA', 'mountainB', 'mountainC'][i % 3], f = HAF[n], h = p.h * 1.5 + 60, w = h * f[2] / f[3]; hspr(c, n, p.x - w / 2, base + 40 - h, w, h); }); c.fillStyle = '#141C3A'; c.fillRect(-400, base + 38, WW + 800, 400); return; }
       for (var i = 0; i < world.peaks.length - 1; i++) { var p = world.peaks[i], q = world.peaks[i + 1], mxp = (p.x + q.x) / 2;
         fillP(c, [p.x - 40, base + 200, p.x, base - p.h, mxp, base - Math.min(p.h, q.h) * 0.55, mxp, base + 200], i % 2 ? '#1A2550' : '#1D2A58');
         fillP(c, [p.x, base - p.h, mxp, base - Math.min(p.h, q.h) * 0.55, mxp, base + 200, p.x + 20, base + 200], '#152045'); }
@@ -811,7 +827,8 @@ function start(o) {
     // ruined buildings and power poles
     layer(c, 0.55, function () {
       var base = GY - 20;
-      world.ruins.forEach(function (r) {
+      if (ART) { world.ruins.forEach(function (r) { var n = HTOWN[Math.floor(r.s * 7) % 7], f = HAF[n], h = r.h * 1.25, w = h * f[2] / f[3]; if (w > r.w * 1.6) { w = r.w * 1.6; h = w * f[3] / f[2]; } hspr(c, n, r.x + r.w / 2 - w / 2, base + 60 - h, w, h); }); }
+      else world.ruins.forEach(function (r) {
         var rr = rng32((r.s * 1e6) | 0), top = base - r.h, pts = [r.x, base + 100, r.x, top + rr() * 30], n = 3 + Math.floor(rr() * 3);
         for (var i = 1; i <= n; i++) pts.push(r.x + r.w * i / (n + 1), top + rr() * 60);
         pts.push(r.x + r.w, top + rr() * 40, r.x + r.w, base + 100);
@@ -829,6 +846,7 @@ function start(o) {
     var st = world.step, i0 = Math.max(0, Math.floor(x0 / st)), i1 = Math.min(world.pts.length - 2, Math.ceil(x1 / st));
     for (var i = i0; i <= i1; i++) {
       var ax = i * st, bx = ax + st, ay = world.pts[i], by = world.pts[i + 1], rr = ((i * 7919) % 13) / 13;
+      if (ART) { fillP(c, [ax, ay, bx, by, bx, bot, ax, bot], hpat(c)); c.strokeStyle = '#8A6E5C'; c.lineWidth = 3; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); continue; }
       fillP(c, [ax, ay, bx, by, bx, bot, ax, bot], '#2A211F');
       fillP(c, [ax, ay, bx, by, bx - 30, by + 26, ax + 20, ay + 30], mix('#6B5650', '#5A4842', rr));
       fillP(c, [ax + 20, ay + 30, bx - 30, by + 26, bx, by + 70, ax, ay + 62], mix('#46362F', '#3C2E29', rr));
@@ -925,6 +943,9 @@ function start(o) {
       c.strokeStyle = 'rgba(20,24,38,.45)'; c.lineWidth = 1.6; c.beginPath(); for (var yy2 = b - 14; yy2 > t + 30; yy2 -= 14) { c.moveTo(l + 2, yy2); c.lineTo(r - 2, yy2); for (var xx = l + ((b - yy2) / 14 % 2 ? 12 : 24); xx < r - 4; xx += 24) { c.moveTo(xx, yy2); c.lineTo(xx, yy2 + 14); } } c.stroke();
       fillP(c, [l, t + 18, l + 16, t + 6, l + 30, t + 20, l + 14, t + 30], '#96665C');
       fillP(c, [r + 4, b, r + 8, b - 12, r + 20, b - 8, r + 18, b], '#7A5048', OL, 1.6);
+    } else if (heliArt()) {   // crates: two wooden/ammo crates with one on top, and a barrel beside them
+      var cn = ['crateWood', 'crateAmmo', 'crateArmor', 'crateRepair'], k0 = Math.floor(v.s) % 4;
+      [[l + 2, b, w * 0.55, h * 0.55, cn[k0]], [l + w * 0.4, b, w * 0.58, h * 0.5, 'crateWood'], [l + w * 0.18, b - h * 0.52, w * 0.5, h * 0.48, cn[(k0 + 1) % 4]]].forEach(function (q) { hspr(c, q[4], q[0], q[1] - q[3], q[2], q[3]); });
     } else {
       [[l + 2, b, w * 0.55, h * 0.55], [l + w * 0.4, b, w * 0.58, h * 0.5], [l + w * 0.18, b - h * 0.52, w * 0.5, h * 0.48]].forEach(function (q) {
         var bx = q[0], by = q[1], bw = q[2], bh = q[3]; fillP(c, [bx, by, bx, by - bh, bx + bw, by - bh, bx + bw, by], '#9C6E3C', OL, 2.2);
