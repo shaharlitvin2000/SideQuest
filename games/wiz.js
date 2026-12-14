@@ -220,7 +220,7 @@ var ARENAS = [
 // -- artist art (Kenney, CC0; see CREDITS.md): floor tiles, rocks, bushes, tree canopies. Hand drawing stays as the fallback --
 var WAF = {"grass1":[0,0,128,128],"grass2":[130,0,128,128],"sand1":[260,0,128,128],"sand2":[390,0,128,128],"snow1":[520,0,128,128],"snow2":[650,0,128,128],"stone1":[780,0,128,128],"stone2":[0,130,128,128],"treeGreen_large":[130,130,96,96],"treeBrown_large":[228,130,96,96],"berry":[326,130,43,96],"fir1":[371,130,53,96],"pine1":[426,130,38,92],"rock2":[466,130,76,70],"rock3":[544,130,76,70],"rock4":[622,130,76,70],"brock2":[700,130,76,70],"brock3":[778,130,76,70],"srock2":[856,130,76,70],"srock3":[934,130,76,70],"treeGreen_small":[0,260,64,64],"treeBrown_small":[66,260,64,64],"rock1":[132,260,76,64],"brock1":[210,260,76,64],"srock1":[288,260,76,64],"pebble":[366,260,64,56],"bpebble":[432,260,64,56],"treeGreen_twigs":[498,260,64,54],"treeBrown_twigs":[564,260,64,54],"log":[630,260,36,32],"bush":[668,260,36,32],"stump":[706,260,72,30],"fir2":[780,260,28,30]};
 var WIMG = null, WOK = false;
-function wizArtLoad() { if (WIMG || typeof Image === 'undefined') return; WIMG = new Image(); WIMG.onload = function () { WOK = true; }; WIMG.src = '/art/wiz.png?v=278'; }
+function wizArtLoad() { if (WIMG || typeof Image === 'undefined') return; WIMG = new Image(); WIMG.onload = function () { WOK = true; }; WIMG.src = '/art/wiz.png?v=277'; }
 function wizArt() { return WOK ? WIMG : null; }
 // one sprite centred on (x,y), w wide, turned by rot
 function wspr(c, n, x, y, w, rot, alpha) { var f = WAF[n]; if (!f) return; var h = w * f[3] / f[2]; c.save(); c.translate(x, y); if (rot) c.rotate(rot); if (alpha !== undefined) c.globalAlpha = alpha; c.drawImage(WIMG, f[0], f[1], f[2], f[3], -w / 2, -h / 2, w, h); c.restore(); }
