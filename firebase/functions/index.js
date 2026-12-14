@@ -2995,6 +2995,8 @@ const ROOM_CHAT_KEEP = 200;        // newest messages kept per room
 const ROOM_CHAT_PRUNE_EVERY = 25;  // prune check runs every N messages (one read of the newest KEEP, then a bounded delete)
 const ROOM_QUICK_CHAT = ['\u{1F44D}', '\u{1F44F}', '\u{1F602}', '\u{1F525}', '\u{1F62E}', '\u{1F389}', '\u2764\uFE0F', 'GG'];
 exports.sendRoomChat = roomFns.https.onCall(async (data, context) => {
+  // Text chat is turned off (Dec 14 2026, v273). Last version with chat: commit 4f47685.
+  throw new functions.https.HttpsError('failed-precondition', 'Chat is turned off');
   const uid = context.auth?.uid;
   if (!uid) {
     throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');

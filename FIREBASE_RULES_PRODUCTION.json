@@ -1195,9 +1195,9 @@
           }
         },
         "voice": {
-          ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid",
+          ".write": "root.child('rooms').child($code).child('meta').child('host').val() === auth.uid && !newData.exists()",
           "$uid": {
-            ".write": "$uid === auth.uid && (!newData.exists() || (root.child('rooms').child($code).child('members').child(auth.uid).exists() && !root.child('rooms').child($code).child('banned').child(auth.uid).exists() && root.child('rooms').child($code).child('games').child('current').child('joined').child(auth.uid).exists()))",
+            ".write": "$uid === auth.uid && !newData.exists()",
             ".validate": "newData.hasChild('in') || !newData.exists()",
             "in": { ".validate": "newData.val() === true" },
             "peers": {
