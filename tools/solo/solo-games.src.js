@@ -2218,6 +2218,46 @@ function _kDie(why,arg){
 }
 
 // ── drawing ──
+// ── artist art (v277): Kenney "Platformer Pack Remastered" crates + "Background Elements Remastered" (CC0) in
+// /art/stack.png (see CREDITS.md). Looks only. Until the picture loads, the older hand-coded drawing is used.
+var _kAF={"treeLong":[0,0,90,275],"treePine":[92,0,90,216],"hillsFar":[184,0,512,200],"hillsNear":[0,277,512,200],"tree":[514,277,90,195],"treeSmall_green1":[606,277,90,194],"house1":[698,277,140,151],"crate_plain":[840,277,128,128],"crate_double":[0,479,128,128],"crate_single":[130,479,128,128],"crate_warning":[260,479,128,128],"houseAlt2":[390,479,140,126],"cloud2":[532,479,150,119],"ground":[0,609,512,100],"cloud3":[514,609,150,97],"houseSmall1":[666,609,140,93],"moon":[808,609,90,92],"cloud1":[0,711,150,89],"cloud5":[152,711,150,89],"bush2":[304,711,90,75],"fence":[396,711,90,67],"bush1":[488,711,90,45]};
+var _kImg=null;
+function _kArtLoad(){
+  if(_kImg||typeof Image==='undefined'||typeof __SOLO_SIM__!=='undefined') return;
+  try{_kImg=new Image();_kImg.src='/art/stack.png?v=277';}catch(e){_kImg=null;}
+}
+function _kArt(){return !!(_kImg&&_kImg.complete&&_kImg.naturalWidth>0);}
+function _kSpr(n,x,y,w,h){var f=_kAF[n];if(f)_kctx.drawImage(_kImg,f[0],f[1],f[2],f[3],x,y,w,h);}
+function _kSprW(n,x,y,w){var f=_kAF[n];if(f)_kctx.drawImage(_kImg,f[0],f[1],f[2],f[3],x,y,w,w*f[3]/f[2]);}
+var _kCRATE={fish:'crate_plain',up:'crate_double',cup:'crate_single',paw:'crate_double',none:'crate_plain'};
+function _kSkyArt(){
+  var c=_kctx,alt=Math.max(0,-_kCam-_kVH*.86)/2600;if(alt>1)alt=1;
+  var day=['#9FD3EA','#F2E6C8'],dusk=['#5B4A8C','#F0A27E'],night=['#1E1C45','#4E4288'];
+  function mix(a,b,t){var x=parseInt(a.slice(1),16),y=parseInt(b.slice(1),16),r=Math.round((x>>16)+((y>>16)-(x>>16))*t),g=Math.round((x>>8&255)+((y>>8&255)-(x>>8&255))*t),bl=Math.round((x&255)+((y&255)-(x&255))*t);return 'rgb('+r+','+g+','+bl+')';}
+  var g=c.createLinearGradient(0,0,0,_kVH);
+  for(var i=0;i<2;i++) g.addColorStop(i,alt<.5?mix(day[i],dusk[i],alt*2):mix(dusk[i],night[i],alt*2-1));
+  c.fillStyle=g;c.fillRect(-_kOX-20,-20,_kVW+40,_kVH+40);
+  if(alt>.45){c.fillStyle='#FFF1C9';c.globalAlpha=Math.min(1,(alt-.45)*3);
+    for(var i=0;i<_kStars.length;i++){var st=_kStars[i],sx=st.x*_kVW-_kOX,sy=st.y*_kVH,z=st.s*.6*(.6+.4*Math.sin(_kT*2+st.t));c.fillRect(sx-z/2,sy-z/2,z,z);}
+    _kSpr('moon',_kVW-_kOX-110,40,60,61);c.globalAlpha=1;}
+}
+var _kDECO=[['treeLong',-190,.9],['house1',-120,1],['tree',-30,.8],['houseSmall1',60,.9],['treePine',150,.75],['houseAlt2',250,1],['treeSmall_green1',340,.7],['tree',420,.85],['house1',500,.95],['treePine',590,.8],['houseSmall1',-280,.9],['treeLong',-360,.8]];
+function _kGroundArt(){
+  var c=_kctx,gy=0,x0=-_kOX-20,x1=_kVW-_kOX+20;
+  function row(n,y,s){var f=_kAF[n],w=f[2]*s,h=f[3]*s;for(var x=Math.floor(x0/w)*w;x<x1;x+=w-1)_kSpr(n,x,y-h,w,h);}
+  row('hillsFar',gy-30,.9);row('hillsNear',gy-12,.8);
+  for(var i=0;i<_kDECO.length;i++){var d=_kDECO[i],f=_kAF[d[0]],s=d[2]*.55,w=f[2]*s,h=f[3]*s;if(d[1]+w<x0||d[1]>x1)continue;_kSpr(d[0],d[1],gy-h+4,w,h);}
+  var f=_kAF.fence,fw=f[2]*.55,fh=f[3]*.55;for(var x=Math.floor(x0/fw)*fw;x<x1;x+=fw-2)_kSpr('fence',x,gy-fh+3,fw,fh);
+  c.fillStyle='#689F54';c.fillRect(x0,gy+6,x1-x0,400);
+  row('ground',gy+20,.6);
+}
+function _kDrawCrate(c,b,x,y){
+  var w=b.w,h=b.h,sq=b.sq>0?b.sq*.6:0;
+  if(sq){y+=h*sq*.25;h*=1-sq*.25;x-=w*sq*.06;w*=1+sq*.12;}
+  c.save();if(b.fl){c.translate(x+w,y);c.scale(-1,1);x=0;y=0;}
+  _kSpr(_kCRATE[b.st]||'crate_plain',x-1,y-1,w+2,h+2);c.restore();
+}
+
 function _kSky(){
   // painted sky: wavy flat bands whose colours slide from day to dusk to night as the tower climbs
   var c=_kctx,alt=Math.max(0,-_kCam-_kVH*.86)/2600;if(alt>1)alt=1;
@@ -2235,6 +2275,7 @@ function _kSky(){
 }
 function _kWob(c,pts){c.beginPath();c.moveTo(pts[0],pts[1]);for(var i=2;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);c.closePath();}
 function _kDrawBox(c,b,x,y){   // x,y: top-left
+  if(!b.base&&_kArt()){_kDrawCrate(c,b,x,y);return;}
   var L=_FL,w=b.w,h=b.h,j=b.j,a=Math.min(1.8,w*.025),sq=b.sq>0?b.sq*.6:0;
   if(sq){y+=h*sq*.25;h*=1-sq*.25;x-=w*sq*.06;w*=1+sq*.12;}
   c.lineJoin='round';c.lineCap='round';c.strokeStyle=L;c.lineWidth=Math.max(1.6,Math.min(2.6,w*.03));
@@ -2290,17 +2331,18 @@ function _kDrawCat(){
   c.restore();
 }
 function _kDraw(){
-  var c=_kctx;
+  var c=_kctx,art=_kArt();
   c.save();c.translate(_kOX+_kShakeX,_kShakeY);
-  _kSky();
+  if(art)_kSkyArt();else _kSky();
   c.translate(0,-_kCam);
   // clouds hang at fixed heights, so climbing past them shows the height
   for(var i=0;i<_kClouds.length;i++){var cl=_kClouds[i],cx=((cl.x+_kT*cl.d)%(_kVW+cl.w*2))-cl.w-_kOX,cy=cl.y,w=cl.w,jj=cl.j;
     if(cy<_kCam-60||cy>_kCam+_kVH+60) continue;
+    if(art){c.globalAlpha=.9;_kSprW('cloud'+[1,2,3,5][i%4],cx,cy-w*.4,w);c.globalAlpha=1;continue;}
     c.fillStyle='rgba(255,255,255,.75)';c.beginPath();c.moveTo(cx,cy);
     c.quadraticCurveTo(cx+w*.12,cy-10-jj[0]*3,cx+w*.27,cy-6);c.quadraticCurveTo(cx+w*.4,cy-20-jj[1]*4,cx+w*.57,cy-9);c.quadraticCurveTo(cx+w*.72,cy-15-jj[2]*3,cx+w*.84,cy-5);c.quadraticCurveTo(cx+w*.96,cy-6,cx+w,cy);
     c.lineTo(cx+w*.9,cy+5+jj[3]);c.lineTo(cx+w*.1,cy+5-jj[4]);c.closePath();c.fill();}
-  if(_kCam+_kVH>-80) _kDrawGround();
+  if(_kCam+_kVH>-80){if(art)_kGroundArt();else _kDrawGround();}
   for(var i=0;i<_kBox.length;i++){var b=_kBox[i];if(b.y>_kCam+_kVH+20||b.y+b.h<_kCam-20)continue;_kDrawBox(c,b,b.x-b.w/2,b.y);}
   _kDrawCat();
   for(var g=0;g<_kFallG.length;g++){var G=_kFallG[g];
@@ -2397,6 +2439,7 @@ window.openStackGame=function(){
   try{gpvQueue();}catch(e){}
   var ov=document.getElementById('stack-overlay');
   ov.classList.add('open');
+  _kArtLoad();
   _kc=document.getElementById('stack-canvas');_kctx=_kc.getContext('2d');
   _kResize();
   _kg._resizeHandler=function(){if(_kg.active) _kResize();};

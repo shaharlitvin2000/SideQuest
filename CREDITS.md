@@ -10,7 +10,9 @@ Game art that was not drawn in code comes from these packs. Each entry says wher
 | Dodge Run (`art/dodge.png`): sea floor, seaweed, rocks, far seaweed, pufferfish, red fish, fish skeletons, bubbles, dirt walls | Fish Pack | Kenney | as above, `2d/Fish Pack/Double` | CC0 1.0 |
 | Sky Hop (`art/tower.png`): platforms, coins, sun, hills/trees/cloud bank in the background | Jumper Pack | Kenney | as above, `2d/Jumper Pack` | CC0 1.0 |
 | Sky Hop: moon, clouds | Background Elements Remastered | Kenney | as above | CC0 1.0 |
+| Box Stack (`art/stack.png`): crates | Platformer Pack Remastered | Kenney | as above, `2d/Platformer Pack Remastered/Tiles` | CC0 1.0 |
+| Box Stack: hills, ground, trees, houses, fence, bushes, clouds, moon (hills/ground recoloured green) | Background Elements Remastered | Kenney | as above | CC0 1.0 |
 
 CC0 needs no attribution and allows commercial use; we credit Kenney anyway. The atlases are rebuilt with
-`tools/art/build_roof_atlas.py` `tools/art/build_dodge_atlas.py` and `tools/art/build_tower_atlas.py` (recolours for the dusk look: tinted walls, lit/dark window glass, two wall colours made from the beige set).
+`tools/art/build_roof_atlas.py` `tools/art/build_dodge_atlas.py` `tools/art/build_tower_atlas.py` and `tools/art/build_stack_atlas.py` (recolours for the dusk look: tinted walls, lit/dark window glass, two wall colours made from the beige set).
 The cat (all 6 skins) is still drawn in code.
