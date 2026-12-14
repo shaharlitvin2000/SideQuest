@@ -499,14 +499,76 @@ function _dDrawOb(ob){
   c.globalAlpha=1;
 }
 
+// ── artist art (v277): Kenney "Fish Pack" (CC0) sprites in /art/dodge.png (see CREDITS.md). Looks only: the seeded course
+// generator is never touched. Until the picture loads, the older hand-coded drawing is used.
+var _dAF={"bgweed_a":[0,0,96,96],"bgweed_b":[98,0,96,96],"bgweed_c":[196,0,96,96],"bgweed_d":[294,0,96,96],"bgweed_e":[392,0,96,96],"bgweed_f":[490,0,96,96],"bgweed_g":[588,0,96,96],"bgweed_h":[686,0,96,96],"bgrock_a":[784,0,96,96],"bgrock_b":[882,0,96,96],"puffer":[0,98,96,96],"eel":[98,98,96,96],"weed_green_a":[196,98,80,80],"weed_green_b":[278,98,80,80],"weed_green_c":[360,98,80,80],"weed_green_d":[442,98,80,80],"weed_pink_a":[524,98,80,80],"weed_pink_b":[606,98,80,80],"weed_pink_c":[688,98,80,80],"weed_orange_a":[770,98,80,80],"weed_orange_b":[852,98,80,80],"weed_grass_a":[934,98,80,80],"weed_grass_b":[0,196,80,80],"rock_a":[82,196,80,80],"rock_b":[164,196,80,80],"bones_red":[246,196,80,80],"bones_green":[328,196,80,80],"bones_pink":[410,196,80,80],"sandtop_a":[492,196,64,64],"sandtop_b":[558,196,64,64],"sandtop_c":[624,196,64,64],"sandtop_d":[690,196,64,64],"sandtop_e":[756,196,64,64],"sandtop_f":[822,196,64,64],"sandtop_g":[888,196,64,64],"sandtop_h":[954,196,64,64],"sand_a":[0,278,64,64],"sand_b":[66,278,64,64],"sand_c":[132,278,64,64],"sand_d":[198,278,64,64],"dirt_a":[264,278,64,64],"dirt_b":[330,278,64,64],"dirt_c":[396,278,64,64],"dirt_d":[462,278,64,64],"dirttop_a":[528,278,64,64],"dirttop_b":[594,278,64,64],"dirttop_c":[660,278,64,64],"dirttop_d":[726,278,64,64],"bubble":[792,278,48,48],"fishbg_blue":[842,278,48,48],"fishbg_orange":[892,278,48,48],"fishbg_green":[942,278,48,48],"bubble_s":[992,278,24,24]};
+var _dImg=null;
+function _dArtLoad(){
+  if(_dImg||typeof Image==='undefined'||typeof __SOLO_SIM__!=='undefined') return;
+  try{_dImg=new Image();_dImg.src='/art/dodge.png?v=277';}catch(e){_dImg=null;}
+}
+function _dArt(){return !!(_dImg&&_dImg.complete&&_dImg.naturalWidth>0);}
+function _dSpr(n,x,y,w,h){var f=_dAF[n];if(f)_dctx.drawImage(_dImg,f[0],f[1],f[2],f[3],x,y,w,h);}
+function _dHash(i){var s=Math.sin(i*127.1+311.7)*43758.5453;return s-Math.floor(s);}
+var _dBGW='abcdefgh',_dFGW=['green_a','green_b','green_c','green_d','pink_a','pink_b','pink_c','orange_a','orange_b','grass_a','grass_b'];
+function _dDrawBgArt(){
+  var c=_dctx,g=c.createLinearGradient(0,0,0,_dH);
+  g.addColorStop(0,'#2E93A3');g.addColorStop(.5,'#1B6878');g.addColorStop(1,'#0F4452');
+  c.fillStyle=g;c.fillRect(-20,-20,_dW+40,_dH+40);
+  c.fillStyle='#7FD3D6';var wo=(_dScroll*.5)%24;
+  for(var x=-wo-24;x<_dW+24;x+=24){c.fillRect(x,0,14,3);c.fillRect(x+12,3,10,2);}
+  // light rays from the surface
+  c.fillStyle='rgba(200,245,240,.06)';
+  for(var i=0;i<4;i++){var rx=((i*_dW/3.2-_dScroll*.05)%(_dW+200)+_dW+200)%(_dW+200)-100;c.beginPath();c.moveTo(rx,0);c.lineTo(rx+60,0);c.lineTo(rx+160,_dH);c.lineTo(rx+70,_dH);c.closePath();c.fill();}
+  for(var i=0;i<_dStars.length;i+=2){var s=_dStars[i],z=Math.max(5,s.size*3.2);c.globalAlpha=.55;_dSpr('bubble_s',s.x-z/2,s.y-z/2,z,z);}
+  c.globalAlpha=1;
+  // far: pale seaweed and rocks
+  var sp=64,par=.18,o=_dScroll*par,i0=Math.floor(o/sp)-1;
+  for(var i=i0;i*sp-o<_dW+sp;i++){var h=_dHash(i);if(h<.25)continue;var x=i*sp-o,sz=70+_dHash(i+.5)*70;
+    _dSpr(h<.4?'bgrock_'+(h<.32?'a':'b'):'bgweed_'+_dBGW[Math.floor(_dHash(i+.25)*8)],x,_dH-40-sz,sz,sz);}
+  c.fillStyle='rgba(155,215,225,.3)';c.fillRect(-20,_dH-42,_dW+40,50);
+  // sea floor: the pack's sand tiles, with seaweed in front
+  var T=34,o2=_dScroll*.4,j0=Math.floor(o2/T)-1,top=_dH-26;
+  for(var j=j0;j*T-o2<_dW+T;j++){var x=j*T-o2;_dSpr('sandtop_'+'abcdefgh'[Math.floor(_dHash(j*3.1)*8)],x-.3,top,T+.6,T+.6);
+    _dSpr('sand_'+(_dHash(j*7.7)<.12?(_dHash(j)<.5?'c':'d'):'a'),x-.3,top+T,T+.6,T+.6);}
+  var sp3=96,o3=_dScroll*.4,k0=Math.floor(o3/sp3)-1;
+  for(var k=k0;k*sp3-o3<_dW+sp3;k++){var h=_dHash(k*5.3);if(h<.2)continue;var sz=48+_dHash(k*2.2)*34,x=k*sp3-o3+_dHash(k*9.1)*40,sw=Math.sin(_dT*1.3+k)*.05;
+    c.save();c.translate(x+sz/2,top+10);c.rotate(sw);_dSpr(h<.3?'rock_'+(h<.25?'a':'b'):'weed_'+_dFGW[Math.floor(_dHash(k*4.4)*_dFGW.length)],-sz/2,-sz,sz,sz);c.restore();}
+}
+function _dDrawObArt(ob){
+  var c=_dctx;
+  if(ob.hit) c.globalAlpha=.4;
+  if(ob.type==='saw'){var s=ob.r*2.9;c.save();c.translate(ob.x,ob.y+Math.sin(_dT*3+ob.x*.02)*1.5);c.rotate(Math.sin(ob.rot*.3)*.12);_dSpr('puffer',-s/2,-s/2,s,s);c.restore();}
+  else if(ob.type==='barrier'){var w=ob.w+22,st=w*.3,x=ob.x-12,n=Math.max(2,Math.round((ob.h-w*.3)/st));st=(ob.h-w*.3)/n;for(var k=0;k<=n;k++){_dSpr(k%2?'rock_b':'rock_a',x+(k%3-1)*2,ob.y-w*.62+k*st,w,w);}}
+  else if(ob.type==='missile'){var s=ob.size*3.4;c.save();c.translate(ob.x,ob.y);c.rotate(Math.sin(_dT*14+ob.y)*.05);_dSpr('eel',-s/2,-s/2,s,s);c.restore();}
+  else if(ob.type==='mine'){var p=.92+Math.sin(ob.pulsePhase)*.08,s=ob.r*3;c.save();c.translate(ob.x,ob.y+Math.sin(ob.pulsePhase)*2);c.scale(1,p);_dSpr('bones_'+['red','green','pink'][Math.floor(_dHash(ob.r+ob.y)*3)],-s/2,-s/2,s,s);c.restore();}
+  else if(ob.type==='sweep'){
+    if(ob.x>_dW*.5){c.save();var warnA=.45*Math.min(1,(_dW+30-ob.x)/(_dW*.5));
+      c.strokeStyle='#F5E9D8';c.lineWidth=2;c.setLineDash([4,8]);c.globalAlpha=warnA;
+      c.beginPath();c.moveTo(ob.x,ob.gapY);c.lineTo(_dW,ob.gapY);c.moveTo(ob.x,ob.gapY+ob.gapH);c.lineTo(_dW,ob.gapY+ob.gapH);c.stroke();c.setLineDash([]);c.restore();}
+    c.globalAlpha=ob.hit?.4:1;
+    var w=ob.w+10,x=ob.x-5,T=w;
+    // upper part: dirt with its grassy edge turned to face down into the gap
+    for(var y=ob.gapY-T,k=0;y>-T;y-=T,k++){if(k===0){c.save();c.translate(x+w,ob.gapY);c.rotate(Math.PI);_dSpr('dirttop_'+'abcd'[(ob.gapY|0)%4],0,0,w,T);c.restore();}else _dSpr('dirt_'+'abcd'[k%4],x,y,w,T+.5);}
+    for(var y=ob.gapY+ob.gapH,k=0;y<_dH+T;y+=T,k++) _dSpr(k===0?'dirttop_'+'abcd'[(ob.gapH|0)%4]:'dirt_'+'abcd'[k%4],x,y-.25,w,T+.5);
+  }
+  c.globalAlpha=1;
+}
+function _dDrawOrbArt(orb){var s=orb.r*3.3*(1+Math.sin(orb.pulse)*.06);_dSpr('bubble',orb.x-s/2,orb.y-s/2,s,s);}
+
 function _dRidge(base,amp,per,off,col){
   var c=_dctx;c.fillStyle=col;c.beginPath();c.moveTo(-10,_dH+10);
   for(var x=-10;x<=_dW+10;x+=10){var u=x+off;c.lineTo(x,_dH-base+amp*(Math.sin(u/per)*.6+Math.sin(u/(per*.37)+1.3)*.4));}
   c.lineTo(_dW+10,_dH+10);c.closePath();c.fill();
 }
 function _dDraw(){
-  var c=_dctx,L=_FL;
+  var c=_dctx,L=_FL,art=_dArt();
   c.save();c.translate(_dShakeX,_dShakeY);
+  if(art){
+    _dDrawBgArt();
+    for(var i=0;i<_dOrbs.length;i++) _dDrawOrbArt(_dOrbs[i]);
+    for(var i=0;i<_dObs.length;i++) _dDrawObArt(_dObs[i]);
+  } else {
   // water: five flat bands, lighter near the surface
   var bands=['#2A8C9C','#22798A','#1B6878','#155766','#104856'];
   for(var i=0;i<5;i++){c.fillStyle=bands[i];c.fillRect(-20,-20+i*(_dH+40)/5,_dW+40,(_dH+40)/5+1);}
@@ -527,6 +589,7 @@ function _dDraw(){
     c.fillStyle='#E4D6F0';c.beginPath();c.arc(orb.x,orb.y,R,0,Math.PI);c.fill();
     c.beginPath();c.arc(orb.x,orb.y,R,0,Math.PI*2);c.stroke();}
   for(var i=0;i<_dObs.length;i++) _dDrawOb(_dObs[i]);
+  }
   _dDrawPlayer();
   for(var i=0;i<_dParts.length;i++){var p=_dParts[i];c.globalAlpha=Math.max(0,p.life/p.maxLife);c.fillStyle=p.color;c.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size);}
   c.globalAlpha=1;
@@ -603,6 +666,7 @@ window.openDodgeGame=function(){
   try{gpvQueue();}catch(e){}
   var ov=document.getElementById('dodge-overlay');
   ov.classList.add('open');
+  _dArtLoad();
   _dc=document.getElementById('dodge-canvas');
   _dctx=_dc.getContext('2d');
   _dResize();
