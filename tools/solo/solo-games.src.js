@@ -172,7 +172,7 @@ function _dPick(arr){return arr[Math.floor(Math.random()*arr.length)];}
 function _dLerp(a,b,t){return a+(b-a)*t;}
 function _dPickR(arr){return arr[Math.floor(_dRnd()*arr.length)];}
 
-var _dLastSfxT=0;
+var _dLastSfxT=0,_dLastNearT=0;
 function _dEnsureAudio(){
   if(!_dAudioCtx){try{_dAudioCtx=new(window.AudioContext||window.webkitAudioContext)();}catch(e){return;}}
   if(_dAudioCtx.state==='suspended') _dAudioCtx.resume();
@@ -212,10 +212,12 @@ function _dSfx(type,comboN){
     o.onended=function(){_dCleanup([o,g]);};
   }
   else if(type==='near'){
+    if(now-_dLastNearT<.3) return;_dLastNearT=now;
     var o=ctx.createOscillator(),g=ctx.createGain();
-    o.type='triangle';o.frequency.setValueAtTime(400,now);o.frequency.linearRampToValueAtTime(800,now+.06);
-    g.gain.setValueAtTime(.15,now);g.gain.linearRampToValueAtTime(.001,now+.08);
-    o.connect(g);g.connect(out);o.start(now);o.stop(now+.09);
+    // soft low 'whoosh', once per obstacle (it used to retrigger every frame while close)
+    o.type='sine';o.frequency.setValueAtTime(320,now);o.frequency.exponentialRampToValueAtTime(220,now+.14);
+    g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(.035,now+.03);g.gain.exponentialRampToValueAtTime(.001,now+.16);
+    o.connect(g);g.connect(out);o.start(now);o.stop(now+.17);
     o.onended=function(){_dCleanup([o,g]);};
   }
 }
@@ -407,7 +409,7 @@ function _dUpdate(dt){
     while(_dPlayer.trail.length>16) _dPlayer.trail.pop();
     if(Math.random()<.25) _dParts.push({x:_dPlayer.x-20,y:_dPlayer.y+(Math.random()-.5)*6,vx:-60-Math.random()*40,vy:(Math.random()-.5)*20,life:.15+Math.random()*.15,maxLife:.3,size:2+Math.random()*2,color:'rgba(207,243,238,.7)',shape:'c'});
   }
-  var hadNear=false;
+  var hadNear=false,nearNew=false;
   for(var i=_dObs.length-1;i>=0;i--){
     var ob=_dObs[i];ob.x-=_dSpeed*ob.speed*dt*mv;
     if(ob.type==='saw') ob.rot+=dt*6;
@@ -417,9 +419,9 @@ function _dUpdate(dt){
     var off=ob.type==='sweep'?ob.x+ob.w<-10:(ob.type==='saw'||ob.type==='mine')?ob.x+(ob.r||12)<-10:ob.x+40<-10;
     if(off){_dObs.splice(i,1);continue;}
     if(_dState==='playing'&&!ob.hit&&_dCheckCol(ob)){ob.hit=true;_dDie();}
-    if(_dState==='playing'&&!ob.hit&&_dNearMiss(ob)) hadNear=true;
+    if(_dState==='playing'&&!ob.hit&&_dNearMiss(ob)){hadNear=true;if(!ob.nearSnd){ob.nearSnd=1;nearNew=true;}}
   }
-  if(hadNear&&_dState==='playing'){_dShake(2);_dPlayer.glow=1;_dSfx('near');}
+  if(hadNear&&_dState==='playing'){_dShake(2);_dPlayer.glow=1;if(nearNew)_dSfx('near');}
   for(var i=_dOrbs.length-1;i>=0;i--){
     var orb=_dOrbs[i];orb.x-=_dSpeed*.85*dt*mv;orb.pulse+=dt*5;orb.rot+=dt*3;for(var s=0;s<orb.sparkles.length;s++) orb.sparkles[s].a+=dt*orb.sparkles[s].s;
     if(orb.x<-30){_dOrbs.splice(i,1);continue;}
@@ -807,7 +809,8 @@ function _twInit(seed){
   _twPlayer={x:_twW/2,y:0,vx:0,vy:0,squash:0,squashT:0,onGround:false};
   _twPlats=[];_twParts=[];_twPopups=[];_twCoins=[];_twCombo=0;_twComboT=0;
   var startY=Math.round(_twH*0.45);
-  _twScore=0;_twMaxY=startY-14;_twY0=_twMaxY-_twJUMP*_twJUMP/(2*_twGRAV)-1;   // the top of a bounce on the first platform = 0 m_twCamY=_twMaxY-_twH*0.65;_twGameTime=0;
+  _twScore=0;_twMaxY=startY-14;_twY0=_twMaxY-_twJUMP*_twJUMP/(2*_twGRAV)-1;   // the top of a bounce on the first platform = 0 m
+  _twCamY=_twMaxY-_twH*0.65;_twGameTime=0;
   _twMoveDir=0;_twKeysDown={};_twTouchId=null;
   _twShakeX=0;_twShakeY=0;_twShakeD=0;
   _twGenY=startY;
@@ -1823,7 +1826,7 @@ var _kFrameId,_kLastT=0,_kCam=-600,_kShakeD=0,_kShakeX=0,_kShakeY=0,_kCatJ=null,
 var _kAudioCtx=null,_kOutG=null,_kSfxOn=true,_kSettingsFrom='start';
 var _kRec=null,_kTick=0,_kAcc=0;   // the run's record and steps played (see VERIFIED RUNS)
 // world: 400 units wide, the ground's top at y=0, the tower grows upward (negative y)
-var _kWW=400,_kG=2400,_kW0B=118,_kSHR=.972,_kWMIN=26,_kDROP=150,_kSPD0=140,_kSPDMAX=330,_kAIMSHR=.08,_kAIMMIN=.7,_kWAIT=.3;
+var _kWW=400,_kG=2400,_kW0B=118,_kSHR=.985,_kWMIN=22,_kDROP=150,_kSPD0=140,_kSPDMAX=430,_kAIMSHR=.08,_kAIMMIN=.7,_kWAIT=.3;
 var _kCOL=['#D9A86C','#C8925A','#E2B77E','#CF9F68','#B98450'];
 var _kSTAMP=['fish','up','cup','paw','fish','none','up','paw'];
 
@@ -1907,16 +1910,6 @@ function _kPress(){
 }
 function _kDrop(){ if(_kPh!=='aim') return; _kPh='fall';_kM.vy=0;_kSfx('drop'); }
 
-// the boxes above each box must have their middle (by weight) over it, or the tower tips from there
-function _kStable(){
-  var sw=0,sx=0;
-  for(var i=_kBox.length-1;i>=1;i--){
-    var b=_kBox[i],m=b.w*b.h;sw+=m;sx+=b.x*m;
-    var s=_kBox[i-1],c=sx/sw;
-    if(c<s.x-s.w/2||c>s.x+s.w/2) return i-1;
-  }
-  return -1;
-}
 function _kLand(){
   var m=_kM,top=_kTop(),dx=m.x-top.x,ad=dx<0?-dx:dx;
   if(ad>=(m.w+top.w)/2){_kDie('miss',null);return;}
@@ -1925,9 +1918,7 @@ function _kLand(){
   if(perf){m.x=top.x;_kStreak++;_kPerfN++;}else _kStreak=0;
   m.y=top.y-m.h;
   var nb={x:m.x,w:m.w,h:m.h,y:m.y,col:m.col,j:m.j,st:m.st,tp:m.tp,fl:m.fl,sq:.18};
-  _kBox.push(nb);
-  var lvl=_kStable();
-  if(lvl>=0){_kDie('topple',lvl);return;}   // a box that brings the tower down scores nothing
+  _kBox.push(nb);   // boxes are taped together: a box that lands with its middle over the top box always stays (no tower collapse)
   _kN++;
   var pts=1+(perf?Math.min(_kStreak,5):0);_kScore+=pts;
   _kSfx(perf?'perfect':'land',_kStreak);_kShake(perf?2:1.2);
@@ -1963,7 +1954,7 @@ function _kUpdate(dt){
     if(_kState==='playing'){
       // Anti-cheat: the game's numbers can't change, a frame can't be longer than 50 ms, and the run can never be ahead
       // of the real clock or score more than its time allows. Past that the game was changed from outside: the run ends.
-      if(!_soloSim&&(_kG!==2400||_kSHR!==.972||_kWMIN!==26||_kAIMSHR!==.08||_kDROP!==150||dt>.0501||_kGameTime>(_kNow()-_kRealT0)/1000+1||_soloAhead(_kGameTime,_kW0)||_kImpossible())){_kCheat=true;_kDie('miss',null);_soloTamper();return;}
+      if(!_soloSim&&(_kG!==2400||_kSHR!==.985||_kWMIN!==22||_kAIMSHR!==.08||_kDROP!==150||dt>.0501||_kGameTime>(_kNow()-_kRealT0)/1000+1||_soloAhead(_kGameTime,_kW0)||_kImpossible())){_kCheat=true;_kDie('miss',null);_soloTamper();return;}
     }
   }
   if(_soloSim) return;
