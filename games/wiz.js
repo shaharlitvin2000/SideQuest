@@ -217,9 +217,19 @@ var ARENAS = [
   { name: 'ruins', floor: '#CDBFAF', blot: ['#BFB09F', '#DCD0C2'], top: '#D8CFC4', side: '#8E8276', btop: '#9C8F82', bside: '#6A5F55', deco: 'rock', wall: 'stone' },
   { name: 'candy', floor: '#FFD3E1', blot: ['#FFC2D6', '#FFE3EC'], top: '#FFF4F8', side: '#C98A5B', btop: '#FFB3CB', bside: '#8C5A3A', deco: 'candy', wall: 'cake' }
 ];
+// -- artist art (Kenney, CC0; see CREDITS.md): floor tiles, rocks, bushes, tree canopies. Hand drawing stays as the fallback --
+var WAF = {"grass1":[0,0,128,128],"grass2":[130,0,128,128],"sand1":[260,0,128,128],"sand2":[390,0,128,128],"snow1":[520,0,128,128],"snow2":[650,0,128,128],"stone1":[780,0,128,128],"stone2":[0,130,128,128],"treeGreen_large":[130,130,96,96],"treeBrown_large":[228,130,96,96],"berry":[326,130,43,96],"fir1":[371,130,53,96],"pine1":[426,130,38,92],"rock2":[466,130,76,70],"rock3":[544,130,76,70],"rock4":[622,130,76,70],"brock2":[700,130,76,70],"brock3":[778,130,76,70],"srock2":[856,130,76,70],"srock3":[934,130,76,70],"treeGreen_small":[0,260,64,64],"treeBrown_small":[66,260,64,64],"rock1":[132,260,76,64],"brock1":[210,260,76,64],"srock1":[288,260,76,64],"pebble":[366,260,64,56],"bpebble":[432,260,64,56],"treeGreen_twigs":[498,260,64,54],"treeBrown_twigs":[564,260,64,54],"log":[630,260,36,32],"bush":[668,260,36,32],"stump":[706,260,72,30],"fir2":[780,260,28,30]};
+var WIMG = null, WOK = false;
+function wizArtLoad() { if (WIMG || typeof Image === 'undefined') return; WIMG = new Image(); WIMG.onload = function () { WOK = true; }; WIMG.src = '/art/wiz.png?v=278'; }
+function wizArt() { return WOK ? WIMG : null; }
+// one sprite centred on (x,y), w wide, turned by rot
+function wspr(c, n, x, y, w, rot, alpha) { var f = WAF[n]; if (!f) return; var h = w * f[3] / f[2]; c.save(); c.translate(x, y); if (rot) c.rotate(rot); if (alpha !== undefined) c.globalAlpha = alpha; c.drawImage(WIMG, f[0], f[1], f[2], f[3], -w / 2, -h / 2, w, h); c.restore(); }
+var WFLOOR = { meadow: ['grass1', 'grass2'], desert: ['sand1', 'sand2'], snow: ['snow1', 'snow2'], ruins: ['stone1', 'stone2'] };
+var WPROP = { meadow: [['bush', 22], ['stump', 15], ['pebble', 9], ['berry', 14], ['log', 26]], desert: [['bpebble', 10], ['brock1', 20], ['brock2', 26], ['bush', 18]], snow: [['srock1', 20], ['pebble', 9], ['srock2', 24]], ruins: [['pebble', 9], ['rock1', 20], ['rock2', 26], ['bush', 18]] };
+var WEDGE = { meadow: [['treeGreen_large', 62], ['treeGreen_small', 46], ['treeGreen_large', 58]], desert: [['brock2', 44], ['brock3', 50], ['treeBrown_small', 44]], snow: [['srock2', 46], ['srock3', 52], ['srock1', 40]], ruins: [['rock3', 50], ['rock4', 54], ['rock2', 44]] };
 function paintMap(map, k, seed) {
-  var A = ARENAS[(seed >>> 0) % ARENAS.length], dr = rng32((seed ^ 0xDEC0) >>> 0);
-  var cv = document.createElement('canvas'); cv.width = Math.ceil(MW * k); cv.height = Math.ceil(MH * k);
+  var A = ARENAS[(seed >>> 0) % ARENAS.length], dr = rng32((seed ^ 0xDEC0) >>> 0), ART = WFLOOR[A.name] && wizArt();
+  var cv = document.createElement('canvas'); cv._art = !!ART || !WFLOOR[A.name]; cv.width = Math.ceil(MW * k); cv.height = Math.ceil(MH * k);
   var c = cv.getContext('2d'), x, y, FH = 12, OL = '#1D1A16';
   c.scale(k, k); c.lineCap = 'round'; c.lineJoin = 'round';
   function wall(x, y) { return x < 0 || y < 0 || x >= GW || y >= GH || map.g[y * GW + x] === 1; }
@@ -233,7 +243,10 @@ function paintMap(map, k, seed) {
   // floor: one colour with soft painted patches (no grid)
   c.fillStyle = A.floor; c.fillRect(0, 0, MW, MH);
   var b, bx, by;
-  if (A.deco === 'grass') {   // hundreds of little grass blades, two greens
+  if (ART) {   // artist floor: 128px tiles laid 80px apart (2x2 cells), the two variants mixed
+    var fr = rng32((seed ^ 0xF100) >>> 0);
+    for (by = 0; by < MH; by += 80) for (bx = 0; bx < MW; bx += 80) { var fn = WFLOOR[A.name][fr() < 0.7 ? 0 : 1], ff = WAF[fn]; c.drawImage(WIMG, ff[0], ff[1], ff[2], ff[3], bx, by, 80.5, 80.5); }
+  } else if (A.deco === 'grass') {   // hundreds of little grass blades, two greens
     for (b = 0; b < 420; b++) { bx = dr() * MW; by = dr() * MH; c.strokeStyle = A.blot[b % 2]; c.lineWidth = 1.6; c.beginPath(); c.moveTo(bx - 2, by + 3); c.quadraticCurveTo(bx - 2.5, by, bx - 4 + dr() * 2, by - 3); c.moveTo(bx + 1, by + 3); c.quadraticCurveTo(bx + 1.5, by - 1, bx + 3 + dr() * 2, by - 4); c.stroke(); }
   } else if (A.deco === 'sand') {   // wind ripples across the dunes
     for (b = 0; b < 46; b++) { bx = dr() * MW; by = dr() * MH; var ln = 40 + dr() * 70; c.strokeStyle = A.blot[b % 2]; c.lineWidth = 2.2; c.beginPath(); c.moveTo(bx, by); for (var u = 1; u <= 8; u++) c.quadraticCurveTo(bx + (u - 0.5) * ln / 8, by + (u % 2 ? -3 : 3), bx + u * ln / 8, by); c.stroke(); }
@@ -256,6 +269,7 @@ function paintMap(map, k, seed) {
   for (var di = 0; di < 34; di++) {
     var tx = 1 + Math.floor(dr() * (GW - 2)), ty = 1 + Math.floor(dr() * (GH - 2)), dx0 = tx * T + 6 + dr() * (T - 12), dy0 = ty * T + 6 + dr() * (T - 12), v = dr();
     if (wall(tx, ty)) continue;
+    if (ART) { if (di < 22) { var pp = WPROP[A.name][Math.floor(v * WPROP[A.name].length)]; wspr(c, pp[0], dx0, dy0, pp[1] * (0.85 + dr() * 0.3), (dr() - 0.5) * 1.2); } continue; }
     c.save();
     if (A.deco === 'grass') {
       if (v < 0.25) { c.fillStyle = '#FFF9EC'; c.strokeStyle = OL; c.lineWidth = 1.2; for (var pt = 0; pt < 5; pt++) { var pa = pt * 1.2566; c.beginPath(); wArc(c, dx0 + Math.cos(pa) * 3, dy0 + Math.sin(pa) * 3, 2.2); c.fill(); c.stroke(); } c.fillStyle = '#FFC531'; c.beginPath(); wArc(c, dx0, dy0, 2); c.fill(); }
@@ -312,6 +326,16 @@ function paintMap(map, k, seed) {
     }
     c.restore();
     if (open) { c.strokeStyle = OL; c.lineWidth = 2; c.beginPath(); c.moveTo(px + (wall(x - 1, y) && !wall(x - 1, y + 1) ? 0 : 2), py + fy); c.lineTo(px + T - (wall(x + 1, y) && !wall(x + 1, y + 1) ? 0 : 2), py + fy); c.stroke(); }
+  }
+  // artist edge: the outer ring of wall gets trees (meadow) or big rocks on top, kept inside the ring
+  if (ART) {
+    var er = rng32((seed ^ 0xED6E) >>> 0), E = WEDGE[A.name];
+    c.save(); c.beginPath(); c.rect(-T, -T, MW + 2 * T, MH + 2 * T); c.rect(T - 4, T - 4, MW - 2 * T + 8, MH - 2 * T + 8); c.clip('evenodd');
+    for (var ei = 0; ei < 4 * (GW - 1); ei++) {
+      var side2 = ei % 4, u = Math.floor(ei / 4) * T + T / 2 + (er() - 0.5) * 12, o = T / 2 + (er() - 0.5) * 8, ex = side2 === 0 ? u : side2 === 1 ? MW - o : side2 === 2 ? MW - u : o, ey = side2 === 0 ? o : side2 === 1 ? u : side2 === 2 ? MH - o : MH - u;
+      var ee = E[Math.floor(er() * E.length)]; wspr(c, ee[0], ex, ey, ee[1] * (0.85 + er() * 0.3), er() * 6.28);
+    }
+    c.restore();
   }
   return cv;
 }
@@ -477,7 +501,7 @@ function emptyP() { var o = {}; POWERS.forEach(function (p) { o[p.id] = 0; }); r
 
 // -- the game --
 function start(o) {
-  injectCss();
+  injectCss(); wizArtLoad();
   var S = Object.assign({}, STR, o.strings || {});
   CATFN = o.drawCat || null; SKINLIST = o.skins || null; SND.on = typeof o.sound === 'function' ? o.sound : null;
   function skinAt(k) { return SKINLIST && SKINLIST.length ? SKINLIST[((k | 0) % SKINLIST.length + SKINLIST.length) % SKINLIST.length] : null; }
@@ -1051,6 +1075,7 @@ function start(o) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
     var sx = 0, sy = 0; if (shake > 0) { sx = (Math.random() - 0.5) * shake; sy = (Math.random() - 0.5) * shake; shake *= 0.86; if (shake < 0.3) shake = 0; }
     var k = scale * dpr; ctx.setTransform(k, 0, 0, k, (offX + sx) * dpr, (offY + sy) * dpr);
+    if (mapImg && !mapImg._art && wizArt()) mapImg = paintMap(map, mapK, seed + curN);   // art arrived after the arena was painted
     if (mapImg) { ctx.fillStyle = '#1D1A16'; ctx.fillRect(9, 9, MW, MH); ctx.drawImage(mapImg, 0, 0, MW, MH); ctx.lineWidth = 5; ctx.strokeStyle = '#1D1A16'; ctx.strokeRect(-2.5, -2.5, MW + 5, MH + 5); }
     list.forEach(function (w) { if (w.alive || w.left || ph !== 'fight' && ph !== 'over') return; var x = w.rx, y = w.ry; ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); wEll(ctx, x, y + 10, 12, 4, 0); ctx.fill(); ctx.fillStyle = '#E4DCCB'; ctx.strokeStyle = '#1D1A16'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x - 9, y + 10); ctx.lineTo(x - 9, y - 6); wArcE(ctx, x, y - 6, 9, 9, Math.PI, 0); ctx.lineTo(x + 9, y + 10); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = COLORS[w.idx % COLORS.length]; ctx.fillRect(x - 1.5, y - 10, 3, 12); ctx.fillRect(x - 5, y - 6, 10, 3); });
     zones.forEach(function (z) {
