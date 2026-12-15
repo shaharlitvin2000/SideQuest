@@ -9610,7 +9610,7 @@ function bballLoad(){
   if(!BBALL_ON) return Promise.reject(new Error('hoops off'));
   if(_bballLoadP) return _bballLoadP;
   var files=[]; if(!window.NetCore) files.push('/games/net-core.js');   // Dig may have loaded it already
-  files.push('/games/bball-core.js','/games/bball.js','/games/bball-net.js');
+  files.push('/games/bball-core.js','/games/bball.js?v=278','/games/bball-net.js');
   _bballLoadP=Promise.all(files.map(function(src){
     return new Promise(function(res,rej){
       var s=document.createElement('script'); s.src=src; s.async=false; s.onload=res; s.onerror=function(){ rej(new Error('load '+src)); };

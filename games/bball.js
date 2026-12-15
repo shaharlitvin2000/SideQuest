@@ -428,6 +428,14 @@ function createFx() {
   return fx;
 }
 
+// ── artist art (Kenney, CC0; see CREDITS.md): hills, clouds, sun/moon, platform textures. Code drawing stays as the fallback ──
+var BAF = {"hills2_0":[0,0,480,313],"hills2_1":[482,0,480,313],"hills2_2":[0,315,480,313],"hills4_0":[482,315,480,270],"hills4_1":[0,630,480,270],"hills4_2":[482,630,480,270],"hills3_0":[0,902,480,231],"hills3_1":[482,902,480,231],"hills3_2":[0,1135,480,231],"dirt":[482,1135,128,128],"stone":[612,1135,128,128],"dusk":[742,1135,128,128],"cloud2":[872,1135,140,111],"treePine_0":[0,1368,40,96],"treePine_1":[42,1368,40,96],"treePine_2":[84,1368,40,96],"cloud3":[126,1368,140,90],"cloud7":[268,1368,140,90],"tree_0":[410,1368,40,87],"tree_1":[452,1368,40,87],"tree_2":[494,1368,40,87],"cloud1":[536,1368,140,83],"cloud5":[678,1368,140,83],"sun":[820,1368,80,80],"moon":[902,1368,70,72],"bush1_0":[974,1368,34,17],"bush1_1":[0,1466,34,17],"bush1_2":[36,1466,34,17]};
+var BIMG = null, BOK = false;
+function bbArtLoad() { if (BIMG || typeof Image === 'undefined' || typeof document === 'undefined') return; BIMG = new Image(); BIMG.onload = function () { BOK = true; }; BIMG.src = '/art/bball.png?v=278'; }
+function bbArt() { return BOK ? BIMG : null; }
+function bspr(g, n, x, y, w, alpha) { var f = BAF[n]; if (!f) return; var h = w * f[3] / f[2]; if (alpha !== undefined) g.globalAlpha = alpha; g.drawImage(BIMG, f[0], f[1], f[2], f[3], x, y, w, h); g.globalAlpha = 1; }
+var BTEX = ['dirt', 'dusk', 'stone'];
+
 // ── Renderer ────────────────────────────────────────────────────────────────────────────────────────────────────────
 function createRenderer(canvas) {
   var ceilCv = null, ctx = canvas.getContext('2d', { alpha: false }), R = { fc: 0, vw: 1, vh: 1, dpr: 1, scale: 1, ox: 0, oy: 0, ww: 400, wh: 720 }, stat = [], statKey = '';
@@ -450,7 +458,7 @@ function createRenderer(canvas) {
     g.scale(k, ph / H);
     // the backdrop is decoration only, so it is free to be lopsided (the play field itself stays mirrored, for fairness):
     // flat sky bands with wobbly edges, a sun or moon off to one side, uneven hills, hand-placed lumpy clouds
-    var rnd = C.rng32(4242 + mapIdx);
+    var rnd = C.rng32(4242 + mapIdx), ART = bbArt();
     g.fillStyle = pal.top; g.fillRect(0, 0, W, H);
     function band(y0, amp, col) {                                            // a flat band from a wobbly line down to the bottom
       g.fillStyle = col; g.beginPath(); g.moveTo(0, H); g.lineTo(0, y0 + amp * (rnd() - 0.5));
@@ -459,7 +467,10 @@ function createRenderer(canvas) {
     }
     band(H * 0.34, 14, pal.mid); band(H * 0.62, 10, pal.bot);
     var sx = mapIdx === 1 ? W * 0.3 : W * 0.74 - rnd() * 30, sy = mapIdx === 1 ? H * 0.86 : H * 0.14 + rnd() * 30, sr = mapIdx === 1 ? 64 : 30;   // the sunset sun sits low, behind the hills
-    if (mapIdx === 2) {                                                      // night: a crescent moon and a few stars, scattered unevenly
+    if (ART) {                                                               // artist sky: Kenney sun / moon, stars at night
+      if (mapIdx === 2) { g.fillStyle = 'rgba(255,255,255,.75)'; for (i = 0; i < 26; i++) { var st3 = 0.6 + rnd() * 1.6; g.fillRect(C.BANK_X + rnd() * (W - 2 * C.BANK_X), rnd() * H * 0.55, st3, st3); } bspr(g, 'moon', sx - 30, sy - 34, 62); }
+      else { g.fillStyle = mapIdx === 1 ? 'rgba(255,230,180,.25)' : 'rgba(255,240,170,.35)'; g.beginPath(); g.arc(sx, sy, sr * 1.45, 0, TAU); g.fill(); bspr(g, 'sun', sx - sr * 1.2, sy - sr * 1.2, sr * 2.4, mapIdx === 1 ? 0.9 : 1); }
+    } else if (mapIdx === 2) {                                                      // night: a crescent moon and a few stars, scattered unevenly
       g.fillStyle = 'rgba(255,255,255,.75)';
       for (i = 0; i < 26; i++) { var st2 = 0.6 + rnd() * 1.6; g.fillRect(C.BANK_X + rnd() * (W - 2 * C.BANK_X), rnd() * H * 0.55, st2, st2); }
       g.fillStyle = '#F4F1D8'; g.beginPath(); g.arc(sx, sy, sr, 0, TAU); g.fill();
@@ -474,8 +485,12 @@ function createRenderer(canvas) {
       while (x < W + 10) { var w2 = step * (0.6 + rnd() * 0.9), y2 = base - rnd() * amp; g.quadraticCurveTo(x + w2 / 2, Math.min(y, y2) - amp * (0.3 + rnd() * 0.5), x + w2, y2); x += w2; y = y2; }
       g.lineTo(W + 10, H); g.closePath(); g.fill();
     }
-    hills(H * 0.9, 46, pal.far2, 110); hills(H * 0.95, 28, pal.near, 80);
-    for (i = 0; i < 6; i++) {                                                // lumpy flat clouds, no two alike
+    if (ART) {                                                               // artist hills (recoloured per map in the atlas) and clouds
+      var hx = -rnd() * 80; bspr(g, 'hills3_' + mapIdx, hx, H * 0.80, 480); bspr(g, 'hills4_' + mapIdx, -rnd() * 80, H * 0.865, 480);
+      var CL = ['cloud1', 'cloud2', 'cloud3', 'cloud5', 'cloud7'], ca = mapIdx === 0 ? 0.85 : mapIdx === 1 ? 0.45 : 0.18;
+      for (i = 0; i < 6; i++) { var cw = 70 + rnd() * 60; bspr(g, CL[Math.floor(rnd() * CL.length)], -20 + rnd() * 380, 60 + rnd() * 500, cw, ca); }
+    } else { hills(H * 0.9, 46, pal.far2, 110); hills(H * 0.95, 28, pal.near, 80); }
+    for (i = 0; i < (ART ? 0 : 6); i++) {                                                // lumpy flat clouds, no two alike
       var cx = 20 + rnd() * 360, cy = 60 + rnd() * 520, sz = 14 + rnd() * 20, lobes = 3 + Math.floor(rnd() * 3), lx2 = cx;
       g.save(); g.beginPath(); g.rect(0, 0, W, cy + sz * 0.4); g.clip();   // a flat underside
       g.fillStyle = pal.far; g.beginPath();
@@ -500,7 +515,12 @@ function createRenderer(canvas) {
     for (i = 0; i < map.polys.length; i++) {                                 // platforms: rock with a bright top edge
       var P = map.polys[i], pts = P.pts;
       g.fillStyle = pal.rock; g.strokeStyle = 'rgba(8,12,24,.7)'; g.lineWidth = 1.5; g.lineJoin = 'round';
-      g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (j = 1; j < pts.length; j++) g.lineTo(pts[j][0], pts[j][1]); g.closePath(); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (j = 1; j < pts.length; j++) g.lineTo(pts[j][0], pts[j][1]); g.closePath(); g.fill();
+      if (ART) {                                                             // artist texture inside the same outline (hit shape unchanged)
+        var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (j = 0; j < pts.length; j++) { x0 = Math.min(x0, pts[j][0]); y0 = Math.min(y0, pts[j][1]); x1 = Math.max(x1, pts[j][0]); y1 = Math.max(y1, pts[j][1]); }
+        g.save(); g.clip(); var tf = BAF[BTEX[mapIdx]]; for (var ty = y0; ty < y1; ty += 40) for (var tx = x0; tx < x1; tx += 40) g.drawImage(BIMG, tf[0], tf[1], tf[2], tf[3], tx, ty, 40.5, 40.5); g.restore();
+      }
+      g.stroke();
       g.strokeStyle = pal.rockEdge; g.lineWidth = 3.4; g.lineCap = 'round';
       for (j = 0; j < pts.length; j++) if (P.ny[j] < -0.3) { var b = pts[(j + 1) % pts.length]; g.beginPath(); g.moveTo(pts[j][0], pts[j][1]); g.lineTo(b[0], b[1]); g.stroke(); }
     }
@@ -613,7 +633,7 @@ function createRenderer(canvas) {
   R.draw = function (G) {
     var sim = G.sim, w = sim.world, st = w.st, a = sim.alpha(), i, s, b, dpr = R.dpr, tickF = st.tick - 2 + a, rt = tickF < 0 ? 0 : tickF, mapIdx = w.mapIdx, fx = G.fx;
     R.mapIdx = mapIdx; R.fc++;
-    var key = mapIdx + ':' + canvas.width + ':' + canvas.height;
+    var key = mapIdx + ':' + canvas.width + ':' + canvas.height + (bbArt() ? ':a' : '');
     if (key !== statKey) { stat = buildStatic(mapIdx); ceilCv = buildCeil(mapIdx); statKey = key; }
     fx.shakeNow(sh); fx.camNow(cm);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -734,7 +754,7 @@ function createRenderer(canvas) {
   // the waiting room before a match: the court itself, one launcher per seat; a joined player's ball sits (and bobs) on it,
   // an open seat is a dashed empty circle. seats[i] = {name} or null; t in seconds.
   R.lobby = function (mapIdx, seats, t) {
-    var dpr = R.dpr, key = mapIdx + ':' + canvas.width + ':' + canvas.height, pl = PAL[mapIdx], i;
+    var dpr = R.dpr, key = mapIdx + ':' + canvas.width + ':' + canvas.height + (bbArt() ? ':a' : ''), pl = PAL[mapIdx], i;
     if (key !== statKey) { stat = buildStatic(mapIdx); ceilCv = buildCeil(mapIdx); statKey = key; }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = pl.top; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = 'rgba(5,8,15,.45)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -914,7 +934,7 @@ function createHud(rootEl, cfg) {
 // ── mount: wires it all together ────────────────────────────────────────────────────────────────────────────────────
 var cssDone = false;
 function mount(container, opts) {
-  opts = opts || {};
+  opts = opts || {}; bbArtLoad();
   if (!cssDone) { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); cssDone = true; }   // opts.offline: the only mode in phase 2
   var STR = {}, sk;   // this mount's strings: the English defaults with opts.strings laid over them (the global STRINGS is never changed)
   for (sk in STRINGS) STR[sk] = STRINGS[sk];
