@@ -1385,7 +1385,7 @@ var _rGRAV=2300,_rJUMP=-500,_rCUT=-470,_rHOLD=.28,_rHOLDG=.18,_rPX=0;
 // one jump only. While the button is held (up to _rHOLD s) gravity is light, so a hold carries the cat much higher
 // (~155 units) than a quick tap (~70, v278: was ~40): let go and the rise is cut short.
 var _rV1=-_rJUMP-_rGRAV*_rHOLDG*_rHOLD,_rAPEX=-_rJUMP*_rHOLD-.5*_rGRAV*_rHOLDG*_rHOLD*_rHOLD+_rV1*_rV1/(2*_rGRAV),_rRISE=_rHOLD+_rV1/_rGRAV;
-var _rSPD0=270,_rSPDMAX=700,_rU_PER_M=30;
+var _rSPD0=270,_rSPDMAX=800,_rU_PER_M=30;
 var _rWALL=['#E8735A','#F2B45A','#7FB7BE','#C98BB9','#E9D3A6','#9CC77E'];
 var _rCAP=['#9E3F2C','#B57A23','#3F7A82','#7E4C74','#A88A55','#5E8A45'];
 
@@ -1480,10 +1480,11 @@ var _rSeed=1,_rSeedS=1;
 function _rR(){_rSeedS=(_rSeedS+0x6D2B79F5)|0;var t=Math.imul(_rSeedS^(_rSeedS>>>15),1|_rSeedS);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;}
 function _rRS(a,b){return a+_rR()*(b-a);}
 // difficulty 0..1 by distance run: reaches 1 after ~2 minutes of good running, and keeps the hardest mix after that
-function _rDiff(){return Math.min(1,_rDist/52000);}
+// v280: after about a minute (25000 units) a second ramp starts, so by ~1:40 the run is really hard (d up to 1.5)
+function _rDiff(){return Math.min(1.5,_rDist/40000+Math.max(0,_rDist-25000)/30000);}
 // e^-x from + - * / only, so the speed is the same in every browser and on the server (x >= 0)
 function _rExpNeg(x){var r=-x/1024,t=1,s=1;for(var k=1;k<=10;k++){t=t*r/k;s+=t;}for(var k=0;k<10;k++)s*=s;return s;}
-function _rSpeedAt(dist){return Math.min(_rSPDMAX,_rSPD0+300*(1-_rExpNeg(dist/22000))+Math.max(0,dist-52000)/700);}
+function _rSpeedAt(dist){return Math.min(_rSPDMAX,_rSPD0+300*(1-_rExpNeg(dist/22000))+Math.max(0,dist-25000)/80);}
 function _rAddRoof(){
   // A gap the cat can always clear with one full (held) jump at the speed it will have then, a height change it can
   // reach, and chimneys kept away from both ends of the roof. Everything gets tighter as the difficulty goes up.
@@ -1491,7 +1492,7 @@ function _rAddRoof(){
   var top,gap,w,want=0;
   if(first){top=_rBase;gap=0;w=_rW+260;}
   else{
-    var step=30+d*45;                                   // height change between roofs: ±30 at the start, ±75 at the end
+    var step=30+Math.min(1,d)*45;                                   // height change between roofs: ±30 at the start, ±75 at the end
     top=_rLastTop+_rRS(-step,step);top=Math.max(_rBase-80,Math.min(_rBase+60,top));
     var dy=top-_rLastTop;
     var air=_rRISE+Math.sqrt(2*Math.max(0,_rAPEX+dy-10)/_rGRAV);   // a full (held) jump
@@ -1503,14 +1504,14 @@ function _rAddRoof(){
     gap=Math.min(gap,maxGap);
     want=_rR()<.4+d*.55?(_rR()<d*.85?(_rR()<d*.5?3:2):1):0;
     w=Math.max(spd*.65,_rRS(spd*(.95-d*.3),spd*(1.9-d*.7)));
-    var minSep=Math.max(200,spd*(.85-d*.15));
+    var dd=Math.min(1,d),minSep=Math.max(200,spd*(.85-dd*.15));
     if(want) w=Math.max(w,Math.max(150,spd*.6)+Math.max(150,spd*.85)+(want-1)*(minSep+32)+40);
   }
   var x=_rGenX+gap,ci=Math.floor(Math.random()*_rWALL.length);
   var r={x:x,w:w,top:top,col:ci,ch:[],ant:null,win:_rJit(40),j:_rJit(6),cols:Math.max(2,Math.floor((w-24)/34)),n:_rRoofN++};
   if(!first){
     var a0=x+Math.max(150,spd*.6),a1=x+w-Math.max(150,spd*.85),cx=a0;
-    while(want>0&&cx<=a1){var cw=_rRS(24,32),ch=_rRS(30+d*12,46+d*26),px=_rRS(cx,Math.min(a1,cx+160));if(px>a1)break;r.ch.push({x:px-x,w:cw,h:ch,j:_rJit(4)});cx=px+cw+minSep;want--;}
+    while(want>0&&cx<=a1){var cw=_rRS(24,32),ch=_rRS(30+dd*12,46+dd*26),px=_rRS(cx,Math.min(a1,cx+160));if(px>a1)break;r.ch.push({x:px-x,w:cw,h:ch,j:_rJit(4)});cx=px+cw+minSep;want--;}
     if(Math.random()<.35){var ax=x+_rRnd(20,w-30),ok=true;for(var k=0;k<r.ch.length;k++)if(Math.abs(r.ch[k].x+x-ax)<50)ok=false;if(ok)r.ant={x:ax-x,h:_rRnd(26,44)};}
     // fish: an arc over the gap, a row on the roof, or a fish over a chimney
     var pick=_rR();
@@ -1589,11 +1590,14 @@ function _rUpdate(dt){
       var parts=[{x:r.x,w:r.w,top:r.top}];
       for(var k=0;k<r.ch.length;k++) parts.push({x:r.x+r.ch[k].x,w:r.ch[k].w,top:r.top-r.ch[k].h,ch:1});
       for(var k=0;k<parts.length;k++){
-        var b=parts[k];if(R<=b.x||L>=b.x+b.w) continue;
-        if(p.vy>=0&&prev<=b.top+2&&p.y>=b.top){
+        // v280: chimney tops are easy to land on: 5 wider each side, and feet up to 16 below the top (falling, or at the
+        // very top of a jump) still land. Only a chimney's real width can kill.
+        var b=parts[k],ex=b.ch?5:0;if(R+ex<=b.x||L-ex>=b.x+b.w) continue;
+        var inX=!(R<=b.x||L>=b.x+b.w),tol=b.ch?16:2;
+        if(p.vy>=(b.ch?-60:0)&&prev<=b.top+tol&&p.y>=b.top){
           p.y=b.top;if(!wasGround&&p.vy>200){p.land=.12;_rSfx('land');_rSpawnParts(_rPX,b.top,6,'#F6E7C8',80,.3,true);}
           p.vy=0;p.ground=true;p.jumps=1;p.lastGround=b.top;
-        }else if(p.y>b.top+7&&p.y-28<(b.ch?r.top:_rH+200)){ _rDie(b.ch?'chimney':'wall');return; }
+        }else if(inX&&p.y>b.top+7&&p.y-28<(b.ch?r.top:_rH+200)){ _rDie(b.ch?'chimney':'wall');return; }
       }
     }
     if(wasGround&&!p.ground&&p.vy>=0) p.coyote=.09;
