@@ -974,7 +974,7 @@ function _twUpdate(dt){
       if(p.type==='crumble'&&p.crumbleT>0){
         p.crumbleT-=dt;
         if(p.crumbleT<=0){
-          p.dead=true;
+          p.dead=true;p.deadT=_twGameTime;   // deadT: drawing only (the falling pieces)
           _twSfx('crumble');
           var cx=p.x+p.w/2;
           _twSpawnParts(cx,p.y,12,'#6a5a4e',120,.4);
@@ -1099,11 +1099,24 @@ function _twDrawBgArt(altM){
       _twSprW('cloud'+[1,2,3,5,7][ci%5],cl.x-w/2,cy-w*.35,w);}
     c.globalAlpha=1;}
 }
+// a crumbled platform does not vanish: it breaks into 4 pieces that tip, fall and fade for .75 s (drawing only)
+function _twDrawFall(p,art){
+  if(p.deadT===undefined) return;
+  var t=_twGameTime-p.deadT;if(t<0||t>.75) return;
+  var c=_twctx,px=p.x,py=p.y-_twCamY,pw=p.w,f=_twAF.plat_sand_broken,w=pw+8,h=Math.max(14,w*47/190),N=4,k;
+  for(k=0;k<N;k++){
+    var u=(k+.5)/N-.5,dx=u*pw*.5*t*2.2,dy=260*t*t+30*t*(1+Math.abs(u)),rot=u*2.6*t;
+    c.save();c.globalAlpha=Math.max(0,1-t/.75);c.translate(px-4+w*(k+.5)/N+dx,py-3+h/2+dy);c.rotate(rot);
+    if(art&&f) c.drawImage(_twImg,f[0]+f[2]*k/N,f[1],f[2]/N,f[3],-w/N/2,-h/2,w/N+.5,h);
+    else{c.fillStyle='#D9A15E';c.strokeStyle=_FL;c.lineWidth=2;c.beginPath();c.roundRect(-w/N/2+1,-7,w/N-2,14,3);c.fill();c.stroke();c.fillStyle='#F4CC8A';c.fillRect(-w/N/2+2,-6,w/N-4,4);}
+    c.restore();
+  }
+}
 function _twDrawPlatformArt(p){
   var c=_twctx;
   var px=p.type==='moving'?p.x+_soloSin(_twGameTime*(p.spd||2)+p.phase)*60:p.x;
   var py=p.y-_twCamY,pw=p.w;
-  if(p.dead) return;
+  if(p.dead){_twDrawFall(p,true);return;}
   if(p.type==='crumble'&&p.crumbleT>0){var sh=(1-p.crumbleT/.3)*3;c.save();c.translate((Math.random()-.5)*sh,(Math.random()-.5)*sh);}
   var n=p.type==='moving'?'plat_snow':p.type==='crumble'?'plat_sand_broken':'plat_grass',w=pw+8,h=w*47/190;
   _twSpr(n,px-4,py-3,w,Math.max(14,h));
@@ -1119,7 +1132,7 @@ function _twDrawPlatform(p){
   var c=_twctx,L=_FL;
   var px=p.type==='moving'?p.x+_soloSin(_twGameTime*(p.spd||2)+p.phase)*60:p.x;
   var py=p.y-_twCamY,pw=p.w;
-  if(p.dead) return;
+  if(p.dead){_twDrawFall(p,false);return;}
   if(p.type==='crumble'&&p.crumbleT>0){var sh=(1-p.crumbleT/.3)*3;c.save();c.translate((Math.random()-.5)*sh,(Math.random()-.5)*sh);}
   var side,top;
   if(p.type==='moving'){side='#4AA8D8';top='#CFF4FF';}
