@@ -505,7 +505,7 @@ var _dAF={"bgweed_a":[0,0,96,96],"bgweed_b":[98,0,96,96],"bgweed_c":[196,0,96,96
 var _dImg=null;
 function _dArtLoad(){
   if(_dImg||typeof Image==='undefined'||typeof __SOLO_SIM__!=='undefined') return;
-  try{_dImg=new Image();_dImg.src='/art/dodge.png?v=277';}catch(e){_dImg=null;}
+  try{_dImg=new Image();_dImg.src='/art/dodge.png?v=279';}catch(e){_dImg=null;}
 }
 function _dArt(){return !!(_dImg&&_dImg.complete&&_dImg.naturalWidth>0);}
 function _dSpr(n,x,y,w,h){var f=_dAF[n];if(f)_dctx.drawImage(_dImg,f[0],f[1],f[2],f[3],x,y,w,h);}
