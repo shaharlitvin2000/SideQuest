@@ -2220,16 +2220,16 @@ function _kDie(why,arg){
 // ── drawing ──
 // ── artist art (v277): Kenney "Platformer Pack Remastered" crates + "Background Elements Remastered" (CC0) in
 // /art/stack.png (see CREDITS.md). Looks only. Until the picture loads, the older hand-coded drawing is used.
-var _kAF={"treeLong":[0,0,90,275],"treePine":[92,0,90,216],"hillsFar":[184,0,512,200],"hillsNear":[0,277,512,200],"tree":[514,277,90,195],"treeSmall_green1":[606,277,90,194],"house1":[698,277,140,151],"crate_plain":[840,277,128,128],"crate_double":[0,479,128,128],"crate_single":[130,479,128,128],"crate_warning":[260,479,128,128],"houseAlt2":[390,479,140,126],"cloud2":[532,479,150,119],"ground":[0,609,512,100],"cloud3":[514,609,150,97],"houseSmall1":[666,609,140,93],"moon":[808,609,90,92],"cloud1":[0,711,150,89],"cloud5":[152,711,150,89],"bush2":[304,711,90,75],"fence":[396,711,90,67],"bush1":[488,711,90,45]};
+var _kAF={"treeLong":[0,0,90,275],"treePine":[92,0,90,216],"hillsFar":[184,0,512,200],"hillsNear":[0,277,512,200],"tree":[514,277,90,195],"treeSmall_green1":[606,277,90,194],"box_fish":[698,277,248,178],"box_up":[0,479,248,178],"box_cup":[250,479,248,178],"box_paw":[500,479,248,178],"box_none":[750,479,248,178],"house1":[0,659,140,151],"houseAlt2":[142,659,140,126],"cloud2":[284,659,150,119],"ground":[436,659,512,100],"cloud3":[0,812,150,97],"houseSmall1":[152,812,140,93],"moon":[294,812,90,92],"cloud1":[386,812,150,89],"cloud5":[538,812,150,89],"bush2":[690,812,90,75],"fence":[782,812,90,67],"bush1":[874,812,90,45]};
 var _kImg=null;
 function _kArtLoad(){
   if(_kImg||typeof Image==='undefined'||typeof __SOLO_SIM__!=='undefined') return;
-  try{_kImg=new Image();_kImg.src='/art/stack.png?v=277';}catch(e){_kImg=null;}
+  try{_kImg=new Image();_kImg.src='/art/stack.png?v=279';}catch(e){_kImg=null;}
 }
 function _kArt(){return !!(_kImg&&_kImg.complete&&_kImg.naturalWidth>0);}
 function _kSpr(n,x,y,w,h){var f=_kAF[n];if(f)_kctx.drawImage(_kImg,f[0],f[1],f[2],f[3],x,y,w,h);}
 function _kSprW(n,x,y,w){var f=_kAF[n];if(f)_kctx.drawImage(_kImg,f[0],f[1],f[2],f[3],x,y,w,w*f[3]/f[2]);}
-var _kCRATE={fish:'crate_plain',up:'crate_double',cup:'crate_single',paw:'crate_double',none:'crate_plain'};
+var _kCRATE={fish:'box_fish',up:'box_up',cup:'box_cup',paw:'box_paw',none:'box_none'};   // our own cardboard boxes (tools/art/draw_boxes.py)
 function _kSkyArt(){
   var c=_kctx,alt=Math.max(0,-_kCam-_kVH*.86)/2600;if(alt>1)alt=1;
   var day=['#9FD3EA','#F2E6C8'],dusk=['#5B4A8C','#F0A27E'],night=['#1E1C45','#4E4288'];
@@ -2255,7 +2255,7 @@ function _kDrawCrate(c,b,x,y){
   var w=b.w,h=b.h,sq=b.sq>0?b.sq*.6:0;
   if(sq){y+=h*sq*.25;h*=1-sq*.25;x-=w*sq*.06;w*=1+sq*.12;}
   c.save();if(b.fl){c.translate(x+w,y);c.scale(-1,1);x=0;y=0;}
-  _kSpr(_kCRATE[b.st]||'crate_plain',x-1,y-1,w+2,h+2);c.restore();
+  _kSpr(_kCRATE[b.st]||'box_none',x-1,y-1,w+2,h+2);c.restore();
 }
 
 function _kSky(){

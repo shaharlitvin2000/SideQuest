@@ -1,4 +1,4 @@
-# Builds art/stack.png (Box Stack) + prints the JS frame table. Sources: Kenney "Platformer Pack Remastered" (crates) and
+# Builds art/stack.png (Box Stack) + prints the JS frame table. Boxes: our own drawing (draw_boxes.py). Sources:
 # "Background Elements Remastered" (hills, trees, fence, houses, clouds, moon), all CC0. The pale hill shapes are recoloured.
 import sys, json
 from PIL import Image
@@ -17,7 +17,9 @@ def recol(im,top,body):
             if a: px[x,y]=(top if r>200 and g>235 else body)+(a,)
     return im
 items=[]
-for n in ['boxCrate','boxCrate_double','boxCrate_single','boxCrate_warning']: items.append(('crate_'+n.split('_')[-1] if '_' in n else 'crate_plain', ld(P+n+'.png')))
+import os, subprocess, tempfile   # the boxes are our own drawing (draw_boxes.py), not from a pack
+TD=tempfile.mkdtemp(); subprocess.check_call([sys.executable,'-I',os.path.join(os.path.dirname(os.path.abspath(__file__)),'draw_boxes.py'),TD])
+for n in ['fish','up','cup','paw','none']: items.append(('box_'+n, Image.open(os.path.join(TD,'box_%s.png'%n)).convert('RGBA')))
 items.append(('hillsFar', recol(ld(BG+'Backgrounds/Elements/hillsLarge.png',512),(170,214,140),(150,199,120))))
 items.append(('hillsNear', recol(ld(BG+'Backgrounds/Elements/hills.png',512),(140,196,110),(120,178,95))))
 items.append(('ground', recol(ld(BG+'Backgrounds/Elements/groundLayer2.png',512),(130,190,100),(104,160,84))))

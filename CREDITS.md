@@ -10,7 +10,7 @@ Game art that was not drawn in code comes from these packs. Each entry says wher
 | Dodge Run (`art/dodge.png`): sea floor, seaweed, rocks, far seaweed, pufferfish, red fish, fish skeletons, bubbles, dirt walls | Fish Pack | Kenney | as above, `2d/Fish Pack/Double` | CC0 1.0 |
 | Sky Hop (`art/tower.png`): platforms, coins, sun, hills/trees/cloud bank in the background | Jumper Pack | Kenney | as above, `2d/Jumper Pack` | CC0 1.0 |
 | Sky Hop: moon, clouds | Background Elements Remastered | Kenney | as above | CC0 1.0 |
-| Box Stack (`art/stack.png`): crates | Platformer Pack Remastered | Kenney | as above, `2d/Platformer Pack Remastered/Tiles` | CC0 1.0 |
+| Box Stack (`art/stack.png`): cardboard boxes | our own drawing (`tools/art/draw_boxes.py`) | Side Mission | - | ours |
 | Box Stack: hills, ground, trees, houses, fence, bushes, clouds, moon (hills/ground recoloured green) | Background Elements Remastered | Kenney | as above | CC0 1.0 |
 | Chopper Strike (`art/heli.png`): crates, ground texture, moon, mountains, town silhouettes (night recolour) | Tank Pack, Platformer Pack Industrial, Background Elements Remastered | Kenney | as above | CC0 1.0 |
 | Wizard Duel (`art/wiz.png`): floor tiles, rocks, bushes, stumps, tree canopies (softened grass, warmer stone) | Topdown Tanks Remastered, RTS Medieval | Kenney | as above | CC0 1.0 |
