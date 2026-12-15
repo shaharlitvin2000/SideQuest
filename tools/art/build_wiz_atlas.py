@@ -22,7 +22,7 @@ for n,p in [('grass1',TT+'tileGrass1.png'),('grass2',TT+'tileGrass2.png'),('sand
 # tree canopies for the outer ring
 for n in ['treeGreen_large','treeBrown_large','treeGreen_small','treeBrown_small','treeGreen_twigs','treeBrown_twigs']: items.append((n,ld(TT+n+'.png',96 if 'large' in n else 64)))
 E=M+'Environment/medievalEnvironment_%02d.png'
-for i,n in [(5,'stump'),(6,'log'),(7,'pebble'),(8,'rock1'),(9,'rock2'),(10,'rock3'),(11,'rock4'),(13,'bush'),(14,'bpebble'),(15,'brock1'),(16,'brock2'),(17,'brock3'),(20,'berry'),(1,'pine1'),(3,'fir1'),(4,'fir2')]:
+for i,n in [(4,'stump'),(5,'log'),(6,'pebble'),(7,'rock1'),(8,'rock2'),(9,'rock3'),(10,'rock4'),(12,'bush'),(13,'bpebble'),(14,'brock1'),(15,'brock2'),(16,'brock3'),(19,'berry'),(1,'pine1'),(2,'fir1'),(3,'fir2')]:   # Retina files are numbered one lower than the 1x ones
     items.append((n,ld(E%i)))
 # snowy rocks: grey rocks lifted toward white-blue
 for n in ['rock1','rock2','rock3']:
