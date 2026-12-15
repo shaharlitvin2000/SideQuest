@@ -1368,9 +1368,9 @@ var _rFrameId,_rLastT=0,_rShakeX=0,_rShakeY=0,_rShakeD=0,_rCombo=0,_rComboT=0;
 var _rAudioCtx=null,_rOutG=null,_rSfxOn=true,_rSettingsFrom='start';
 var _rHeld=false,_rBuf=0;
 var _rRec=null,_rTick=0,_rAcc=0;   // the run's record and steps played (see VERIFIED RUNS)
-var _rGRAV=2300,_rJUMP=-500,_rCUT=-260,_rHOLD=.28,_rHOLDG=.18,_rPX=0;
+var _rGRAV=2300,_rJUMP=-500,_rCUT=-470,_rHOLD=.28,_rHOLDG=.18,_rPX=0;
 // one jump only. While the button is held (up to _rHOLD s) gravity is light, so a hold carries the cat much higher
-// (~155 units) than a quick tap (~60): let go and the rise is cut short.
+// (~155 units) than a quick tap (~70, v278: was ~40): let go and the rise is cut short.
 var _rV1=-_rJUMP-_rGRAV*_rHOLDG*_rHOLD,_rAPEX=-_rJUMP*_rHOLD-.5*_rGRAV*_rHOLDG*_rHOLD*_rHOLD+_rV1*_rV1/(2*_rGRAV),_rRISE=_rHOLD+_rV1/_rGRAV;
 var _rSPD0=270,_rSPDMAX=700,_rU_PER_M=30;
 var _rWALL=['#E8735A','#F2B45A','#7FB7BE','#C98BB9','#E9D3A6','#9CC77E'];
@@ -1546,7 +1546,7 @@ function _rRelease(){
 }
 function _rTryJump(){
   var p=_rP;
-  if(p.ground||p.coyote>0){p.vy=_rHeld?_rJUMP:_rCUT*1.3;p.hold=_rHeld?_rHOLD:0;p.ground=false;p.coyote=0;_rSfx('jump');_rSpawnParts(_rPX,p.y,5,'#FFF3D6',70,.25,true);return true;}
+  if(p.ground||p.coyote>0){p.vy=_rHeld?_rJUMP:_rCUT;p.hold=_rHeld?_rHOLD:0;p.ground=false;p.coyote=0;_rSfx('jump');_rSpawnParts(_rPX,p.y,5,'#FFF3D6',70,.25,true);return true;}
   return false;
 }
 
@@ -1683,6 +1683,9 @@ function _rSkyArt(){
 function _rDrawSilLayer(L,par,base,col){
   var c=_rctx,off=(_rScroll*par)%L.span;
   for(var pass=0;pass<2;pass++) for(var i=0;i<L.b.length;i++){var b=L.b[i],x=b.x-off+pass*L.span;if(x>_rW+30||x+b.w<-30)continue;_rSpr(c,b.n,x,base-b.h+2,b.w,b.h);}
+  // v278: a haze over the far town so it reads as background, never as something on the roofs
+  var hz=c.createLinearGradient(0,base-180,0,base);hz.addColorStop(0,'rgba(190,101,133,0)');hz.addColorStop(1,col);
+  c.globalAlpha=.55;c.fillStyle=hz;c.fillRect(-20,base-180,_rW+40,180);c.globalAlpha=1;
   c.fillStyle=col;c.fillRect(-20,base,_rW+40,_rH-base+30);
 }
 function _rDrawRoofArt(r){
@@ -1702,12 +1705,14 @@ function _rDrawRoofArt(r){
   var cw=26*(th/70)*1.4,n=Math.ceil((w+12)/th);
   for(var k=0;k<n;k++){var segW=Math.min(th,w+12-k*th);_rSprPart(c,'cap_'+A.cap,0,0,70*segW/th,26,x-6+k*th,y-2,segW,cw);}
   c.fillStyle='rgba(20,10,40,.25)';c.fillRect(x-6,y-2+cw,w+12,2);
-  for(var k=0;k<A.props.length;k++){var p=A.props[k],px=x+p.x;
-    var S=p.n==='fenceLow'?th*1.1:th*.95;_rSpr(c,'p_'+p.n,px,y+1-S,S,S);}
+  // v278: no fences/anemometers on the roof any more: players took them for things to jump over. Only chimneys stand on a roof.
   // chimneys (solid, the cat can land on them): the pack's chimney, cap kept, body stretched to the chimney's height
   for(var k=0;k<r.ch.length;k++){var h=r.ch[k],cx=x+h.x,ct=y-h.h;
     _rSprPart(c,'p_chimney',6,26,58,44,cx,ct+5,h.w,h.h-3);
     _rSprPart(c,'p_chimney',0,0,70,26,cx-4,ct-6,h.w+8,13);
+    // v278: brick-red with a dark outline so a chimney (the only thing to jump over) stands out from the grey-blue town behind
+    c.save();c.globalCompositeOperation='multiply';c.fillStyle='#E8775A';c.fillRect(cx,ct+5,h.w,h.h-3);c.fillStyle='#D2604A';c.fillRect(cx-4,ct-6,h.w+8,13);c.restore();
+    c.strokeStyle='#2A1838';c.lineWidth=2.5;c.lineJoin='round';c.strokeRect(cx,ct+6,h.w,h.h-5);c.strokeRect(cx-4,ct-6,h.w+8,12);
   }
 }
 var _rFISHC=['blue','orange','pink','green'];
@@ -1815,9 +1820,8 @@ function _rDrawRoof(r){
   c.fillStyle=dark;
   _rWob(c,[x-6+j[4],y,x+w*.5,y-j[5]*.6,x+w+6+j[5],y+j[4]*.6,x+w+6,y+11,x-6,y+11+j[5]*.6]);c.fill();c.stroke();
   c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=2;c.beginPath();c.moveTo(x-2,y+3.5);c.lineTo(x+w+2,y+3.5+j[4]*.4);c.stroke();c.strokeStyle=L;
-  for(var k=0;k<r.props.length;k++) _rDrawProp(c,L,x+r.props[k].x,y,r.props[k]);
-  // TV antenna
-  if(r.ant){var a=r.ant,ax=x+a.x;c.lineWidth=2.4;c.beginPath();c.moveTo(ax,y);c.lineTo(ax+2,y-a.h);c.moveTo(ax-12,y-a.h+10);c.lineTo(ax+16,y-a.h+6);c.moveTo(ax-7,y-a.h+20);c.lineTo(ax+11,y-a.h+17);c.stroke();c.lineWidth=3;}
+  // TV antenna: off since v278 (looked like an obstacle)
+  if(false&&r.ant){var a=r.ant,ax=x+a.x;c.lineWidth=2.4;c.beginPath();c.moveTo(ax,y);c.lineTo(ax+2,y-a.h);c.moveTo(ax-12,y-a.h+10);c.lineTo(ax+16,y-a.h+6);c.moveTo(ax-7,y-a.h+20);c.lineTo(ax+11,y-a.h+17);c.stroke();c.lineWidth=3;}
   // chimneys
   for(var k=0;k<r.ch.length;k++){var h=r.ch[k],cx=x+h.x,ct=y-h.h,cj=h.j;
     c.fillStyle='#C4553A';_rWob(c,[cx+cj[0],ct,cx+h.w+cj[1],ct,cx+h.w,y+2,cx,y+2]);c.fill();c.stroke();
