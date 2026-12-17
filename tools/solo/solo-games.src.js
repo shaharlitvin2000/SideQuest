@@ -733,7 +733,7 @@ window.closeDodgeGame=function(){
 var _twg={active:false};
 var _twc,_twctx,_twW,_twH,_twdpr;
 var _twS=1,_twVW=0,_twOX=0;
-var _twState,_twPlayer,_twPlats,_twParts,_twPopups,_twStars,_twClouds;
+var _twState,_twPlayer,_twPlats,_twParts,_twPopups,_twStars,_twClouds,_twGot=[];
 var _twNow=performance.now.bind(performance),_twRealT0=0,_twW0=0;   // anti-cheat: the real clock, kept before any console script can replace it
 var _twScore,_twBest=0,_twCamY,_twMaxY,_twGameTime,_twBounceY=0,_twCheat=false;
 var _twFrameId,_twLastT=0;
@@ -789,17 +789,19 @@ function _twSfx(type,comboN){
   }
   else if(type==='collect'){
     if(now-_twLastSfxT<.05) return;_twLastSfxT=now;
-    var note=_twArpNotes[Math.min((comboN||1)-1,_twArpNotes.length-1)];
-    var o1=ctx.createOscillator(),g1=ctx.createGain();
-    o1.type='sine';o1.frequency.setValueAtTime(note,now);o1.frequency.exponentialRampToValueAtTime(note*1.5,now+.08);
-    g1.gain.setValueAtTime(.35,now);g1.gain.exponentialRampToValueAtTime(.001,now+.14);
-    o1.connect(g1);g1.connect(out);o1.start(now);o1.stop(now+.15);
-    o1.onended=function(){_twCleanup([o1,g1]);};
-    var o2=ctx.createOscillator(),g2=ctx.createGain();
-    o2.type='triangle';o2.frequency.setValueAtTime(note*1.5,now+.015);o2.frequency.exponentialRampToValueAtTime(note*2,now+.08);
-    g2.gain.setValueAtTime(0,now);g2.gain.linearRampToValueAtTime(.18,now+.015);g2.gain.exponentialRampToValueAtTime(.001,now+.12);
-    o2.connect(g2);g2.connect(out);o2.start(now);o2.stop(now+.13);
-    o2.onended=function(){_twCleanup([o2,g2]);};
+    var note=_twArpNotes[Math.min((comboN||1)-1,_twArpNotes.length-1)]*2*(.99+Math.random()*.02);
+    [[1,.16,.09],[2.76,.07,.05],[5.4,.03,.03]].forEach(function(pt,ix){
+      var o=ctx.createOscillator(),g=ctx.createGain(),st=now+ix*.004;
+      o.type=ix?'sine':'triangle';o.frequency.setValueAtTime(note*pt[0],st);
+      g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(pt[1],st+.003);g.gain.exponentialRampToValueAtTime(.001,st+pt[2]+.04);
+      o.connect(g);g.connect(out);o.start(st);o.stop(st+pt[2]+.05);
+      o.onended=function(){_twCleanup([o,g]);};
+    });
+    var o3=ctx.createOscillator(),g3=ctx.createGain(),st3=now+.06;
+    o3.type='triangle';o3.frequency.setValueAtTime(note*1.5,st3);
+    g3.gain.setValueAtTime(0,st3);g3.gain.linearRampToValueAtTime(.07,st3+.004);g3.gain.exponentialRampToValueAtTime(.001,st3+.09);
+    o3.connect(g3);g3.connect(out);o3.start(st3);o3.stop(st3+.1);
+    o3.onended=function(){_twCleanup([o3,g3]);};
   }
   else if(type==='comboBreak'){
     var o=ctx.createOscillator(),g=ctx.createGain();
@@ -861,6 +863,46 @@ function _twInitStars(){
 }
 
 function _twShake(a){_twShakeD=Math.max(_twShakeD,a);}
+// Coin pickup (v281): the coin hops up and flips away, a few hand-inked strokes flick out, and the points appear on a
+// small crooked paper tag (Paper Arcade look). Purely cosmetic: Math.random only, nothing here touches the replay.
+function _twGotCoin(coin,pts,combo){
+  for(var i=0;i<_twGot.length;i++) if(_twGot[i].t<.72) _twGot[i].t=.72;   // older tag steps aside (fades) for the new one
+  var rays=[],n=4+(Math.random()*2|0),a0=Math.random()*6.28;
+  for(var i=0;i<n;i++) rays.push({a:a0+i*6.28/n+(Math.random()-.5)*.7,l:7+Math.random()*8,b:(Math.random()-.5)*4});
+  var q=[];for(var i=0;i<8;i++) q.push((Math.random()-.5)*3.2);
+  _twGot.push({x:coin.x,y:coin.y,r:coin.r,t:0,pts:pts,combo:combo,rot:(Math.random()<.5?-1:1)*(.06+Math.random()*.12),
+    rays:rays,q:q,dx:(coin.x<_twW/2?1:-1)*(16+Math.random()*10)});
+}
+function _twEase(t){t=Math.max(0,Math.min(1,t));return 1-(1-t)*(1-t)*(1-t);}
+function _twDrawGot(c,font){
+  var INK='#1D1A16';
+  for(var i=0;i<_twGot.length;i++){var g=_twGot[i],t=g.t,gx=g.x,gy=g.y-_twCamY;
+    // 1) the coin itself: quick hop up, fast flip, shrinks away
+    if(t<.3){var k=t/.3,hy=gy-_twEase(k)*26,sc=(k<.35?1+k*.7:1.25*(1-(k-.35)/.65))||0,fl=Math.abs(Math.cos(t*38));
+      if(sc>.05){
+        if(_twArt()&&_twAF.coin1){var nm=fl>.8?'coin1':fl>.55?'coin2':fl>.3?'coin3':'coin4',f=_twAF[nm],h=g.r*2.6*sc,w=h*f[2]/f[3];_twSpr(nm,gx-w/2,hy-h/2,w,h);}
+        else{c.save();c.translate(gx,hy);c.scale(Math.max(.2,fl)*sc,sc);c.fillStyle='#FFC531';c.strokeStyle=INK;c.lineWidth=2;
+          c.beginPath();for(var j=0;j<8;j++){var aa=j*.785,rr=g.r+1+g.q[j]*.4;c.lineTo(Math.cos(aa)*rr,Math.sin(aa)*rr);}c.closePath();c.fill();c.stroke();c.restore();}
+      }}
+    // 2) hand-inked flicks around where the coin was
+    if(t>.03&&t<.34){var k=(t-.03)/.31,out=_twEase(k),len=1-k;
+      c.strokeStyle=INK;c.lineCap='round';c.lineWidth=2.6;c.globalAlpha=k>.6?1-(k-.6)/.4:1;
+      for(var j=0;j<g.rays.length;j++){var r=g.rays[j],ca=Math.cos(r.a),sa=Math.sin(r.a),r0=g.r+3+out*9,r1=r0+r.l*len;
+        c.beginPath();c.moveTo(gx+ca*r0,gy-10+sa*r0);c.quadraticCurveTo(gx+ca*(r0+r1)/2-sa*r.b,gy-10+sa*(r0+r1)/2+ca*r.b,gx+ca*r1,gy-10+sa*r1);c.stroke();}}
+    // 3) crooked paper tag with the points
+    if(t>.07){var k=(t-.07)/.83,pop=k<.12?.6+k/.12*.55:k<.22?1.15-(k-.12)/.1*.15:1,al=k>.75?1-(k-.75)/.25:1,
+        ty=gy-34-_twEase(k)*24,tx=gx+g.dx*(.4+.6*_twEase(k)),txt='+'+g.pts;
+      c.save();c.globalAlpha=Math.max(0,al);c.translate(tx,ty);c.rotate(g.rot);c.scale(pop,pop);
+      c.font=font;var w=c.measureText(txt).width+14,h=22,q=g.q,
+        bg=g.combo>=3?'#FF5A36':g.combo==2?'#FFC531':'#FFF6DF';
+      var path=function(ox,oy){c.beginPath();c.moveTo(-w/2+q[0]+ox,-h/2+q[1]+oy);c.lineTo(w/2+q[2]+ox,-h/2+q[3]*.6+oy);c.lineTo(w/2+q[4]*.6+ox,h/2+q[5]+oy);c.lineTo(-w/2+q[6]*.6+ox,h/2+q[7]*.6+oy);c.closePath();};
+      c.fillStyle=INK;path(3,3);c.fill();
+      c.fillStyle=bg;path(0,0);c.fill();c.lineWidth=2.4;c.lineJoin='round';c.strokeStyle=INK;c.stroke();
+      c.fillStyle=INK;c.textAlign='center';c.textBaseline='middle';c.fillText(txt,0,1);
+      c.restore();}
+  }
+  c.globalAlpha=1;c.textBaseline='alphabetic';
+}
 function _twAddPopup(x,y,text,col){_twPopups.push({x:x,y:y,text:text,color:col,life:.8,maxLife:.8});}
 
 function _twSpawnParts(x,y,n,col,spr,life){
@@ -871,7 +913,7 @@ function _twInit(seed){
   var tk=seed!=null; if(!tk) seed=_soloSeed();
   _twRnd=_soloRng(seed);_twRec=_soloRec('tower',seed,tk);_twTick=0;_twAcc=0;_twRecDir=0;_twSimDir=0;
   _twPlayer={x:_twW/2,y:0,vx:0,vy:0,squash:0,squashT:0,onGround:false};
-  _twPlats=[];_twParts=[];_twPopups=[];_twCoins=[];_twCombo=0;_twComboT=0;
+  _twPlats=[];_twParts=[];_twPopups=[];_twGot=[];_twCoins=[];_twCombo=0;_twComboT=0;
   var startY=Math.round(_twH*0.45);
   _twScore=0;_twMaxY=startY-14;_twY0=_twMaxY-_twJUMP*_twJUMP/(2*_twGRAV)-1;   // the top of a bounce on the first platform = 0 m
   _twCamY=_twMaxY-_twH*0.65;_twGameTime=0;
@@ -1009,10 +1051,9 @@ function _twUpdate(dt){
         if(cd<18){
           coin.collected=true;_twCombo++;_twComboT=3;
           _twSfx('collect',_twCombo);
-          _twShake(1.5);_twSpawnParts(coin.x,coin.y,8,'#FFC94A',120,.3);
-          _twAddPopup(coin.x,coin.y,'+'+(_twCombo*5),'#FFE7A6');
+          _twGotCoin(coin,_twCombo*5,_twCombo);
           var ce=document.getElementById('tower-combo');
-          if(ce&&_twCombo>1){ce.textContent='x'+_twCombo;ce.style.opacity='1';}
+          if(ce&&_twCombo>1){ce.textContent='x'+_twCombo;ce.style.opacity='1';ce.classList.remove('pop');void ce.offsetWidth;ce.classList.add('pop');}
           _twCoins.splice(ci,1);
         }
       }
@@ -1023,6 +1064,7 @@ function _twUpdate(dt){
     }
   }
 
+  for(var i=_twGot.length-1;i>=0;i--){_twGot[i].t+=dt;if(_twGot[i].t>.9) _twGot.splice(i,1);}
   for(var i=_twPopups.length-1;i>=0;i--){var p=_twPopups[i];p.y-=40*dt;p.life-=dt;if(p.life<=0) _twPopups.splice(i,1);}
   for(var i=_twParts.length-1;i>=0;i--){var p=_twParts[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=400*dt;p.life-=dt;if(p.life<=0) _twParts.splice(i,1);}
 }
@@ -1202,6 +1244,7 @@ function _twDraw(){
     var sq=Math.max(.25,Math.abs(Math.cos(coin.pulse*.6))),cr=coin.r+1;
     c.fillStyle='#FFD23F';c.beginPath();c.ellipse(csx,csy,cr*sq,cr,0,0,Math.PI*2);c.fill();c.stroke();
     if(sq>.5){c.fillStyle='#FFF2B0';c.fillRect(csx-1.5*sq,csy-cr*.5,2.4*sq,cr);}}
+  if(_twGot.length){c.save();c.font='800 16px '+getComputedStyle(document.documentElement).getPropertyValue('--font');_twDrawGot(c,c.font);c.restore();}
   _twDrawPlayer();
   for(var i=0;i<_twParts.length;i++){var p=_twParts[i];c.globalAlpha=Math.max(0,p.life/p.maxLife);c.fillStyle=p.color;c.fillRect(p.x-p.size/2,p.y-_twCamY-p.size/2,p.size,p.size);}
   c.globalAlpha=1;

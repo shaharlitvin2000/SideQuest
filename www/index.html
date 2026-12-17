@@ -1061,6 +1061,9 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .tower-score{color:var(--ink);font-size:36px;font-weight:800;text-shadow:0 2px 12px rgba(0,0,0,.6);letter-spacing:-.5px;font-family:var(--font)}
 .tower-hud-best{color:var(--muted);font-size:14px;font-weight:600;margin-top:2px;opacity:.6;font-family:var(--font)}
 .tower-combo{color:var(--accent);font-size:18px;font-weight:700;margin-top:2px;opacity:0;transition:opacity .2s;font-family:var(--font)}
+#tower-combo{display:inline-block;margin-top:6px;padding:1px 9px 2px;color:#1D1A16;background:#FFC531;border:2.5px solid #1D1A16;border-radius:7px 12px 6px 10px;box-shadow:3px 3px 0 #1D1A16;transform:rotate(-5deg);font-weight:800}
+#tower-combo.pop{animation:twComboPop .32s ease-out}
+@keyframes twComboPop{0%{transform:rotate(-12deg) scale(1.35)}60%{transform:rotate(-3deg) scale(.94)}100%{transform:rotate(-5deg) scale(1)}}
 .tower-pause-btn{pointer-events:auto;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.08);border:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .tower-pause-btn:active{background:rgba(255,255,255,.15)}
 .tower-pause-btn svg{width:24px;height:24px}
@@ -11346,6 +11349,6 @@ window.addEventListener('keydown',function(e){
 
 
 </script>
-<script src="/solo-games.js?v=279"></script>
+<script src="/solo-games.js?v=281"></script>
 </body>
 </html>
