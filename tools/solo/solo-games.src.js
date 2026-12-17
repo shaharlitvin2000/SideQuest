@@ -111,13 +111,61 @@ function _soloTickets(g){
 function _soloTake(g){ var p=_soloTk[g],sd=p&&p.length?p.shift():null; _soloTickets(g); return sd; }
 function _soloFinish(rec,endTick,score,onBoard){
   if(_soloSim||!rec||!rec.tk||!(score>0)||score<=(_soloMine[rec.g]||0)) return;
-  var d=_soloPack(rec);d.end=endTick;d.claim=score;d.n=_soloNick();
-  try{ roomFn('soloSubmit')(d).then(function(r){
+  var d=_soloPack(rec);d.end=endTick;d.claim=score;d.n=_soloNick();d.at=Date.now();
+  _soloBoardShowMine(rec.g,score);   // show the new score on the board right away; the server's answer then replaces it
+  var pend=_soloPendGet().filter(function(x){return x.seed!==d.seed;});pend.push(d);_soloPendSet(pend);
+  _soloSend(d,onBoard);
+}
+// A run waits in localStorage until the server has answered it, so a run is not lost when the network drops or the
+// page is closed right after the run ends: it is sent again the next time that game opens (its seed is good for 12 h).
+var _soloSending={};
+function _soloPendGet(){ try{ var v=JSON.parse(localStorage.getItem('sq_soloPend')||'[]'); return Array.isArray(v)?v:[]; }catch(e){ return []; } }
+function _soloPendSet(a){ try{ a=a.filter(function(x){return x&&Date.now()-(x.at||0)<11*3600*1000;}).slice(-4); if(a.length) localStorage.setItem('sq_soloPend',JSON.stringify(a)); else localStorage.removeItem('sq_soloPend'); }catch(e){} }
+function _soloPendDrop(seed){ _soloPendSet(_soloPendGet().filter(function(x){return x.seed!==seed;})); }
+function _soloSend(d,onBoard){
+  if(_soloSending[d.seed]) return; _soloSending[d.seed]=1;
+  var p={};for(var k in d) if(k!=='at') p[k]=d[k];
+  try{ roomFn('soloSubmit')(p).then(function(r){
+    _soloSending[d.seed]=0;_soloPendDrop(d.seed);
     var x=r&&r.data;if(!x) return;
-    if(typeof x.best==='number') _soloMine[rec.g]=x.best;
-    _soloBoardLoad(rec.g);
+    if(typeof x.best==='number') _soloMine[d.g]=x.best;
+    _soloBoardLoad(d.g);
     if(onBoard) onBoard(x);
-  }).catch(function(e){ try{console.warn('[solo] submit failed',e&&e.message);}catch(_){} }); }catch(e){}
+  }).catch(function(e){
+    _soloSending[d.seed]=0;
+    var c=String(e&&e.code||'');   // the server said no: forget the run. Network trouble: keep it for the next try
+    if(/invalid-argument|failed-precondition|permission-denied|unauthenticated|not-found/.test(c)) _soloPendDrop(d.seed);
+    try{console.warn('[solo] submit failed',c,e&&e.message);}catch(_){}
+    _soloBoardLoad(d.g);
+  }); }catch(e){ _soloSending[d.seed]=0; }
+}
+function _soloResend(g){ if(_soloSim||!_soloUid()) return; _soloPendGet().forEach(function(x){ if(x.g===g) _soloSend(x); }); }
+// Play waits (at most a few seconds) for the server's seed, so a run started right after the game opens still counts.
+// Returns true when the run can start now; otherwise it calls again() once the seed is here (or the wait is over).
+var _soloWaitT={};
+function _soloReady(g,again){
+  if(_soloSim) return true;
+  var p=_soloTk[g];
+  if((p&&p.length)||!_soloUid()){ _soloWaitT[g]=0; return true; }
+  if(_soloWaitT[g]){ if(Date.now()-_soloWaitT[g]>4000){ _soloWaitT[g]=0; return true; } return false; }
+  _soloWaitT[g]=Date.now();_soloTickets(g);
+  (function poll(){ setTimeout(function(){
+    if(!_soloWaitT[g]) return;
+    if(!((_soloTk[g]||[]).length)&&Date.now()-_soloWaitT[g]<=4000){ poll(); return; }
+    var o=document.getElementById(g+'-overlay');
+    if(!o||!o.classList.contains('open')){ _soloWaitT[g]=0; return; }
+    again();
+  },100); })();
+  return false;
+}
+var _soloRows={};   // the last top 10 read from the server, per game
+function _soloBoardShowMine(g,score){
+  var uid=_soloUid();if(!uid) return;
+  var rows=(_soloRows[g]||[]).filter(function(r){return r.k!==uid;});
+  rows.push({k:uid,n:_soloNick()||'Player',s:score});
+  rows.sort(function(a,b){return b.s-a.s;});rows=rows.slice(0,10);
+  _soloBoardRender(document.getElementById(g+'-board'),g,rows,uid);
+  _soloBoardRender(document.getElementById(g+'-dboard'),g,rows,uid);
 }
 function _soloBoardLoad(g){
   if(_soloSim) return;
@@ -125,7 +173,7 @@ function _soloBoardLoad(g){
     var uid=_soloUid();
     firebase.database().ref('soloBoard/'+g).orderByChild('s').limitToLast(10).once('value').then(function(snap){
       var rows=[];snap.forEach(function(c){var v=c.val()||{};rows.push({k:c.key,n:String(v.n||''),s:+v.s||0});});
-      rows.sort(function(a,b){return b.s-a.s;});
+      rows.sort(function(a,b){return b.s-a.s;});_soloRows[g]=rows;
       if(uid){ var me=null;for(var i=0;i<rows.length;i++)if(rows[i].k===uid)me=rows[i]; if(me&&me.s>(_soloMine[g]||0))_soloMine[g]=me.s; }
       _soloBoardRender(document.getElementById(g+'-board'),g,rows,uid);
       _soloBoardRender(document.getElementById(g+'-dboard'),g,rows,uid);
@@ -626,6 +674,7 @@ document.addEventListener('visibilitychange',function(){ if(document.hidden) _dP
 
 function _dStartGame(){
   if(!_soloCanPlay()){ _soloTamper(); return; }
+  if(!_soloReady('dodge',_dStartGame)) return;
   _dEnsureAudio();
   _dInit(_soloTake('dodge'));_dState='playing';
   document.getElementById('dodge-overlay').classList.add('in-run');
@@ -688,7 +737,7 @@ window.openDodgeGame=function(){
   document.getElementById('dodge-settings-back').onclick=function(){document.getElementById('dodge-settings').style.display='none';if(_dSettingsFrom==='start') document.getElementById('dodge-start').style.display='flex';else document.getElementById('dodge-pause').style.display='flex';};
   var bestEl=document.getElementById('dodge-start-best');
   if(bestEl) bestEl.textContent=_dBest>0?_t('dodgeBest').replace('{n}',_dBest):'';
-  _dDrawStartBird();_soloBoardLoad('dodge');_soloTickets('dodge');
+  _dDrawStartBird();_soloBoardLoad('dodge');_soloTickets('dodge');_soloResend('dodge');
   _dState='menu';_dg.active=true;
   _dInit();_dLastT=performance.now();
   document.getElementById('dodge-hud').style.opacity='0';
@@ -1283,6 +1332,7 @@ document.addEventListener('visibilitychange',function(){ if(document.hidden) _tw
 
 function _twStartGame(){
   if(!_soloCanPlay()){ _soloTamper(); return; }
+  if(!_soloReady('tower',_twStartGame)) return;
   _twEnsureAudio();
   _twInit(_soloTake('tower'));_twState='playing';
   document.getElementById('tower-overlay').classList.add('in-run');
@@ -1374,7 +1424,7 @@ window.openTowerGame=function(){
   document.getElementById('tower-settings-back').onclick=function(){document.getElementById('tower-settings').style.display='none';if(_twSettingsFrom==='start') document.getElementById('tower-start').style.display='flex';else document.getElementById('tower-pause').style.display='flex';};
   var bestEl=document.getElementById('tower-start-best');
   if(bestEl) bestEl.textContent=_twBest>0?_t('towerBest').replace('{n}',_twBest):'';
-  _twDrawStartChar();_soloBoardLoad('tower');_soloTickets('tower');
+  _twDrawStartChar();_soloBoardLoad('tower');_soloTickets('tower');_soloResend('tower');
   _twState='menu';_twg.active=true;
   _twInit();_twLastT=performance.now();
   document.getElementById('tower-hud').style.opacity='0';
@@ -1986,6 +2036,7 @@ document.addEventListener('visibilitychange',function(){ if(document.hidden) _rP
 
 function _rStartGame(){
   if(!_soloCanPlay()){ _soloTamper(); return; }
+  if(!_soloReady('roof',_rStartGame)) return;
   _rEnsureAudio();
   _rInit(_soloTake('roof'));_rState='playing';
   document.getElementById('roof-overlay').classList.add('in-run');
@@ -2059,7 +2110,7 @@ window.openRoofGame=function(){
   var bestEl=document.getElementById('roof-start-best');
   if(bestEl) bestEl.textContent=_rBest>0?_t('roofBest').replace('{n}',_rBest):'';
   _rDrawStartChar();
-  _soloBoardLoad('roof');_soloTickets('roof');
+  _soloBoardLoad('roof');_soloTickets('roof');_soloResend('roof');
   _rState='menu';_rg.active=true;_rScroll=0;
   _rInit();_rLastT=performance.now();
   document.getElementById('roof-hud').style.opacity='0';
@@ -2457,6 +2508,7 @@ document.addEventListener('visibilitychange',function(){ if(document.hidden) _kP
 
 function _kStartGame(){
   if(!_soloCanPlay()){ _soloTamper(); return; }
+  if(!_soloReady('stack',_kStartGame)) return;
   _kEnsureAudio();
   _kInit(_soloTake('stack'));_kState='playing';
   document.getElementById('stack-overlay').classList.add('in-run');
@@ -2527,7 +2579,7 @@ window.openStackGame=function(){
   _kClouds=[];for(var i=0;i<14;i++)_kClouds.push({x:_kRnd(0,900),y:-200-i*_kRnd(170,260),w:_kRnd(90,200),j:_kJit(6),d:_kRnd(4,12)});
   _kStars=[];for(var i=0;i<34;i++)_kStars.push({x:Math.random(),y:Math.random()*.8,s:_kRnd(1.5,3.4),t:Math.random()*6});
   _kDrawStartChar();
-  _soloBoardLoad('stack');_soloTickets('stack');
+  _soloBoardLoad('stack');_soloTickets('stack');_soloResend('stack');
   _kState='menu';_kg.active=true;
   _kInit();_kCam=-_kVH*.86;_kLastT=performance.now();
   document.getElementById('stack-hud').style.opacity='0';

@@ -3910,7 +3910,7 @@ exports.soloSubmitImpl = soloSubmitImpl; // exposed for the test script
 exports.soloStart = functions.region('europe-west1').https.onCall(async (data, context) => {
   const uid = context.auth?.uid;
   if (!uid) throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
-  if (await checkActionRateLimit(uid, 'solo_start', 12)) {
+  if (await checkActionRateLimit(uid, 'solo_start', 30)) {
     throw new functions.https.HttpsError('resource-exhausted', 'Too many requests. Please wait a moment.');
   }
   return soloStartImpl(data, uid, Date.now());
