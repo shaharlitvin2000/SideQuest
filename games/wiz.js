@@ -17,7 +17,7 @@
 
 // -- tuning --
 var T = 40, GW = 16, GH = 16, MW = T * GW, MH = T * GH;
-var LEAD_MS = 2500, PICK_MS = 0, COUNT_MS = 3000, ROUND_GAP_MS = 3500, STALE_MS = 6000, VER = 2, MAX_PLAYERS = 8;
+var MAX_ROUNDS = 10, LEAD_MS = 2500, PICK_MS = 0, COUNT_MS = 3000, ROUND_GAP_MS = 3500, STALE_MS = 6000, VER = 2, MAX_PLAYERS = 8;
 var R = 14, SPEED = 175, HPMAX = 100;
 var BOLT = { speed: 520, life: 0.85, dmg: 18, cd: 0.5, r: 5 };
 var PICKUP = { first: 1, every: 2, life: 7, max: 70, r: 16 };   // about 3 on the floor at a time; each fades after 'life' s   // power orbs on the floor (seconds into the fight)
@@ -532,7 +532,7 @@ function start(o) {
     W[uid] = w; list.push(w); if (mine) me = w;
   }
   var lastCnt = -1, rounds = {}, deaths = {}, curN = -1, map = null, mapImg = null, mapK = 0, shots = [], zones = [], fx = [], sessionOver = false, stopped = false, endRes = null, startedAt = Date.now();
-  function roundStart(n) { if (n === 0) return t0 + LEAD_MS; var e = rounds[n - 1]; return e ? e.at + ROUND_GAP_MS : null; }
+  function roundStart(n) { if (n >= MAX_ROUNDS) return null; if (n === 0) return t0 + LEAD_MS; var e = rounds[n - 1]; return e ? e.at + ROUND_GAP_MS : null; }
   function roundOf(nw) { var n = 0; while (true) { var s = roundStart(n + 1); if (s === null || s > nw) return n; n++; } }
   function phase(n, nw) { var A = roundStart(n); if (nw < A + PICK_MS) return 'pick'; if (nw < A + PICK_MS + COUNT_MS) return 'count'; return rounds[n] ? 'over' : 'fight'; }
   function fightT(n, nw) { return (nw - (roundStart(n) + PICK_MS + COUNT_MS)) / 1000; }
@@ -816,8 +816,10 @@ function start(o) {
       var who = W[w];
       ann(!who ? S.draw : who === me ? S.youRound : S.roundWin.replace('{name}', who.name), true, ROUND_GAP_MS - 400);
       if (who) snd(who === me ? 'win' : 'go');
+      if (n >= MAX_ROUNDS - 1) setTimeout(function () { if (!stopped) finishSession(true); }, ROUND_GAP_MS - 300);   // the match is at most 10 rounds
       if (who) { var CF = ['#FF5A36', '#FFC531', '#3FC4A8', '#4C8DFF', '#FF7BA6', '#6B5BFF']; for (var ci = 0; ci < 70; ci++) { var rr2 = Math.random(); fx.push({ conf: true, x: who.rx, y: who.ry - 24, vx: (Math.random() - 0.5) * 420, vy: -160 - rr2 * 300, rot: rr2 * 6, vr: (Math.random() - 0.5) * 16, t: 0, life: 1.5 + rr2 * 0.7, col: CF[ci % CF.length], s: 3 + rr2 * 3 }); } }
     }
+    else if (n >= MAX_ROUNDS - 1) finishSession(true);
     renderBoard();
   }
 
@@ -987,7 +989,7 @@ function start(o) {
   var hintShown = false;
   function hud() {
     var nw = now(), ph = phase(curN, nw), A = roundStart(curN);
-    elRoundS.textContent = S.round.replace('{n}', curN + 1);
+    elRoundS.textContent = S.round.replace('{n}', (curN + 1) + '/' + MAX_ROUNDS);
     var tt = '';
     if (ph === 'pick') tt = String(Math.max(0, Math.ceil((A + PICK_MS - nw) / 1000)));
     else if (ph === 'fight') { var tl = Math.floor(ft()); tt = Math.floor(tl / 60) + ':' + ('0' + tl % 60).slice(-2); }
@@ -1146,11 +1148,11 @@ function start(o) {
       if (sr < hyp(MW, MH) / 2 + 10) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, MW, MH); ctx.clip(); ctx.fillStyle = 'rgba(29,26,22,.30)'; ctx.beginPath(); ctx.rect(0, 0, MW, MH); wArc(ctx, MW / 2, MH / 2, Math.max(1, sr)); ctx.fill('evenodd'); ctx.strokeStyle = '#FF5A36'; ctx.lineWidth = 3; ctx.setLineDash([14, 8]); ctx.lineDashOffset = -tnow * 40; ctx.beginPath(); wArc(ctx, MW / 2, MH / 2, Math.max(1, sr)); ctx.stroke(); ctx.restore(); }
     }
   }
-  function finishSession() {
+  function finishSession(full) {
     if (sessionOver) return; sessionOver = true; shots = [];
     var res = resolveLocal(); endRes = res;
     elEnd.querySelector('h2').textContent = me && res.winners.indexOf(me.uid) >= 0 ? S.youWon : S.results;
-    elEnd.querySelector('p').textContent = S.alone;
+    elEnd.querySelector('p').textContent = full ? S.round.replace('{n}', MAX_ROUNDS + '/' + MAX_ROUNDS) : S.alone;
     elEnd.querySelector('ol').innerHTML = res.ranking.map(function (x) {
       var w = W[x.uid], col = w ? COLORS[w.idx % COLORS.length] : '#888';
       return '<li class="' + (w === me ? 'me ' : '') + (x.left ? 'left' : '') + '"><em>' + x.rank + '</em><i style="background:' + col + '"></i><span dir="auto">' + esc(w === me ? S.you : x.name) + '</span>' + (res.winners.indexOf(x.uid) >= 0 ? '<u>' + esc(S.winner) + '</u>' : '') + '<b>' + x.score + ' ' + esc(S.wins) + '</b><small>\u2726' + x.kills + '</small></li>';

@@ -9928,7 +9928,7 @@ function bballWatch(g){
 // Lobby, status and result live in games/current like every room game. There is no server judge: every phone counts kills from the same death
 // records and round ends (e/<n>). Rounds go on until only one player is left in the match; then the host writes games/current/wizResult +
 // status 'finished'. Unranked: no points.
-var WIZ_MAX_PLAYERS=8, WIZ_V=278;
+var WIZ_MAX_PLAYERS=8, WIZ_V=280;
 var _wizStartP=null, _wizLoadP=null, _wiz=null, _wizLaunching=null, _wizDone=null, _wizStartBusy=false, _wizRetries=0, _wizFinBusy=null;
 function wizLoad(){
   if(_wizLoadP) return _wizLoadP;
@@ -10057,11 +10057,14 @@ function wizOverlay(run){
   el.innerHTML='<div id="wiz-mount"></div><button type="button" class="bball-exit wiz-exit" onclick="wizExitClick()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="dig-ov-end"><div class="dig-ov-btns"></div></div>';
   el.querySelector('.wiz-exit').setAttribute('aria-label',_t('wizLeave'));
   if(run.watch){ var wx=el.querySelector('.wiz-exit'); wx.className='watch-exit'; wx.insertAdjacentHTML('beforeend','<span></span>'); wx.querySelector('span').textContent=_t('watchExit'); wx.removeAttribute('aria-label'); }
-  document.body.appendChild(el); run.el=el;
+  document.body.appendChild(el); run.el=el; wizRotFree();
 }
 function wizExitClick(){ if(_wiz&&(_wiz.watch||_wiz.ended)){ wizBackToRoom(); return; } showConfirm({title:_t('wizLeaveQ'),confirmLabel:_t('wizLeave'),danger:true,onConfirm:wizBackToRoom}); }
+function wizRotFree(){ try{ screen.orientation.lock('any').catch(function(){}); }catch(e){} }   // Wizard Duel follows the phone: upright or sideways
+function wizRotBack(){ try{ screen.orientation.lock('portrait').catch(function(){}); }catch(e){} }   // the rest of the site stays upright, as before
 function wizDispose(run){
   if(!run) return;
+  wizRotBack();
   run.dead=true; clearTimeout(run.againT);
   try{ if(run.game) run.game.stop(); }catch(e){}   // before the end this writes my leave record
   try{ run.wn.close(); }catch(e){}
@@ -10072,7 +10075,7 @@ function wizTeardown(){ wizDispose(_wiz); _wizLaunching=null; _wizStartBusy=fals
 function wizRenderEnd(){
   var run=_wiz; if(!run||!run.el||!run.ended) return;
   var end=run.el.querySelector('.dig-ov-end'), btns=end.querySelector('.dig-ov-btns'), xb=run.el.querySelector('.wiz-exit,.watch-exit');
-  if(xb) xb.style.display='none';
+  if(xb) xb.style.display='none'; wizRotBack();
   btns.innerHTML=(_roomIsHost?'<button type="button" onclick="roomWizPlayAgain()">'+escHtml(_t('wizAgain'))+'</button>':'')
     +'<button type="button" class="'+(_roomIsHost?'sec':'')+'" onclick="wizBackToRoom()">'+escHtml(_t('roomGameBackToRoom'))+'</button>';
   end.classList.add('show');
