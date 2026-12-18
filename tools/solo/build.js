@@ -21,17 +21,10 @@ const out = JavaScriptObfuscator.obfuscate(src, {
   stringArrayThreshold: 1,
   stringArrayRotate: true,
   stringArrayShuffle: true,
-  stringArrayWrappersCount: 2,
-  stringArrayWrappersType: 'function',
+  stringArrayWrappersCount: 0,      // no wrappers, control-flow flattening, dead code or split strings (v286): they made every frame 2-4 times slower
   stringArrayIndexShift: true,
   stringArrayIndexesType: ['hexadecimal-number', 'hexadecimal-numeric-string'],
-  splitStrings: true,
-  splitStringsChunkLength: 6,
   numbersToExpressions: true,       // hides the physics limits (1400, -680, 420 ...)
-  controlFlowFlattening: true,
-  controlFlowFlatteningThreshold: 0.3,
-  deadCodeInjection: true,
-  deadCodeInjectionThreshold: 0.15,
   identifierNamesGenerator: 'hexadecimal',
   renameGlobals: false,             // window.openTowerGame etc. are called from index.html
   transformObjectKeys: true,
