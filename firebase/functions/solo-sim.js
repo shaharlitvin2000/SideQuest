@@ -145,16 +145,18 @@ function _soloResend(g){ if(_soloSim||!_soloUid()) return; _soloPendGet().forEac
 // Play waits (at most a few seconds) for the server's seed, so a run started right after the game opens still counts.
 // Returns true when the run can start now; otherwise it calls again() once the seed is here (or the wait is over).
 var _soloWaitT={};
+function _soloBtn(g,on){ var b=document.getElementById(g+'-btn-start'); if(b) b.classList.toggle('is-loading',!!on); }
 function _soloReady(g,again){
   if(_soloSim) return true;
   var p=_soloTk[g];
-  if((p&&p.length)||!_soloUid()){ _soloWaitT[g]=0; return true; }
-  if(_soloWaitT[g]){ if(Date.now()-_soloWaitT[g]>4000){ _soloWaitT[g]=0; return true; } return false; }
-  _soloWaitT[g]=Date.now();_soloTickets(g);
+  if((p&&p.length)||!_soloUid()){ _soloWaitT[g]=0; _soloBtn(g,false); return true; }
+  if(_soloWaitT[g]){ if(Date.now()-_soloWaitT[g]>2500){ _soloWaitT[g]=0; _soloBtn(g,false); return true; } return false; }
+  _soloWaitT[g]=Date.now();_soloTickets(g);_soloBtn(g,true);
   (function poll(){ setTimeout(function(){
     if(!_soloWaitT[g]) return;
-    if(!((_soloTk[g]||[]).length)&&Date.now()-_soloWaitT[g]<=4000){ poll(); return; }
+    if(!((_soloTk[g]||[]).length)&&Date.now()-_soloWaitT[g]<=2500){ poll(); return; }
     var o=document.getElementById(g+'-overlay');
+    _soloBtn(g,false);
     if(!o||!o.classList.contains('open')){ _soloWaitT[g]=0; return; }
     again();
   },100); })();

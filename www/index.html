@@ -1470,7 +1470,7 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 /* Secular One has no Cyrillic or Arabic: those titles use Rubik in its heaviest weight */
 :root:lang(ru),:root:lang(ar){--font-display:"Rubik",system-ui,sans-serif;--fw-display:800}
 /* covers: one picture per game, the same everywhere the game appears */
-.gsq--dig{--cover:url(/previews/cover-dig.jpg);--cbg:#B9773F}.gsq--draw{--cover:url(/previews/cover-draw.jpg);--cbg:#FFD23F}
+.gsq--dig{--cover:url(/previews/cover-dig.jpg?v=285);--cbg:#B9773F}.gsq--draw{--cover:url(/previews/cover-draw.jpg);--cbg:#FFD23F}
 .gsq--memory{--cover:url(/previews/cover-memory.jpg);--cbg:#3FC4A8}.gsq--wyr{--cover:url(/previews/cover-wyr.jpg);--cbg:#FF6B4A}
 .gsq--nhie{--cover:url(/previews/cover-nhie.jpg);--cbg:#8BD450}.gsq--ttal{--cover:url(/previews/cover-ttal.jpg);--cbg:#4C8DFF}
 .gsq--rps{--cover:url(/previews/cover-rps.jpg);--cbg:#FF8A3D}.gsq--bball{--cover:url(/previews/cover-bball.jpg);--cbg:#5BB3F0}
@@ -2936,6 +2936,20 @@ button.ttal-stmt:not([disabled]):active{transform:translateY(3px);box-shadow:var
 .rooms-recent-empty{padding:18px;border:var(--stroke) dashed var(--ink);border-radius:var(--r);background:var(--cream);color:var(--ink);font-size:15px;font-weight:600;text-align:center;line-height:1.4}
 .rooms-recent-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;margin-bottom:8px;border:var(--stroke) solid var(--ink);border-radius:var(--r);background:var(--cream);box-shadow:var(--sh-btn)}
 .rr-code{font-family:var(--font-display);font-weight:var(--fw-display);font-size:22px;letter-spacing:.08em;color:var(--ink)}
+/* ---- cleaner: the active tab is one yellow pill behind icon + name; no doodle wallpaper, fewer extras ---- */
+#p-landing:has(#home-panel-play.active){background:var(--page)!important}
+#home-games-count{display:none!important}
+.home-nav-btn.active svg{background:none!important;border-color:transparent!important}
+.home-nav-btn{border-radius:999px!important;border:var(--stroke) solid transparent!important;transition:background-color var(--t-fast)}
+.home-nav-btn.active{background:var(--yellow)!important;border-color:var(--ink)!important}
+.home-nav-btn svg{padding:3px 8px!important}
+@media (max-width:899px){.home-nav{padding-inline:6px}.home-nav-btn{padding:2px 6px!important;margin:6px 4px!important}}
+.home-card,.gsq-sq,.home-feat{box-shadow:0 3px 0 var(--ink)!important}
+.home-nav-btn svg{flex:none!important;width:26px!important;height:26px!important;min-width:26px;padding:0 8px!important}
+@media (max-width:899px){.home-nav-btn{min-width:76px;padding:4px 10px!important}}
+@media (max-width:899px){.home-nav{height:calc(78px + env(safe-area-inset-bottom,0px))!important;align-items:center}.home-nav-btn{margin:0 2px!important;padding:3px 10px!important;min-height:0!important;height:62px;justify-content:center;gap:0!important;line-height:1.1}}
+
+.home-nav-btn{cursor:pointer;touch-action:manipulation}.home-nav-btn>*{pointer-events:none}
 </style>
 </head>
 <body>
@@ -12815,6 +12829,6 @@ window.addEventListener('keydown',function(e){
 
 
 </script>
-<script src="/solo-games.js?v=284"></script>
+<script src="/solo-games.js?v=285"></script>
 </body>
 </html>

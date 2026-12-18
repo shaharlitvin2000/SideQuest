@@ -719,3 +719,16 @@ button.ttal-stmt:not([disabled]):active{transform:translateY(3px);box-shadow:var
 .rps-win-card{background:var(--yellow)!important;border:var(--stroke) solid var(--ink)!important;border-radius:var(--r);box-shadow:var(--sh-btn);padding:18px;text-align:center}
 .rps-win-card .rps-win-name{color:var(--ink)!important;font-family:var(--font-display);font-size:30px}
 .rps-win-card .rps-win-sub{color:var(--ink)!important;font-size:16px;font-weight:700}
+/* ---- cleaner: the active tab is one yellow pill behind icon + name; no doodle wallpaper, fewer extras ---- */
+#p-landing:has(#home-panel-play.active){background:var(--page)!important}
+#home-games-count{display:none!important}
+.home-nav-btn.active svg{background:none!important;border-color:transparent!important}
+.home-nav-btn{border-radius:999px!important;border:var(--stroke) solid transparent!important;transition:background-color var(--t-fast)}
+.home-nav-btn.active{background:var(--yellow)!important;border-color:var(--ink)!important}
+.home-nav-btn svg{padding:3px 8px!important}
+@media (max-width:899px){.home-nav{padding-inline:6px}.home-nav-btn{padding:2px 6px!important;margin:6px 4px!important}}
+.home-card,.gsq-sq,.home-feat{box-shadow:0 3px 0 var(--ink)!important}
+.home-nav-btn svg{flex:none!important;width:26px!important;height:26px!important;min-width:26px;padding:0 8px!important}
+@media (max-width:899px){.home-nav-btn{min-width:76px;padding:4px 10px!important}}
+@media (max-width:899px){.home-nav{height:calc(78px + env(safe-area-inset-bottom,0px))!important;align-items:center}.home-nav-btn{margin:0 2px!important;padding:3px 10px!important;min-height:0!important;height:62px;justify-content:center;gap:0!important;line-height:1.1}}
+.home-nav-btn{cursor:pointer;touch-action:manipulation}.home-nav-btn>*{pointer-events:none}
