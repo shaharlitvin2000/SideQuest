@@ -2057,19 +2057,52 @@ function _rDrawFish(f){
   c.fillStyle=L;c.fillRect(3,-3,2.6,2.6);
   c.restore();
 }
+// one leg: hip -> knee -> paw. bend: which way the knee points (1 forward, -1 back); far legs are a shade darker
+var _rFarC='',_rFarOf='';
+function _rFarCol(col){   // the same fur, 30% darker
+  if(col!==_rFarOf){_rFarOf=col;var n=/^#[0-9a-f]{6}$/i.test(col)?parseInt(col.slice(1),16):-1;
+    _rFarC=n<0?col:'rgb('+Math.round((n>>16)*.7+13)+','+Math.round((n>>8&255)*.7+6)+','+Math.round((n&255)*.7+15)+')';}
+  return _rFarC;
+}
+function _rLeg(c,hx,hy,fx,fy,bend,col){
+  var dx=fx-hx,dy=fy-hy,d=Math.sqrt(dx*dx+dy*dy),l=7.4,m=Math.min(d,l*1.98);
+  if(d>m){fx=hx+dx*m/d;fy=hy+dy*m/d;dx=fx-hx;dy=fy-hy;d=m;}
+  var h=Math.sqrt(Math.max(0,l*l-d*d/4)),kx=hx+dx/2+(d?dy/d:0)*h*bend,ky=hy+dy/2-(d?dx/d:0)*h*bend;
+  for(var k=0;k<2;k++){
+    c.strokeStyle=c.fillStyle=k?col:_FL;c.lineWidth=k?3.6:7.4;
+    c.beginPath();c.moveTo(hx,hy);c.quadraticCurveTo(kx,ky,fx,fy-2.2);c.stroke();
+    var g=k?0:1.9;   // the paw: flat under, rounder at the toes
+    c.beginPath();c.moveTo(fx-2.6-g,fy+g*.6);c.lineTo(fx-2.2-g,fy-3.4-g);c.quadraticCurveTo(fx+4.6+g,fy-4.4-g,fx+5+g,fy-.6);c.lineTo(fx+4.4+g*.8,fy+g*.6);c.closePath();c.fill();
+  }
+}
+// where a paw is in the run: half the cycle it stands and is carried back, half it lifts and swings forward
+function _rPaw(t){
+  t-=Math.floor(t);if(t<.5) return [8.5-34*t,0];
+  var u=(t-.5)*2,e=u*u*(3-2*u);return [-8.5+17*e,-7.5*Math.sin(Math.PI*Math.pow(u,.8))];
+}
+var _rAirK=0;   // 0 running .. 1 in the air (drawing only)
 function _rDrawCat(){
   var c=_rctx,L=_FL,p=_rP;if(!p) return;
-  var x=_rPX,y=p.y,bob=p.ground?Math.abs(Math.sin(p.run))*-2.5:0;
-  c.save();c.translate(x,y+bob);
-  if(p.dead)c.rotate(p.spin);else c.rotate(p.tilt*Math.PI/180);
-  // tail behind the cat, swinging with the run
-  var sw=Math.sin(p.run*.5)*5;
-  c.lineCap='round';c.strokeStyle=L;c.lineWidth=7;c.beginPath();c.moveTo(-12,-10);c.quadraticCurveTo(-26,-14+sw,-25,-30+sw);c.stroke();
-  c.strokeStyle=(_skinCur().cat);c.lineWidth=3.6;c.beginPath();c.moveTo(-12,-10);c.quadraticCurveTo(-26,-14+sw,-25,-30+sw);c.stroke();
-  // running feet
-  if(p.ground&&!p.dead){var f=Math.sin(p.run*2)*4;c.fillStyle=L;c.fillRect(-9+f,-2,6,3);c.fillRect(3-f,-2,6,3);}
-  var sq=p.land>0?1+p.land*2:1;
-  _flatCat(c,{x:0,y:-17*1.25/sq,sx:1.25*sq,sy:1.25/sq,eye:1,mood:p.dead?'down':(!p.ground&&p.vy<0?'up':(!p.ground?'down':'idle'))});
+  var col=_skinCur().cat,ph=p.run*1.5/(Math.PI*2),air=!p.ground||p.dead;
+  _rAirK+=((air?1:0)-_rAirK)*.35;
+  var k=_rAirK,v=Math.max(-1,Math.min(1,p.vy/420)),sq=p.land>0?1+p.land*2:1;
+  var bob=(1-k)*Math.cos(ph*Math.PI*4)*1.3,lift=5-(sq-1)*14+bob,hip=-9.5-lift+bob*.4;
+  c.save();c.translate(_rPX,p.y-1);
+  if(p.dead)c.rotate(p.spin);else c.rotate(p.tilt*Math.PI/180+(1-k)*Math.sin(ph*Math.PI*4)*.025);
+  c.lineCap='round';c.lineJoin='round';
+  // tail behind the cat: swings against the legs, trails down on the way up and flies up on the way down
+  var sw=(1-k)*Math.sin(ph*Math.PI*2+2.4)*5-k*v*9;
+  c.strokeStyle=L;c.lineWidth=7;c.beginPath();c.moveTo(-12,-10-lift);c.quadraticCurveTo(-26,-14-lift+sw*.4,-26,-28-lift+sw);c.stroke();
+  c.strokeStyle=col;c.lineWidth=3.6;c.beginPath();c.moveTo(-12,-10-lift);c.quadraticCurveTo(-26,-14-lift+sw*.4,-26,-28-lift+sw);c.stroke();
+  // legs: [hip x, phase, front leg, far side]; the far pair first, then the near pair, the body covers the hips
+  var legs=[[-6,.56,0,1],[10,.06,1,1],[-9,0,0,0],[7,.5,1,0]];
+  for(var i=0;i<4;i++){
+    var q=legs[i],s=_rPaw(ph+q[1]),fx=q[0]+s[0],fy=s[1],up=Math.max(0,-v),dn=Math.max(0,v),o=q[3]?2:0;
+    // in the air: going up the back legs trail and the front ones tuck, going down all four reach for the roof
+    var ax=q[2]?q[0]+7+dn*2-o:q[0]-7*up-1+dn*2+o,ay=q[2]?-9*up-4*(1-up)+dn*3-o:-2-3*(1-up)+dn*2-o;
+    _rLeg(c,q[0],hip,fx+(ax-fx)*k,fy+(ay-fy)*k,q[2]?1:-1,q[3]?_rFarCol(col):col);
+  }
+  _flatCat(c,{x:0,y:-17*1.25/sq-lift,sx:1.25*sq,sy:1.25/sq,eye:1,feet:false,mood:p.dead?'down':(!p.ground&&p.vy<0?'up':(!p.ground?'down':'idle'))});
   c.restore();
 }
 function _rDraw(){

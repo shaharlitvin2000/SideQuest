@@ -5431,7 +5431,7 @@ function _flatCat(c,o){
   c.save();c.translate(o.x||0,o.y||0);if(o.tilt)c.rotate(o.tilt*Math.PI/180);c.scale(o.sx||1,o.sy||1);
   c.lineJoin='round';c.lineCap='round';c.lineWidth=2.4;c.strokeStyle=L;
   var fy=mood==='up'?9.5:11;
-  c.fillStyle=L;c.beginPath();c.roundRect(-8,fy,6,4.5,2);c.roundRect(2,fy,6,4.5,2);c.fill();
+  if(o.feet!==false){c.fillStyle=L;c.beginPath();c.roundRect(-8,fy,6,4.5,2);c.roundRect(2,fy,6,4.5,2);c.fill();}
   c.fillStyle=K.cat;c.beginPath();
   c.moveTo(-13,6);c.lineTo(-13,-7);c.lineTo(-11.5,-20);c.lineTo(-4,-12.5);c.lineTo(4,-12.5);c.lineTo(11.5,-20);c.lineTo(13,-7);c.lineTo(13,6);
   c.quadraticCurveTo(13,12.5,7,12.5);c.lineTo(-7,12.5);c.quadraticCurveTo(-13,12.5,-13,6);c.closePath();c.fill();c.stroke();
@@ -12829,6 +12829,6 @@ window.addEventListener('keydown',function(e){
 
 
 </script>
-<script src="/solo-games.js?v=286"></script>
+<script src="/solo-games.js?v=287"></script>
 </body>
 </html>
