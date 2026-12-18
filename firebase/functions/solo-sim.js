@@ -806,7 +806,10 @@ var _twPLAT_GAP_MIN=70,_twPLAT_GAP_MAX=115;
 // reach is worked out for that worst case, then scaled down so a jump never needs a perfect input.
 var _twGAP_CAP=135,_twREACH_SAFE=.8,_twLastPlat=null;
 var _twGenY=0;
-var _twPX_PER_M=50,_twY0=0;
+var _twPX_PER_M=50,_twY0=0,_twLandY=0;   // _twY0: the first platform = 0 m; _twLandY: the highest platform landed on
+// After a fall the camera goes down with the player, so the platforms below can be seen and landed on. The run ends _twFall px
+// below the highest point reached (on a normal phone: about three platforms under the last one).
+var _twBACK=1.5,_twFALL_MIN=560,_twFall=560,_twTopY=0;
 var _twRnd=Math.random,_twRec=null,_twTick=0,_twAcc=0,_twRecDir=0,_twSimDir=0;   // seeded course generator, the run's record, steps played
 
 function _twPick(arr){return arr[Math.floor(Math.random()*arr.length)];}
@@ -969,7 +972,7 @@ function _twInit(seed){
   _twPlayer={x:_twW/2,y:0,vx:0,vy:0,squash:0,squashT:0,onGround:false};
   _twPlats=[];_twParts=[];_twPopups=[];_twGot=[];_twCoins=[];_twCombo=0;_twComboT=0;
   var startY=Math.round(_twH*0.45);
-  _twScore=0;_twMaxY=startY-14;_twY0=_twMaxY-_twJUMP*_twJUMP/(2*_twGRAV)-1;   // the top of a bounce on the first platform = 0 m
+  _twScore=0;_twMaxY=startY-14;_twTopY=_twMaxY;_twY0=startY;_twLandY=startY;
   _twCamY=_twMaxY-_twH*0.65;_twGameTime=0;
   _twMoveDir=0;_twKeysDown={};_twTouchId=null;
   _twShakeX=0;_twShakeY=0;_twShakeD=0;
@@ -1053,7 +1056,9 @@ function _twUpdate(dt){
         var platX=p.type==='moving'?p.x+_soloSin(_twGameTime*(p.spd||2)+p.phase)*60:p.x;
         if(px2>platX&&px1<platX+p.w&&py>=p.y&&py-_twPlayer.vy*dt<=p.y+8){
           _twPlayer.y=p.y-pb;
-          _twPlayer.vy=_twJUMP;_twBounceY=_twPlayer.y;
+          _twPlayer.vy=_twJUMP;
+          if(_twPlayer.y>_twBounceY+1) _twTopY=_twPlayer.y-165;   // landed lower: the camera settles around this platform
+          _twBounceY=_twPlayer.y;if(p.y<_twLandY) _twLandY=p.y;
           _twPlayer.squash=1;_twPlayer.squashT=.15;
           _twSfx('jump');
           _twSpawnParts(_twPlayer.x,p.y,5,'#FFFFFF',70,.22);
@@ -1067,10 +1072,11 @@ function _twUpdate(dt){
 
     for(var i=_twPlats.length-1;i>=0;i--){
       var p=_twPlats[i];
+      if(p.dead&&p.backT>0){p.backT-=dt;if(p.backT<=0){p.dead=false;p.deadT=undefined;p.bornT=_twGameTime;}}   // a broken platform grows back: without it the gap is higher than a jump and a player who fell could not climb again
       if(p.type==='crumble'&&p.crumbleT>0){
         p.crumbleT-=dt;
         if(p.crumbleT<=0){
-          p.dead=true;p.deadT=_twGameTime;   // deadT: drawing only (the falling pieces)
+          p.dead=true;p.backT=_twBACK;p.deadT=_twGameTime;   // deadT: drawing only (the falling pieces)
           _twSfx('crumble');
           var cx=p.x+p.w/2;
           _twSpawnParts(cx,p.y,12,'#6a5a4e',120,.4);
@@ -1081,16 +1087,19 @@ function _twUpdate(dt){
 
     // Anti-cheat ("flying"): a jump can never rise faster than the jump speed or higher than its arc above the last
     // platform (680^2 / (2*1400) = 165px). Anything past that was changed from outside the game, so the run ends at once and never sets a best.
-    if(!_soloSim&&(_twPlayer.vy<-681||_twPlayer.y<_twBounceY-190||_twGRAV!==1400||_twJUMP!==-680||dt>.0501||_twGameTime>(_twNow()-_twRealT0)/1000+1||_soloAhead(_twGameTime,_twW0))){_twCheat=true;_twDie();_soloTamper();return;}
+    if(!_soloSim&&(_twPlayer.vy<-681||_twPlayer.y<_twBounceY-190||_twGRAV!==1400||_twJUMP!==-680||_twFALL_MIN!==560||_twBACK!==1.5||dt>.0501||_twGameTime>(_twNow()-_twRealT0)/1000+1||_soloAhead(_twGameTime,_twW0))){_twCheat=true;_twDie();_soloTamper();return;}
     if(_twPlayer.y<_twMaxY) _twMaxY=_twPlayer.y;
-    var targetCam=_twMaxY-_twH*.65;
-    if(targetCam<_twCamY) _twCamY+=(targetCam-_twCamY)*5*dt;
-    _twScore=Math.max(0,Math.floor((_twY0-_twMaxY)/_twPX_PER_M));   // metres climbed from where the run started
+    if(_twPlayer.y<_twTopY) _twTopY=_twPlayer.y;
+    _twFall=Math.max(_twFALL_MIN,_twH*.35+30);
+    var lowCam=_twMaxY+_twFall-30-_twH,falling=_twPlayer.y>_twBounceY+6;   // lowCam: the last platform you can land on is at the bottom of the screen
+    var targetCam=Math.min(lowCam,falling?Math.max(_twTopY-_twH*.65,_twPlayer.y-_twH*.4):_twTopY-_twH*.65);
+    _twCamY+=(targetCam-_twCamY)*(falling?9:5)*dt;
+    _twScore=Math.max(0,Math.floor((_twY0-_twLandY)/_twPX_PER_M));   // metres from the first platform to the highest one landed on
     document.getElementById('tower-score').textContent=_twScore+'m';
 
     _twGenPlatforms(_twCamY-_twH);
     for(var i=_twPlats.length-1;i>=0;i--){
-      if(_twPlats[i].y>_twCamY+_twH+200) _twPlats.splice(i,1);
+      if(_twPlats[i].y>_twMaxY+_twFall+20) _twPlats.splice(i,1);
     }
 
 
@@ -1113,7 +1122,7 @@ function _twUpdate(dt){
       }
     }
 
-    if(_twPlayer.y>_twCamY+_twH+30){
+    if(_twPlayer.y>_twMaxY+_twFall){
       _twDie();
     }
   }
@@ -1284,13 +1293,13 @@ function _twDraw(){
     c.fillStyle=L;c.fillRect(_twOX-2,0,2,_twH);c.fillRect(_twOX+_twW,0,2,_twH);}
   c.translate(_twOX,0);
   var mStep=100*_twPX_PER_M;
-  var startM=Math.floor((_twCamY-_twH)/mStep)*mStep;
+  var startM=_twY0+Math.floor((_twCamY-_twH-_twY0)/mStep)*mStep;   // the lines count from the first platform, like the score
   c.font='800 12px '+getComputedStyle(document.documentElement).getPropertyValue('--font');c.textAlign='right';
-  for(var my=startM;my<_twCamY+_twH;my+=mStep){var sy2=my-_twCamY;if(sy2<0||sy2>_twH) continue;var meters=Math.floor(-my/_twPX_PER_M);if(meters<=0) continue;
+  for(var my=startM;my<_twCamY+_twH;my+=mStep){var sy2=my-_twCamY;if(sy2<0||sy2>_twH) continue;var meters=Math.round((_twY0-my)/_twPX_PER_M);if(meters<=0) continue;
     c.globalAlpha=.35;c.strokeStyle='#fff';c.lineWidth=2;c.setLineDash([6,8]);c.beginPath();c.moveTo(0,sy2);c.lineTo(_twW,sy2);c.stroke();c.setLineDash([]);
     c.globalAlpha=.8;c.fillStyle='#fff';c.fillText(meters+'m',_twW-8,sy2-6);}
   c.globalAlpha=1;
-  for(var i=0;i<_twPlats.length;i++){var py=_twPlats[i].y-_twCamY;if(py>-30&&py<_twH+30){if(art)_twDrawPlatformArt(_twPlats[i]);else _twDrawPlatform(_twPlats[i]);}}
+  for(var i=0;i<_twPlats.length;i++){var py=_twPlats[i].y-_twCamY;if(py>-30&&py<_twH+30){var bt=_twPlats[i].bornT;c.globalAlpha=bt===undefined?1:Math.min(1,.2+(_twGameTime-bt)*3);if(art)_twDrawPlatformArt(_twPlats[i]);else _twDrawPlatform(_twPlats[i]);c.globalAlpha=1;}}
   c.lineWidth=2;c.strokeStyle=L;
   for(var ci=0;ci<_twCoins.length;ci++){var coin=_twCoins[ci];if(coin.collected) continue;
     var csx=coin.x,csy=coin.y-_twCamY;if(csy<-20||csy>_twH+20) continue;
@@ -2152,7 +2161,7 @@ window.closeRoofGame=function(){
 };
 })();
 
-// ══════════ BOX STACK (drop boxes into a tower; every box is a little smaller than the last) ══════════
+// ══════════ BOX STACK (drop boxes into a tower; every box is a little smaller than the last, unless the last drop was perfect) ══════════
 (function(){
 var _kg={active:false};
 var _kc,_kctx,_kdpr,_kS=1,_kVW=400,_kVH=700,_kOX=0;
@@ -2164,6 +2173,8 @@ var _kAudioCtx=null,_kOutG=null,_kSfxOn=true,_kSettingsFrom='start';
 var _kRec=null,_kTick=0,_kAcc=0;   // the run's record and steps played (see VERIFIED RUNS)
 // world: 400 units wide, the ground's top at y=0, the tower grows upward (negative y)
 var _kWW=400,_kG=2400,_kW0B=118,_kSHR=.985,_kWMIN=22,_kDROP=150,_kSPD0=140,_kSPDMAX=430,_kAIMSHR=.08,_kAIMMIN=.7,_kWAIT=.3;
+// a perfect drop makes the next box bigger (x _kGROW), up to a limit: full size for _kFULL boxes, then a little lower with every box, so every run ends
+var _kGROW=1.1,_kFULL=40,_kCAPSHR=.986,_kNxt=118,_kCap=118,_kGrew=false;
 var _kCOL=['#D9A86C','#C8925A','#E2B77E','#CF9F68','#B98450'];
 var _kSTAMP=['fish','up','cup','paw','fish','none','up','paw'];
 
@@ -2209,16 +2220,21 @@ function _kResize(){
 // rebuilt from its seed. Looks (box stamps, clouds, particles) use Math.random and never touch it.
 var _kR=Math.random;
 function _kTop(){return _kBox[_kBox.length-1];}
-function _kSize(n){var w=_kW0B;for(var i=0;i<n;i++)w*=_kSHR;return Math.max(_kWMIN,w);}
+function _kNextSize(perf){   // the size of the next box
+  if(_kN>_kFULL) _kCap*=_kCAPSHR;
+  var w=_kNxt*_kSHR;if(perf) w=Math.max(w,Math.min(_kCap,_kNxt*_kGROW));
+  w=Math.max(_kWMIN,w);_kGrew=w-_kNxt>=1.5;_kNxt=w;
+}
 function _kLook(b){   // a cardboard box drawn by hand: corners a little off, a tape strip, a stamp on the side
   b.col=_kPick(_kCOL);b.j=_kJit(10);b.st=_kPick(_kSTAMP);b.tp=_kRnd(-.12,.12);b.fl=Math.random()<.5;return b;
 }
 function _kSpawn(){
-  var n=_kN,w=_kSize(n),top=_kTop(),fromL=_kR()<.5;
+  var n=_kN,w=_kNxt,top=_kTop(),fromL=_kR()<.5;
   _kWind=(_kR()*2-1)*(3+Math.min(n,40)*.12);   // a light breeze: moves a falling box a few units at most
   _kM={w0:w,w:w,h:Math.max(19,w*.72),x:fromL?w/2+6:_kWW-w/2-6,dir:fromL?1:-1,spd:Math.min(_kSPDMAX,_kSPD0+n*4.5),aim:0,vy:0,y:0};
   _kM.y=top.y-_kDROP-_kM.h;
   _kLook(_kM);_kPh='aim';
+  if(_kGrew&&!_soloSim) _kM.gr=.8;   // looks only: the box pops and shows a green +
 }
 function _kInit(seed){
   var tk=seed!=null; if(!tk) seed=_soloSeed();
@@ -2226,6 +2242,7 @@ function _kInit(seed){
   _kR=_soloRng(seed>>>0);
   _kBox=[_kLook({x:_kWW/2,w:170,h:24,y:-24,base:true})];_kFallG=[];_kParts=[];_kPopups=[];
   _kN=0;_kScore=0;_kStreak=0;_kPerfN=0;_kGameTime=0;_kWait=0;_kCheat=false;_kWhy='';
+  _kNxt=_kW0B;_kCap=_kW0B;_kGrew=false;
   _kSpawn();
   _kCatJ=null;_kRealT0=_kNow();_kW0=_soloWT;_soloWStale=false;
   _kShakeD=0;_kShakeX=0;_kShakeY=0;
@@ -2256,7 +2273,7 @@ function _kLand(){
   m.y=top.y-m.h;
   var nb={x:m.x,w:m.w,h:m.h,y:m.y,col:m.col,j:m.j,st:m.st,tp:m.tp,fl:m.fl,sq:.18};
   _kBox.push(nb);   // boxes are taped together: a box that lands with its middle over the top box always stays (no tower collapse)
-  _kN++;
+  _kN++;_kNextSize(perf);
   var pts=1+(perf?Math.min(_kStreak,5):0);_kScore+=pts;
   _kSfx(perf?'perfect':'land',_kStreak);_kShake(perf?2:1.2);
   _kSpawnParts(m.x-m.w/2,top.y,4,'#F3E2C2',60,.3,true);_kSpawnParts(m.x+m.w/2,top.y,4,'#F3E2C2',60,.3,true);
@@ -2291,12 +2308,13 @@ function _kUpdate(dt){
     if(_kState==='playing'){
       // Anti-cheat: the game's numbers can't change, a frame can't be longer than 50 ms, and the run can never be ahead
       // of the real clock or score more than its time allows. Past that the game was changed from outside: the run ends.
-      if(!_soloSim&&(_kG!==2400||_kSHR!==.985||_kWMIN!==22||_kAIMSHR!==.08||_kDROP!==150||dt>.0501||_kGameTime>(_kNow()-_kRealT0)/1000+1||_soloAhead(_kGameTime,_kW0)||_kImpossible())){_kCheat=true;_kDie('miss',null);_soloTamper();return;}
+      if(!_soloSim&&(_kG!==2400||_kSHR!==.985||_kWMIN!==22||_kGROW!==1.1||_kFULL!==40||_kCAPSHR!==.986||_kAIMSHR!==.08||_kDROP!==150||dt>.0501||_kGameTime>(_kNow()-_kRealT0)/1000+1||_soloAhead(_kGameTime,_kW0)||_kImpossible())){_kCheat=true;_kDie('miss',null);_soloTamper();return;}
     }
   }
   if(_soloSim) return;
   // looks only from here on
   for(var i=0;i<_kBox.length;i++){var b=_kBox[i];if(b.sq>0){b.sq-=dt;if(b.sq<0)b.sq=0;}}
+  if(_kM&&_kM.gr>0) _kM.gr-=dt;
   if(_kCatJ){_kCatJ.t+=dt*3.2;if(_kCatJ.t>=1)_kCatJ=null;}
   for(var i=_kPopups.length-1;i>=0;i--){var q=_kPopups[i];q.y-=36*dt;q.life-=dt;if(q.life<=0)_kPopups.splice(i,1);}
   for(var i=_kParts.length-1;i>=0;i--){var q=_kParts[i];q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=420*dt;q.life-=dt;if(q.life<=0)_kParts.splice(i,1);}
@@ -2478,7 +2496,12 @@ function _kDraw(){
     if(_kPh==='aim'){c.strokeStyle=_FL;c.lineWidth=2;c.beginPath();c.moveTo(m.x,_kCam-10);c.lineTo(m.x+Math.sin(_kT*5)*1.5,m.y-6);c.stroke();
       c.fillStyle='#E9E1EF';c.beginPath();c.moveTo(m.x-6,m.y-8);c.lineTo(m.x+6,m.y-8);c.lineTo(m.x+4,m.y);c.lineTo(m.x-4,m.y);c.closePath();c.fill();c.stroke();
       c.strokeStyle='rgba(42,33,80,.16)';c.setLineDash([4,7]);c.beginPath();c.moveTo(m.x,m.y+m.h+4);c.lineTo(m.x,_kTop().y-2);c.stroke();c.setLineDash([]);}
-    _kDrawBox(c,m,m.x-m.w/2,m.y);
+    if(m.gr>0){
+      var gt=1-m.gr/.8,gs=1+.22*Math.sin(Math.min(1,gt*2)*Math.PI);
+      c.save();c.translate(m.x,m.y);c.scale(gs,gs);_kDrawBox(c,m,-m.w/2,0);c.restore();
+      c.save();c.globalAlpha=Math.min(1,m.gr*3);c.font='800 34px '+getComputedStyle(document.documentElement).getPropertyValue('--font');c.textAlign='center';c.lineJoin='round';
+      c.lineWidth=6;c.strokeStyle=_FL;c.strokeText('+',m.x,m.y+m.h*.5+12-gt*14);c.fillStyle='#5BE07A';c.fillText('+',m.x,m.y+m.h*.5+12-gt*14);c.restore();
+    }else _kDrawBox(c,m,m.x-m.w/2,m.y);
   }
   for(var i=0;i<_kParts.length;i++){var p=_kParts[i];c.globalAlpha=Math.max(0,p.life/p.maxLife);c.fillStyle=p.color;c.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size);}
   c.globalAlpha=1;
