@@ -1,0 +1,193 @@
+/* ===== SHELF THEME (v283, Dec 2026). Backup of the previous look: branch backup-design-paper-arcade. ===== */
+:root{
+  --bg:#F2F3F5;--bg2:#FFFFFF;--bg3:#E7E9ED;--bg-deep:#DFE2E7;
+  --ink:#16171B;--ink-soft:#4B4F58;--ink-rgb:22,23,27;
+  --dom:#16A34A;--dom-rgb:22,163,74;--dom-shade:#11863C;--on-dom:#FFFFFF;
+  --acc:#FFD23F;--acc-rgb:255,210,63;
+  --accent-soft:#DDF5E5;--accent-glow:rgba(22,163,74,.12);--accent-border-soft:rgba(22,23,27,.18);
+  --gold-soft:#FFF4C7;--green:#16A34A;--green-ic:#16A34A;--green-soft:#DDF5E5;--red:#DC2F2F;--red-ic:#DC2F2F;--red-soft:#FDE2E2;--danger-fill:#DC2F2F;
+  --ember:#DC2F2F;--ember-soft:#FDE2E2;--ember-text:#B42020;
+  --grad:#16A34A;--grad-lip:#11863C;
+  --text:#16171B;--muted:#626773;--faint:#9AA0AA;
+  --line:#E3E5EA;--border:#D6D9DF;--border2:#C5CAD2;
+  --sh0:0 1px 2px rgba(16,18,24,.08);--sh1:0 1px 3px rgba(16,18,24,.12);--sh2:0 3px 10px rgba(16,18,24,.10);
+  --r-card:12px;--r-tile:12px;
+  --font:"Rubik","Baloo Bhaijaan 2",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Hebrew","Noto Sans Arabic",sans-serif;
+  --font-display:"Secular One","Rubik","Baloo Bhaijaan 2",system-ui,sans-serif;
+  --font-hero:var(--font-display);
+}
+/* covers: one picture per game, the same one everywhere the game appears */
+.gsq--dig{--cover:url(/previews/cover-dig.jpg);--cbg:#B9773F}.gsq--draw{--cover:url(/previews/cover-draw.jpg);--cbg:#FFD23F}
+.gsq--memory{--cover:url(/previews/cover-memory.jpg);--cbg:#3FC4A8}.gsq--wyr{--cover:url(/previews/cover-wyr.jpg);--cbg:#FF6B4A}
+.gsq--nhie{--cover:url(/previews/cover-nhie.jpg);--cbg:#8BD450}.gsq--ttal{--cover:url(/previews/cover-ttal.jpg);--cbg:#4C8DFF}
+.gsq--rps{--cover:url(/previews/cover-rps.jpg);--cbg:#FF8A3D}.gsq--bball{--cover:url(/previews/cover-bball.jpg);--cbg:#5BB3F0}
+.gsq--wiz{--cover:url(/previews/cover-wiz.jpg);--cbg:#5DBB63}.gsq--heli{--cover:url(/previews/cover-heli.jpg);--cbg:#22304F}
+/* solo games keep their own dark night look inside the game */
+#dodge-overlay,#tower-overlay,#roof-overlay,#stack-overlay{--bg:#0B0C10;--bg2:#15171D;--bg3:#1E2129;--ink:#F5F6F8;--ink-soft:#C4CAD4;--ink-rgb:245,246,248;--text:#F5F6F8;--muted:#9AA3B2;--faint:#6B7383;--line:#1E2129;--border:#262A33;--border2:#323744;--on-dom:#FFFFFF}
+body{background:var(--bg);color:var(--ink);font-family:var(--font)}
+#p-landing{background:#EEF1F4 url(/previews/bg-doodles.png) 0 0/480px 480px repeat!important}
+.home-top{background:#FFFFFF!important;border-bottom:1px solid var(--line)}
+.landing-nav-logo{font-family:var(--font-display)!important;font-weight:400!important;letter-spacing:.2px;color:var(--ink)!important}
+.landing-nav-logo span{color:var(--dom)!important}
+/* game tiles: the cover fills the tile, the name sits under it */
+.gsq-sq{background:var(--cbg,#DDD) var(--cover) center/cover no-repeat!important;border:0!important;border-radius:12px!important;box-shadow:var(--sh1)!important;overflow:hidden;transition:transform .15s,box-shadow .15s}
+.gsq-sq>svg{display:none!important}
+.gsq-nm{color:var(--ink)!important;font-weight:700!important;font-family:var(--font)!important}
+.gsq-pl{background:rgba(22,23,27,.78)!important;color:#fff!important;border:0!important;font-weight:700!important;border-radius:6px!important;top:8px!important;inset-inline-end:auto!important;inset-inline-start:8px!important}
+@media (hover:hover){.gsq:hover .gsq-sq,.lp-game:hover,.home-card:hover{transform:translateY(-3px);box-shadow:var(--sh2)!important;filter:none!important}.home-feat:hover{filter:none!important;box-shadow:var(--sh2)!important}}
+@media (min-width:900px){.home-grid{grid-template-columns:repeat(5,1fr)!important;gap:22px 16px!important}.home-grid .gsq-sq{aspect-ratio:1/1!important}}
+/* featured game: picture on one side, name + play on the other */
+.home-feat{background:#FFFFFF!important;color:var(--ink)!important;border:0!important;border-radius:14px!important;box-shadow:var(--sh1)!important;overflow:hidden}
+.home-feat::after{content:"";position:absolute;top:0;bottom:0;inset-inline-end:0;width:42%;background:var(--cbg) var(--cover) center/cover no-repeat;pointer-events:none}
+.home-feat .home-feat-art{display:none!important}
+.home-feat h2{font-family:var(--font-display)!important;font-weight:400!important;color:var(--ink)!important;max-width:56%}
+.home-feat p{color:var(--muted)!important;max-width:54%!important}
+.home-feat-tag{background:var(--acc)!important;color:var(--ink)!important;border:0!important;font-weight:800!important;border-radius:6px!important}
+.home-feat-play,.home-feat button{background:var(--dom)!important;color:#fff!important;border:0!important;border-radius:10px!important;box-shadow:0 2px 0 var(--dom-shade)!important;z-index:2}
+/* open room / join: quiet white rows, the games are the colour */
+.home-card{background:#FFFFFF!important;border:1px solid var(--line)!important;border-radius:12px!important;box-shadow:var(--sh0)!important}
+.home-card,.home-card *{color:var(--ink)!important}
+.home-card svg{color:var(--dom)!important}
+.home-card-txt>span{color:var(--muted)!important}
+.home-sect h2,.home-h{font-family:var(--font-display)!important;font-weight:400!important;color:var(--ink)!important;transform:none!important}
+.home-sect span{color:var(--muted)!important}
+/* nav: plain words, the open tab is underlined in green */
+.home-nav{background:#FFFFFF!important;border-top:1px solid var(--line)!important}
+.home-nav-btn{color:var(--muted)!important;border:0!important;background:none!important}
+.home-nav-btn.active{color:var(--dom)!important;background:none!important}
+@media (min-width:900px){.home-nav{background:none!important;border:0!important}.home-nav-btn.active{box-shadow:inset 0 -3px 0 var(--dom)!important;border-radius:0!important}}
+.home-skin-btn{border:1px solid var(--line)!important;box-shadow:var(--sh0)!important;background:#fff!important}
+.home-nick-chip{background:#FFFFFF!important;border:1px solid var(--line)!important;color:var(--ink)!important}
+.home-nick-av{background:var(--acc)!important;color:var(--ink)!important;border:0}
+/* buttons: one green primary, white secondary */
+.room-sheet-save,.landing-create-btn,.modal-cta,.auth-btn,.lang-btn,.confirm-btn.ok,.rooms-create-btn,.ttal-submit-btn,.tutorial-next,.ann-ok,.rlb-watch{background:var(--dom)!important;color:#fff!important;border:0!important;border-radius:10px!important;box-shadow:0 2px 0 var(--dom-shade)!important;font-weight:700!important}
+.room-sheet-save:active,.landing-create-btn:active,.modal-cta:active,.auth-btn:active,.lang-btn:active,.confirm-btn.ok:active,.rooms-create-btn:active,.ttal-submit-btn:active,.tutorial-next:active,.ann-ok:active{transform:translateY(2px)!important;box-shadow:none!important}
+.room-bar-btn,.room-topbar-invite,.rooms-join-btn,.room-close,.room-code-wrap,.confirm-btn,.room-pick-inv-btn{background:#FFFFFF!important;color:var(--ink)!important;border:1px solid var(--border)!important;box-shadow:var(--sh0)!important}
+.room-code{color:var(--dom)!important;font-weight:800!important}
+.room-head{border-bottom:1px solid var(--line)!important;background:#FFFFFF!important}
+.room-start-bar{background:transparent!important}
+.room-overlay,.room-panel{background:#EEF1F4 url(/previews/bg-doodles.png) 0 0/480px 480px repeat!important}
+.room-game-card.gsq.sel .gsq-sq{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--dom)!important;transform:none!important}
+.room-game-card.gsq.sel .gsq-nm{color:var(--dom)!important}
+.room-game-card.gsq .gsq-sq [class*="chosen"],.gsq-sel,.room-game-card .gsq-chosen,.rg-chosen{background:var(--dom)!important;color:#fff!important;border:0;border-radius:6px!important}
+/* sheets, modals, lists */
+.sheet,.room-sheet,.modal{background:#FFFFFF!important;border:0!important;box-shadow:0 -6px 24px rgba(16,18,24,.16)!important}
+.me-list .me-row,.me-skins,.me-skin-box,.landing-join-inline,.rooms-join-card,.room-game-select{background:#FFFFFF!important;border:1px solid var(--line)!important;box-shadow:var(--sh0)!important;border-radius:12px!important}
+.me-skin-box .me-skins{border:0!important;box-shadow:none!important;background:none!important}
+.me-skin{background:var(--bg)!important;border:2px solid transparent!important;border-radius:12px!important}
+.me-skin.on{border-color:var(--dom)!important;background:var(--accent-soft)!important}
+input[type=text],input:not([type]),textarea,.rooms-join-row input{background:#FFFFFF!important;border:1px solid var(--border2)!important;color:var(--ink)!important;border-radius:10px}
+.toggle-input:checked{background:var(--dom)!important}
+.landing-join-btn{background:var(--dom)!important;color:#fff!important;border:0!important;border-radius:10px!important;font-weight:700!important}
+.landing-code-row{background:var(--bg)!important;border:1px solid var(--border2)!important;border-radius:10px!important}
+.landing-code-row .landing-code-input{border:0!important;background:none!important;box-shadow:none!important}
+.game-header-bar[class*="gsq--"]{border-bottom:1px solid var(--line)!important}
+.rj-ic.gsq-sq{box-shadow:none!important}
+/* solo shelf: same square cover tiles as the room games */
+.lp-game--dodge{--cover:url(/previews/cover-dodge.jpg);--cbg:#1F8A9A}.lp-game--hop{--cover:url(/previews/cover-tower.jpg);--cbg:#6FB4EA}
+.lp-game--roof{--cover:url(/previews/cover-roof.jpg);--cbg:#E58C8A}.lp-game--stack{--cover:url(/previews/cover-stack.jpg);--cbg:#BFE3EE}
+.lp-game .lp-game-art{height:auto!important;aspect-ratio:1/1;background:var(--cbg) var(--cover) center/cover no-repeat!important}
+.lp-game-play{display:none!important}
+@media (min-width:900px){.home-panel .lp-games{grid-template-columns:repeat(4,1fr)!important;gap:16px!important}}
+/* rooms tab: a picture of the cats at the door above the code box */
+#home-panel-rooms .landing-join-inline{position:relative;overflow:hidden;padding-top:calc(min(33vw,300px) + 14px)!important}
+#home-panel-rooms .landing-join-inline::before{content:"";position:absolute;top:0;left:0;right:0;height:min(33vw,300px);background:#8FC6C0 url(/previews/cover-rooms.jpg) center/cover no-repeat}
+/* old gameplay videos showed the old look: previews are off, so their switch is hidden */
+.me-row:has(#pv-toggle){display:none!important}
+/* solo shelf card */
+.lp-game{background:#FFFFFF!important;border:0!important;border-radius:12px!important;box-shadow:var(--sh1)!important;overflow:hidden;transition:transform .15s,box-shadow .15s}
+.lp-game-play{background:var(--dom)!important;color:#fff!important;border:0!important;border-radius:9px!important}
+.lp-game-cap b{font-weight:700!important;color:var(--ink)!important}
+.lp-game-cap span{color:var(--muted)!important}
+/* phone density */
+@media (max-width:599px){
+  .home-top{height:52px;padding:0 12px}
+  .landing-nav-logo{font-size:21px}
+  .home-skin-btn{width:38px;height:38px;margin-inline-end:8px}
+  .home-nick-chip{height:34px;font-size:13.5px}
+  .home-nick-av{width:24px;height:24px;font-size:12px}
+  .home-panel{padding:0 12px 16px}
+  .home-h{font-size:22px!important;margin:6px 0 10px}
+  .home-feat{height:150px;padding:14px 16px}
+  .home-feat h2{font-size:24px}
+  .home-feat p{font-size:12.5px;margin-top:2px}
+  .home-feat-tag{top:12px;inset-inline-start:14px;font-size:11px;padding:3px 8px}
+  .home-feat-play{height:38px;padding:0 16px;font-size:14px;bottom:12px;inset-inline-end:12px}
+  .home-feat .gpv{display:none}
+  .home-acts{gap:8px;margin-top:10px}
+  .home-card{aspect-ratio:auto;height:58px;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:0 12px}
+  .home-card svg{width:24px;height:24px;flex-shrink:0}
+  .home-card b{font-size:15px}
+  .home-card-txt>span{font-size:11.5px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .home-card-txt{min-width:0}
+  .home-sect{margin:18px 0 8px}
+  .home-sect h2{font-size:19px}
+  .home-grid{grid-template-columns:repeat(3,1fr);gap:12px 10px}
+  .home-grid .gsq-sq{aspect-ratio:1/1;border-radius:10px!important}
+  .home-grid .gsq-pl{top:5px!important;inset-inline-start:5px!important;font-size:10px;padding:1px 5px}
+  .home-grid .gsq-nm{margin-top:5px;font-size:12.5px;line-height:1.2}
+  .home-panel .lp-games{grid-template-columns:1fr 1fr;gap:10px}
+  .lp-game-cap{padding:7px 10px 8px;flex-direction:column;gap:1px}
+  .lp-game-cap b{font-size:13.5px}
+  .lp-game-cap span{font-size:11px}
+  .landing-join-inline{padding:12px;gap:8px}
+  .landing-top-rooms{margin-top:18px}
+  .me-list{gap:6px}
+  .me-skin-box{padding:10px 12px 12px}
+  .me-skins{grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px;padding:4px}
+  .me-list .me-row{min-height:48px;padding:0 14px;font-size:14.5px}
+  .home-nav{height:calc(58px + env(safe-area-inset-bottom,0px))}
+  .home-nav-btn{gap:2px;font-size:11px}
+  .home-nav-btn svg{width:22px;height:22px}
+}
+/* weekly line */
+.home-weekly{display:flex;flex-direction:column;align-items:center;gap:6px;margin:30px auto 16px;text-align:center}
+.home-weekly-tag{display:inline-flex;align-items:center;gap:8px;background:none;color:var(--ink);padding:0;font-size:17px}
+.home-weekly-tag b{font-family:var(--font-display);font-weight:400}
+.home-weekly-tag svg{fill:var(--acc);stroke:var(--ink);stroke-width:1.6;flex:none}
+.home-weekly-sub{font-size:13px;color:var(--muted)}
+/* ===== inside the room games: drawn cards with the same ink line as the covers ===== */
+:root{--cink:#22163A}
+.game-header-bar[class*="gsq--"]{background:#FFFFFF!important;color:var(--ink)!important;border:0!important;border-bottom:1px solid var(--line)!important;box-shadow:none!important;min-height:54px;padding-inline-start:60px!important;position:relative}
+.game-header-bar[class*="gsq--"]::before{content:"";position:absolute;inset-inline-start:12px;top:50%;width:38px;height:38px;margin-top:-19px;border-radius:9px;border:2px solid var(--cink);background:var(--cbg) var(--cover) center/cover no-repeat}
+.game-header-bar .ghb-icon,.game-header-bar .ghb-dot{display:none!important}
+.game-header-bar .ghb-name{color:var(--ink)!important;font-family:var(--font-display)!important;font-weight:400!important;font-size:18px!important}
+.game-header-bar .ghb-live{color:var(--muted)!important;background:none!important;border:0!important;font-weight:700!important}
+.wyr-wrap,.nhie-wrap,.ttal-wrap,.rps-wrap,.memory-arena{background:#FFFDF8!important;border:2.5px solid var(--cink)!important;border-radius:20px 16px 22px 14px!important;box-shadow:0 4px 0 var(--cink)!important;margin:12px!important;padding:18px 14px!important}
+.wyr-title,.nhie-title,.ttal-title{color:var(--dom)!important;font-family:var(--font-display)!important;font-weight:400!important;letter-spacing:.5px!important}
+.nhie-statement,.wyr-opt-text,.ttal-stmt-text,.rps-pname{color:var(--ink)!important}
+.nhie-statement{font-family:var(--font-display)!important;font-weight:400!important}
+/* answer buttons: chunky, inked, press down */
+.wyr-opt,.nhie-btn,.ttal-statements>*,.rps-choice-btn{border:2.5px solid var(--cink)!important;border-radius:16px!important;box-shadow:0 3px 0 var(--cink)!important;color:var(--ink)!important;transition:transform .08s,box-shadow .08s}
+.wyr-opt:active:not([disabled]),.nhie-btn:active:not([disabled]),.rps-choice-btn:active{transform:translateY(3px)!important;box-shadow:0 0 0 var(--cink)!important}
+.wyr-opt-a{background:#FFE1D9!important}.wyr-opt-b{background:#DCEBFF!important}
+.wyr-opt.picked{outline:3px solid var(--dom)!important;outline-offset:2px}
+.wyr-opt-label{background:var(--cink)!important;color:#fff!important;border:0!important}
+.wyr-bar-wrap,.nhie-result-bar{background:rgba(34,22,58,.1)!important;border-radius:8px!important}
+.wyr-bar-a{background:#FF6B4A!important}.wyr-bar-b{background:#4A9BFF!important}.nhie-result-fill{background:var(--dom)!important}
+.wyr-vs{color:var(--muted)!important}
+.nhie-btn-did{background:#DDF5E5!important;color:#11863C!important}.nhie-btn-not{background:#FDE2E2!important;color:#B42020!important}
+.nhie-btn.picked{outline:3px solid var(--cink)!important;outline-offset:2px}
+.ttal-statements>*{background:#FFFFFF!important}
+.ttal-stmt-num{background:var(--cink)!important;color:#fff!important;border:0!important}
+.rps-choice-btn{background:#FFF4C7!important}
+.memory-card .mc-b{background:#FF6B4A repeating-linear-gradient(45deg,rgba(255,255,255,.35) 0 6px,transparent 6px 14px)!important;border:2.5px solid var(--cink)!important;border-radius:12px!important;box-shadow:0 3px 0 var(--cink)!important}
+.memory-card .mc-f{border:2.5px solid var(--cink)!important;border-radius:12px!important}
+.memory-score-pill{border:2px solid var(--cink)!important;background:#fff!important;color:var(--ink)!important}
+.room-sheet-cancel{border-radius:10px!important}
+.voice-bar,.room-voice-bar{background:#FFFFFF!important;border:1px solid var(--line)!important}
+/* a cat peeking over the top of game cards, sheets and the skin box */
+.wyr-wrap,.nhie-wrap,.ttal-wrap,.rps-wrap,.memory-arena{position:relative;margin-top:52px!important}
+.wyr-wrap::before,.nhie-wrap::before,.ttal-wrap::before,.rps-wrap::before,.memory-arena::before,.me-skin-box::before,.room-sheet::before,.sheet::before{content:"";position:absolute;top:-47px;inset-inline-end:22px;width:58px;height:49px;background:url(/previews/cat-peek.png) center bottom/contain no-repeat;pointer-events:none;z-index:3}
+.me-skin-box{position:relative;margin-top:44px}
+.room-sheet,.sheet{overflow:visible!important}
+/* solo games: the start screen shows the game's cover, buttons get the ink line, a cat peeks on the end screen */
+#dodge-start{--cv:url(/previews/cover-dodge.jpg)}#tower-start{--cv:url(/previews/cover-tower.jpg)}#roof-start{--cv:url(/previews/cover-roof.jpg)}#stack-start{--cv:url(/previews/cover-stack.jpg)}
+.dodge-start-bird,.tower-start-char{display:none!important}
+.dodge-screen-start .dodge-title::before,.tower-screen-start .tower-title::before{content:"";display:block;width:min(46vw,190px);aspect-ratio:1/1;margin:0 auto 18px;border-radius:24px 18px 26px 16px;border:3px solid #22163A;box-shadow:0 6px 0 #22163A;background:#888 var(--cv) center/cover no-repeat}
+.dodge-title,.tower-title,.dodge-pause-title,.dodge-final,.tower-final{font-family:var(--font-display)!important;font-weight:400!important}
+.dodge-play,.tower-play,.dodge-pause-action.primary{background:#16A34A!important;color:#fff!important;border:3px solid #22163A!important;box-shadow:0 4px 0 #22163A!important;border-radius:16px!important}
+.dodge-play:active,.tower-play:active{transform:translateY(4px)!important;box-shadow:0 0 0 #22163A!important}
+.dodge-leave,.tower-leave,.dodge-pause-action:not(.primary){background:#FFFDF8!important;color:#22163A!important;border:3px solid #22163A!important;box-shadow:0 4px 0 #22163A!important;border-radius:16px!important}
+.dodge-screen-death .dodge-death-msg::before,.tower-screen-death .tower-death-msg::before{content:"";display:block;width:84px;height:71px;margin:0 auto 6px;background:url(/previews/cat-peek.png) center bottom/contain no-repeat}
+/* ===== END SHELF THEME ===== */

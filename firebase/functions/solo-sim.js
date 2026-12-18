@@ -58,6 +58,8 @@ function _soloCanPlay(){
 // generator, never Math.random (cosmetic things - particles, shake, stars - keep Math.random).
 var SOLO_STEP=1/240, SOLO_VER=1;
 var _soloSim=typeof __SOLO_SIM__!=='undefined'&&__SOLO_SIM__===true;   // true only inside the server's replay sandbox
+// game-over line under the score: how far from your best (v283)
+function _soloGapText(score,best){var g=best-score;return g>0?_t('soloShort').replace('{n}',g):_t('soloTie');}
 function _soloRng(seed){var a=seed>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
 function _soloSeed(){ try{var u=new Uint32Array(1);crypto.getRandomValues(u);return u[0];}catch(e){return Math.floor(Math.random()*4294967296)>>>0;} }
 var _SOLO_2PI=6.283185307179586,_SOLO_PI=3.141592653589793;
@@ -418,7 +420,11 @@ function _dRetryText(){
   return _t(_dPick(keys));
 }
 
-function _dDie(){
+// one line for each thing you can hit (the obstacle types are drawn as: saw = pufferfish, missile = swordfish,
+// mine = fish bones, barrier = rock column, sweep = reef wall with a gap)
+var _dCauseKeys={saw:['dDiePuffer1','dDiePuffer2'],missile:['dDieSword1','dDieSword2'],mine:['dDieBones1','dDieBones2'],barrier:['dDieRock1','dDieRock2'],sweep:['dDieWall1','dDieWall2']};
+function _dDie(ob){
+  var cause=ob&&_dCauseKeys[ob.type];
   _dState='dead';
   _dSfx('death');
   _dShake(12);
@@ -430,11 +436,12 @@ function _dDie(){
   if(isNew){_dBest=_dScore;soloBestSet('dodge',_dBest);}
   if(!_dCheat) _soloFinish(_dRec,_dTick,_dScore);
   setTimeout(function(){
-    document.getElementById('dodge-death-msg').textContent=_dDeathMsg();
-    document.getElementById('dodge-death-lbl').textContent=isNew?_t('dodgeNewBest'):_t('dodgeDistance');
+    document.getElementById('dodge-death-msg').textContent=cause?_t(_dPick(cause)):_dDeathMsg();
+    document.getElementById('dodge-death-lbl').textContent=_t('soloPts');
     var bestEl=document.getElementById('dodge-best');
-    bestEl.textContent=isNew?'':_t('dodgeBest').replace('{n}',_dBest);
+    bestEl.textContent=isNew?'':_soloGapText(_dScore,_dBest);
     bestEl.style.display=isNew?'none':'';
+    document.getElementById('dodge-death').classList.toggle('is-record',!!isNew);
     document.getElementById('dodge-btn-retry').textContent=_dRetryText();
     var dd=document.getElementById('dodge-death');dd.style.display='flex';dd.offsetHeight;dd.classList.add('visible');
     var fc=document.getElementById('dodge-final'),fs=_dScore,fi=0;fc.textContent='0';
@@ -466,7 +473,7 @@ function _dUpdate(dt){
     if(ob.type==='sweep'&&!ob.warned&&ob.x<_dW+200) ob.warned=true;
     var off=ob.type==='sweep'?ob.x+ob.w<-10:(ob.type==='saw'||ob.type==='mine')?ob.x+(ob.r||12)<-10:ob.x+40<-10;
     if(off){_dObs.splice(i,1);continue;}
-    if(_dState==='playing'&&!ob.hit&&_dCheckCol(ob)){ob.hit=true;_dDie();}
+    if(_dState==='playing'&&!ob.hit&&_dCheckCol(ob)){ob.hit=true;_dDie(ob);}
     if(_dState==='playing'&&!ob.hit&&_dNearMiss(ob)){hadNear=true;if(!ob.nearSnd){ob.nearSnd=1;nearNew=true;}}
   }
   if(hadNear&&_dState==='playing'){_dShake(2);_dPlayer.glow=1;if(nearNew)_dSfx('near');}
@@ -563,8 +570,6 @@ function _dDrawBgArt(){
   var c=_dctx,g=c.createLinearGradient(0,0,0,_dH);
   g.addColorStop(0,'#2E93A3');g.addColorStop(.5,'#1B6878');g.addColorStop(1,'#0F4452');
   c.fillStyle=g;c.fillRect(-20,-20,_dW+40,_dH+40);
-  c.fillStyle='#7FD3D6';var wo=(_dScroll*.5)%24;
-  for(var x=-wo-24;x<_dW+24;x+=24){c.fillRect(x,0,14,3);c.fillRect(x+12,3,10,2);}
   // light rays from the surface
   c.fillStyle='rgba(200,245,240,.06)';
   for(var i=0;i<4;i++){var rx=((i*_dW/3.2-_dScroll*.05)%(_dW+200)+_dW+200)%(_dW+200)-100;c.beginPath();c.moveTo(rx,0);c.lineTo(rx+60,0);c.lineTo(rx+160,_dH);c.lineTo(rx+70,_dH);c.closePath();c.fill();}
@@ -1518,6 +1523,7 @@ function _rResize(){
   _rdpr=window.devicePixelRatio||1;
   var vw=window.innerWidth,vh=window.innerHeight;
   _rDims(vw,vh);
+  try{var rs=document.getElementById('roof-start');if(rs)rs.style.setProperty('--roof-gap',Math.round(vh-_rBase*_rS+76*_rS)+'px');}catch(e){}
   if(_rState==='playing'||_rState==='paused') _soloEv(_rRec,_rTick,3,(vw|0)*65536+(vh|0));
   _rc.width=vw*_rdpr;_rc.height=vh*_rdpr;
   _rctx.setTransform(_rdpr*_rS,0,0,_rdpr*_rS,0,0);
@@ -1740,11 +1746,12 @@ function _rDie(why){
   if(!_rCheat) _soloFinish(_rRec,_rTick,_rScore);
   setTimeout(function(){
     if(_rState!=='dead') return;
-    var pool=isNew?['roofDeathBest1','roofDeathBest2']:why==='fall'?['roofDeathFall1','roofDeathFall2','roofDeathFall3']:why==='chimney'?['roofDeathChim1','roofDeathChim2','roofDeathChim3']:['roofDeathWall1','roofDeathWall2'];
+    var pool=why==='fall'?['roofDeathFall1','roofDeathFall2','roofDeathFall3']:why==='chimney'?['roofDeathChim1','roofDeathChim2','roofDeathChim3']:['roofDeathWall1','roofDeathWall2'];
     document.getElementById('roof-death-msg').textContent=_t(_rPick(pool));
-    document.getElementById('roof-death-lbl').textContent=isNew?_t('roofNewBest'):_t('roofScore');
+    document.getElementById('roof-death-lbl').textContent=_t('soloPts');
     var bestEl=document.getElementById('roof-best');
-    bestEl.textContent=isNew?'':_t('roofBest').replace('{n}',_rBest);bestEl.style.display=isNew?'none':'';
+    bestEl.textContent=isNew?'':_soloGapText(_rScore,_rBest);bestEl.style.display=isNew?'none':'';
+    document.getElementById('roof-death').classList.toggle('is-record',!!isNew);
     document.getElementById('roof-fishes').textContent=_t('roofFishN').replace('{n}',_rFishN);
     var dd=document.getElementById('roof-death');dd.style.display='flex';dd.offsetHeight;dd.classList.add('visible');
     var fc=document.getElementById('roof-final'),fs=_rScore,fi=0;fc.textContent='0';
@@ -1839,7 +1846,7 @@ function _rDrawSkyArt(){
   c.fillStyle='#FFF1C9';
   for(var i=0;i<_rStars.length;i++){var st=_rStars[i],sx=st.x*_rW,sy=st.y*bh*3,z=st.s*.55*(.6+.4*Math.sin(_rT*2+st.t));if(sy>bh*3)continue;c.globalAlpha=.8;c.fillRect(sx-z/2,sy-z/2,z,z);}
   c.globalAlpha=1;
-  _rSpr(c,'moon',_rW*.78-40,Math.max(30,bh*1.3-40),80,82);
+  _rSpr(c,'moon',_rW*.5-40,Math.max(64,bh*1.3-10),80,82);
   for(var i=0;i<_rClouds.length;i++){var cl=_rClouds[i],w=cl.w*.5,span=_rW+w*2,cx=((cl.x-_rScroll*cl.d)%span+span)%span-w,cy=cl.y*bh*5-w*.3;
     var cn='cloud'+[1,2,3,5][i%4],cf=_rAF[cn];c.globalAlpha=.5;_rSpr(c,cn,cx,cy,w,w*cf[3]/cf[2]);}
   c.globalAlpha=1;
@@ -1984,7 +1991,7 @@ function _rDraw(){
   for(var i=0;i<_rStars.length;i++){var st=_rStars[i],sx=st.x*_rW,sy=st.y*bh*3,z=st.s*(.6+.4*Math.sin(_rT*2+st.t));if(sy>bh*3)continue;
     c.beginPath();c.moveTo(sx,sy-z);c.lineTo(sx+z*.3,sy-z*.3);c.lineTo(sx+z,sy);c.lineTo(sx+z*.3,sy+z*.3);c.lineTo(sx,sy+z);c.lineTo(sx-z*.3,sy+z*.3);c.lineTo(sx-z,sy);c.lineTo(sx-z*.3,sy-z*.3);c.closePath();c.fill();}
   // moon: a fat crescent, a little lopsided
-  var mx=_rW*.78,my=Math.max(58,bh*1.3);
+  var mx=_rW*.5,my=Math.max(92,bh*1.3+30);
   c.fillStyle='#FFF1C9';c.strokeStyle=L;c.lineWidth=2.5;c.beginPath();
   c.moveTo(mx+4,my-27);c.quadraticCurveTo(mx-30,my-20,mx-26,my+4);c.quadraticCurveTo(mx-20,my+28,mx+8,my+25);c.quadraticCurveTo(mx-12,my+14,mx-11,my-1);c.quadraticCurveTo(mx-9,my-20,mx+4,my-27);c.closePath();c.fill();c.stroke();
   // long flat clouds drifting slowly

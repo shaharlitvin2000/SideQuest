@@ -16,6 +16,8 @@ Game art that was not drawn in code comes from these packs. Each entry says wher
 | Chopper Strike (`art/heli.png`): crates, ground texture, moon, mountains, town silhouettes (night recolour) | Tank Pack, Platformer Pack Industrial, Background Elements Remastered | Kenney | as above | CC0 1.0 |
 | Wizard Duel (`art/wiz.png`): floor tiles, rocks, bushes, stumps, tree canopies (softened grass, warmer stone) | Topdown Tanks Remastered, RTS Medieval | Kenney | as above | CC0 1.0 |
 | Hoops (`art/bball.png`): hills (recoloured per map), clouds, sun, moon, platform textures | Jumper Pack, Background Elements Remastered, RTS Medieval | Kenney | as above | CC0 1.0 |
+| Game covers and the Rooms picture (`previews/cover-*.jpg`, `tools/covers/covers.js`): cats, props and scenes | our own drawing | Side Mission | - | ours |
+| Hoops cover: basketball | Sports Pack | Kenney | as above, `2d/Sports Pack/Equipment` | CC0 1.0 |
 
 CC0 needs no attribution and allows commercial use; we credit Kenney anyway. The atlases are rebuilt with
 `tools/art/build_roof_atlas.py` `tools/art/build_dodge_atlas.py` `tools/art/build_tower_atlas.py` `tools/art/build_stack_atlas.py` `tools/art/build_heli_atlas.py` `tools/art/build_wiz_atlas.py` and `tools/art/build_bball_atlas.py` (recolours for the dusk look: tinted walls, lit/dark window glass, two wall colours made from the beige set).
