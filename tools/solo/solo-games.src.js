@@ -6,7 +6,7 @@
 // localStorage by hand is ignored (reads as 0). This stops casual edits; it cannot stop someone who reads the code.
 function _soloSig(k,n){var s=k+':'+n+':side-mission-best',h=5381;for(var i=0;i<s.length;i++){h=((h*33)^s.charCodeAt(i))>>>0;}return h.toString(36);}
 function soloBestGet(k){try{var v=localStorage.getItem(k+'_best3')||'',m=v.match(/^(\d{1,7})\.([0-9a-z]+)$/);return (m&&_soloSig(k,+m[1])===m[2])?+m[1]:0;}catch(e){return 0;}}
-function soloBestSet(k,n){if(!_soloWOk()||_soloWStale)return;try{localStorage.setItem(k+'_best3',n+'.'+_soloSig(k,n));}catch(e){}}
+function soloBestSet(k,n){if(!_soloWOk()||_soloWStale||_soloSus)return;try{localStorage.setItem(k+'_best3',n+'.'+_soloSig(k,n));}catch(e){}}
 // 2026-12-14: every solo best was reset with the shared board (key _best2 -> _best3); the old values are removed
 try{['dodge','tower','roof'].forEach(function(k){localStorage.removeItem(k+'_best2');});}catch(e){}
 function soloBestRender(){
@@ -18,9 +18,10 @@ function soloBestRender(){
 }
 window.__soloBR=soloBestRender;
 
-// Tamper lock. When a run sees impossible play, or the page's clock or Math functions were replaced from the console,
-// the player is taken out of the game and the solo games stay locked until the page is reloaded clean.
-var _soloLocked=false, _soloKick=[], _soloTick=0;
+// Suspicious page or run: the player can ALWAYS keep playing, only the score is not saved (v289). Until v288 a suspicion threw
+// the player out and locked every solo game until a reload, and a slow computer or a privacy extension could set it off by
+// mistake. The leaderboard does not depend on this: the server replays every run and checks how long it took.
+var _soloSus=false, _soloTick=0;
 // A second, independent clock: a Web Worker reports its own elapsed time. A script that speeds up the page's clock before
 // the site loads (a userscript) does not reach the worker, so a run that is ahead of it was sped up. Without the worker
 // (it could not start) a run can still be played, but it never saves a best score.
@@ -28,23 +29,17 @@ var _soloW=null, _soloWT=0, _soloWAt=0, _soloWStale=false, _soloRNow=performance
 try{ _soloW=new Worker(URL.createObjectURL(new Blob(['var t0=performance.now();setInterval(function(){postMessage(performance.now()-t0)},200);'],{type:'text/javascript'}))); _soloW.onmessage=function(e){ if(typeof e.data==='number'&&e.data>=_soloWT){ _soloWT=e.data; _soloWAt=_soloRNow(); } }; }catch(e){ _soloW=null; }
 document.addEventListener('visibilitychange',function(){ if(!document.hidden) _soloWAt=_soloRNow(); });   // back from the background: give the worker time to report again
 function _soloWOk(){ return !!_soloW&&_soloWT>0; }
-// A phone can pause or stop the worker while the site is in the background. If it has not reported for 2 s, its clock is
+// A phone can pause or stop the worker while the site is in the background. If it has not reported for 2 s (well under the 3 s of slack below), its clock is
 // not trusted: the run is not ended (that took players out of the game when they came back), it just can't save a best.
-function _soloAhead(gameT,w0){ if(!_soloWOk()) return false; if(_soloRNow()-_soloWAt>2000){ _soloWStale=true; return false; } return gameT>(_soloWT-w0)/1000+1.5; }
+function _soloAhead(gameT,w0){ if(!_soloWOk()) return false; if(_soloRNow()-_soloWAt>2000){ _soloWStale=true; return false; } return gameT>(_soloWT-w0)/1000+3; }
 var _soloFnStr=Function.prototype.toString;
 function _soloNative(f){ try{ return typeof f==='function' && _soloFnStr.call(f).indexOf('[native code]')>=0; }catch(e){ return false; } }
 function _soloClean(){ return /* requestAnimationFrame is wrapped by Sentry, so it is not checked here; a faster loop is caught by the real-clock check in each game */ _soloNative(performance.now) && _soloNative(Date.now) && _soloNative(Math.min) && _soloNative(Math.max) && _soloNative(Math.floor); }
-var _SOLO_MSG={en:'The game code was changed. Reload the page to play again.',he:'קוד המשחק שונה. טען מחדש את הדף כדי לשחק שוב.',es:'Se modificó el código del juego. Recarga la página para volver a jugar.',ru:'Код игры был изменён. Перезагрузите страницу, чтобы играть снова.'};
-function _soloMsg(){ var l=(typeof curLang!=='undefined'&&curLang)||'en'; return _SOLO_MSG[l]||_SOLO_MSG.en; }
-function _soloTamper(){
-  _soloLocked=true;
-  for(var i=0;i<_soloKick.length;i++){ try{ _soloKick[i](); }catch(e){} }
-  try{ toast(_soloMsg()); }catch(e){}
-}
-function _soloCanPlay(){
-  if(!_soloLocked&&!_soloClean()) _soloTamper();
-  if(_soloLocked){ try{ toast(_soloMsg()); }catch(e){} return false; }
-  return true;
+var _SOLO_MSG={en:'Scores are not saved: something in the browser changes the page. You can still play.',he:'השיאים לא נשמרים: משהו בדפדפן משנה את הדף. אפשר להמשיך לשחק.',es:'Las puntuaciones no se guardan: algo en el navegador modifica la página. Puedes seguir jugando.',ru:'Рекорды не сохраняются: что-то в браузере меняет страницу. Играть можно.'};
+function _soloCheckPage(){   // at the start of a run and once a second while playing
+  if(_soloSus||_soloClean()) return;
+  _soloSus=true;
+  try{ toast(_SOLO_MSG[(typeof curLang!=='undefined'&&curLang)||'en']||_SOLO_MSG.en); }catch(e){}
 }
 
 // ══════════ VERIFIED RUNS + LEADERBOARD ══════════
@@ -128,7 +123,7 @@ function _soloTickets(g){
 }
 function _soloTake(g){ var p=_soloTk[g],sd=p&&p.length?p.shift():null; _soloTickets(g); return sd; }
 function _soloFinish(rec,endTick,score,onBoard){
-  if(_soloSim||!rec||!rec.tk||!(score>0)||score<=(_soloMine[rec.g]||0)) return;
+  if(_soloSim||_soloSus||!rec||!rec.tk||!(score>0)||score<=(_soloMine[rec.g]||0)) return;
   var d=_soloPack(rec);d.end=endTick;d.claim=score;d.n=_soloNick();d.at=Date.now();
   _soloBoardShowMine(rec.g,score);   // show the new score on the board right away; the server's answer then replaces it
   var pend=_soloPendGet().filter(function(x){return x.seed!==d.seed;});pend.push(d);_soloPendSet(pend);
@@ -515,7 +510,7 @@ function _dUpdate(dt){
     if(_dEdgeT>1.2&&_dSpawnEdge()) _dEdgeT=0;
     _dSweepT-=dt;if(_dSweepT<=0&&_dDiff>6){_dSpawnSweep();_dSweepT=Math.max(5,12-_dDiff*.25)+_dRnd()*3;}
     _dScoreF+=_dSpeed*dt*.12;_dScore=Math.floor(_dScoreF);
-    if(!_soloSim&&(_dSpeed>420||dt>.0501||_dGameTime>(_dNow()-_dRealT0)/1000+1||_soloAhead(_dGameTime,_dW0)||_dImpossible())){_dCheat=true;_dDie();_soloTamper();return;}
+    if(!_soloSim&&(_dSpeed>420||dt>.0501||_dGameTime>(_dNow()-_dRealT0)/1000+1||_soloAhead(_dGameTime,_dW0)||_dImpossible()))_dCheat=true;
     if(_dScore!==_dShown){_dShown=_dScore;document.getElementById('dodge-score').textContent=_dScore;}
   }
   for(var i=_dPopups.length-1;i>=0;i--){var p=_dPopups[i];p.y-=40*dt;p.life-=dt;if(p.life<=0) _dPopups.splice(i,1);}
@@ -719,7 +714,7 @@ function _dLoop(now){
   _dFrameId=requestAnimationFrame(_dLoop);
   var dt=(now-_dLastT)/1000;if(_dState==='playing'&&_soloPace(dt,_ddpr)) _dSharp();
   if(dt>.05)dt=.05;if(!(dt>0))dt=0;_dLastT=now;
-  if(_dState==='playing'&&((++_soloTick)%60===0)&&!_soloClean()){ _soloTamper(); return; }
+  if(_dState==='playing'&&((++_soloTick)%60===0)) _soloCheckPage();
   _dT+=dt;_dScroll+=(_dState==='playing'?_dSpeed:_dState==='menu'?40:0)*dt;
   if(_dState==='playing'||_dState==='dead'){ _dAcc+=dt; while(_dAcc>=SOLO_STEP){ _dAcc-=SOLO_STEP; _dStep(); } }
   _dDraw();
@@ -743,7 +738,7 @@ window._dPause=_dPause;
 document.addEventListener('visibilitychange',function(){ if(document.hidden) _dPause(); });   // left the site mid-run: come back to the pause menu, not a crash
 
 function _dStartGame(){
-  if(!_soloCanPlay()){ _soloTamper(); return; }
+  _soloCheckPage();
   if(!_soloReady('dodge',_dStartGame)) return;
   _dEnsureAudio();
   _dInit(_soloTake('dodge'));_dState='playing';
@@ -781,7 +776,6 @@ function _dBindListeners(){
   _dc.addEventListener('mousemove',function(e){if(_dState!=='playing') return;var r=_dc.getBoundingClientRect();_dMoveBy((e.clientY-r.top)/r.height*_dH-_dPlayer.y);});
 }
 window.openDodgeGame=function(){
-  if(!_soloCanPlay()) return;
   try{gpvQueue();}catch(e){}
   var ov=document.getElementById('dodge-overlay');
   ov.classList.add('open');
@@ -833,7 +827,6 @@ _soloReplayers.dodge=function(rec,end){
     score:function(){ return _dScore; }
   });
 };
-_soloKick.push(function(){ _dState='dead'; var o=document.getElementById('dodge-overlay'); if(o) o.classList.remove('in-run','open'); _dg.active=false; if(_dFrameId){cancelAnimationFrame(_dFrameId);_dFrameId=null;} try{gpvQueue();}catch(e){} });
 window.closeDodgeGame=function(){
   if(_dState==='playing'){_dPause();return;}
   document.getElementById('dodge-overlay').classList.remove('in-run');
@@ -1157,7 +1150,7 @@ function _twUpdate(dt){
 
     // Anti-cheat ("flying"): a jump can never rise faster than the jump speed or higher than its arc above the last
     // platform (680^2 / (2*1400) = 165px). Anything past that was changed from outside the game, so the run ends at once and never sets a best.
-    if(!_soloSim&&(_twPlayer.vy<-681||_twPlayer.y<_twBounceY-190||_twGRAV!==1400||_twJUMP!==-680||_twFALL_MIN!==560||_twBACK!==1.5||dt>.0501||_twGameTime>(_twNow()-_twRealT0)/1000+1||_soloAhead(_twGameTime,_twW0))){_twCheat=true;_twDie();_soloTamper();return;}
+    if(!_soloSim&&(_twPlayer.vy<-681||_twPlayer.y<_twBounceY-190||_twGRAV!==1400||_twJUMP!==-680||_twFALL_MIN!==560||_twBACK!==1.5||dt>.0501||_twGameTime>(_twNow()-_twRealT0)/1000+1||_soloAhead(_twGameTime,_twW0)))_twCheat=true;
     if(_twPlayer.y<_twMaxY) _twMaxY=_twPlayer.y;
     if(_twPlayer.y<_twTopY) _twTopY=_twPlayer.y;
     _twFall=Math.max(_twFALL_MIN,_twH*.35+30);
@@ -1391,7 +1384,7 @@ function _twLoop(now){
   _twFrameId=requestAnimationFrame(_twLoop);
   var dt=(now-_twLastT)/1000;if(_twState==='playing'&&_soloPace(dt,_twdpr)) _twSharp();
   if(dt>.05)dt=.05;if(!(dt>0))dt=0;_twLastT=now;
-  if(_twState==='playing'&&((++_soloTick)%60===0)&&!_soloClean()){ _soloTamper(); return; }
+  if(_twState==='playing'&&((++_soloTick)%60===0)) _soloCheckPage();
   if(_twState==='playing'||_twState==='dead'){ _twAcc+=dt; while(_twAcc>=SOLO_STEP){ _twAcc-=SOLO_STEP; _twStep(); } }
   _twDraw();
 }
@@ -1416,7 +1409,7 @@ window._twPause=_twPause;
 document.addEventListener('visibilitychange',function(){ if(document.hidden) _twPause(); });
 
 function _twStartGame(){
-  if(!_soloCanPlay()){ _soloTamper(); return; }
+  _soloCheckPage();
   if(!_soloReady('tower',_twStartGame)) return;
   _twEnsureAudio();
   _twInit(_soloTake('tower'));_twState='playing';
@@ -1483,7 +1476,6 @@ function _twBindListeners(){
 }
 
 window.openTowerGame=function(){
-  if(!_soloCanPlay()) return;
   try{gpvQueue();}catch(e){}
   var ov=document.getElementById('tower-overlay');
   ov.classList.add('open');
@@ -1532,7 +1524,6 @@ _soloReplayers.tower=function(rec,end){
     score:function(){ return _twScore; }
   });
 };
-_soloKick.push(function(){ _twState='dead'; var o=document.getElementById('tower-overlay'); if(o) o.classList.remove('in-run','open'); _twg.active=false; if(_twFrameId){cancelAnimationFrame(_twFrameId);_twFrameId=null;} try{_twShowControls(false);_twKeysDown={};_twSetDir(0);}catch(e){} try{gpvQueue();}catch(e){} });
 window.closeTowerGame=function(){
   if(_twState==='playing'){_twPause();return;}
   document.getElementById('tower-overlay').classList.remove('in-run');
@@ -1790,7 +1781,7 @@ function _rUpdate(dt){
     // Anti-cheat: a cat can never rise faster than a jump, or higher than one jump above where it last stood,
     // and the run can never be ahead of the real clock. Past that the game was changed from outside, so the run ends.
     var apexMax=_rAPEX;
-    if(!_soloSim&&(p.vy<_rJUMP-1||p.y<p.lastGround-apexMax-24||_rGRAV!==2300||_rJUMP!==-500||_rHOLDG!==.18||_rHOLD!==.28||dt>.0501||_rGameTime>(_rNow()-_rRealT0)/1000+1||_soloAhead(_rGameTime,_rW0)||_rImpossible())){_rCheat=true;_rDie('wall');_soloTamper();return;}
+    if(!_soloSim&&(p.vy<_rJUMP-1||p.y<p.lastGround-apexMax-24||_rGRAV!==2300||_rJUMP!==-500||_rHOLDG!==.18||_rHOLD!==.28||dt>.0501||_rGameTime>(_rNow()-_rRealT0)/1000+1||_soloAhead(_rGameTime,_rW0)||_rImpossible()))_rCheat=true;
     if(p.y>_rH+60){_rDie('fall');return;}
     for(var i=_rFish.length-1;i>=0;i--){
       var f=_rFish[i];if(f.x<-40){_rFish.splice(i,1);continue;}
@@ -2151,7 +2142,7 @@ function _rLoop(now){
   _rFrameId=requestAnimationFrame(_rLoop);
   var dt=(now-_rLastT)/1000;if(_rState==='playing'&&_soloPace(dt,_rdpr)) _rSharp();
   if(dt>.05)dt=.05;if(!(dt>0))dt=0;_rLastT=now;
-  if(_rState==='playing'&&((++_soloTick)%60===0)&&!_soloClean()){ _soloTamper(); return; }
+  if(_rState==='playing'&&((++_soloTick)%60===0)) _soloCheckPage();
   if(_rState==='playing'||_rState==='dead'){ _rAcc+=dt; while(_rAcc>=SOLO_STEP){ _rAcc-=SOLO_STEP; _rStep(); } }
   else if(_rState==='menu') _rUpdate(dt);
   _rDraw();
@@ -2176,7 +2167,7 @@ window._rPause=_rPause;
 document.addEventListener('visibilitychange',function(){ if(document.hidden) _rPause(); });
 
 function _rStartGame(){
-  if(!_soloCanPlay()){ _soloTamper(); return; }
+  _soloCheckPage();
   if(!_soloReady('roof',_rStartGame)) return;
   _rEnsureAudio();
   _rInit(_soloTake('roof'));_rState='playing';
@@ -2225,7 +2216,6 @@ function _rBind(){
 }
 
 window.openRoofGame=function(){
-  if(!_soloCanPlay()) return;
   try{gpvQueue();}catch(e){}
   var ov=document.getElementById('roof-overlay');
   ov.classList.add('open');
@@ -2273,7 +2263,6 @@ _soloReplayers.roof=function(rec,end){
     score:function(){ return _rScore; }
   });
 };
-_soloKick.push(function(){ _rState='dead'; var o=document.getElementById('roof-overlay'); if(o) o.classList.remove('in-run','open'); _rg.active=false; if(_rFrameId){cancelAnimationFrame(_rFrameId);_rFrameId=null;} try{gpvQueue();}catch(e){} });
 window.closeRoofGame=function(){
   if(_rState==='playing'){_rPause();return;}
   var ov=document.getElementById('roof-overlay');
@@ -2436,7 +2425,7 @@ function _kUpdate(dt){
     if(_kState==='playing'){
       // Anti-cheat: the game's numbers can't change, a frame can't be longer than 50 ms, and the run can never be ahead
       // of the real clock or score more than its time allows. Past that the game was changed from outside: the run ends.
-      if(!_soloSim&&(_kG!==2400||_kSHR!==.985||_kWMIN!==22||_kGROW!==1.1||_kFULL!==40||_kCAPSHR!==.986||_kAIMSHR!==.08||_kDROP!==150||dt>.0501||_kGameTime>(_kNow()-_kRealT0)/1000+1||_soloAhead(_kGameTime,_kW0)||_kImpossible())){_kCheat=true;_kDie('miss',null);_soloTamper();return;}
+      if(!_soloSim&&(_kG!==2400||_kSHR!==.985||_kWMIN!==22||_kGROW!==1.1||_kFULL!==40||_kCAPSHR!==.986||_kAIMSHR!==.08||_kDROP!==150||dt>.0501||_kGameTime>(_kNow()-_kRealT0)/1000+1||_soloAhead(_kGameTime,_kW0)||_kImpossible()))_kCheat=true;
     }
   }
   if(_soloSim) return;
@@ -2643,7 +2632,7 @@ function _kLoop(now){
   _kFrameId=requestAnimationFrame(_kLoop);
   var dt=(now-_kLastT)/1000;if(_kState==='playing'&&_soloPace(dt,_kdpr)) _kSharp();
   if(dt>.05)dt=.05;if(!(dt>0))dt=0;_kLastT=now;
-  if(_kState==='playing'&&((++_soloTick)%60===0)&&!_soloClean()){ _soloTamper(); return; }
+  if(_kState==='playing'&&((++_soloTick)%60===0)) _soloCheckPage();
   if(_kState==='playing'||_kState==='dead'){ _kAcc+=dt; while(_kAcc>=SOLO_STEP){ _kAcc-=SOLO_STEP; _kStep(); } }
   else if(_kState==='menu') _kUpdate(dt);
   _kDraw();
@@ -2666,7 +2655,7 @@ window._kPause=_kPause;
 document.addEventListener('visibilitychange',function(){ if(document.hidden) _kPause(); });
 
 function _kStartGame(){
-  if(!_soloCanPlay()){ _soloTamper(); return; }
+  _soloCheckPage();
   if(!_soloReady('stack',_kStartGame)) return;
   _kEnsureAudio();
   _kInit(_soloTake('stack'));_kState='playing';
@@ -2710,7 +2699,6 @@ function _kBind(){
 }
 
 window.openStackGame=function(){
-  if(!_soloCanPlay()) return;
   try{gpvQueue();}catch(e){}
   var ov=document.getElementById('stack-overlay');
   ov.classList.add('open');
@@ -2760,7 +2748,6 @@ _soloReplayers.stack=function(rec,end){
     score:function(){ return _kScore; }
   });
 };
-_soloKick.push(function(){ _kState='dead'; var o=document.getElementById('stack-overlay'); if(o) o.classList.remove('in-run','open'); _kg.active=false; if(_kFrameId){cancelAnimationFrame(_kFrameId);_kFrameId=null;} try{gpvQueue();}catch(e){} });
 window.closeStackGame=function(){
   if(_kState==='playing'){_kPause();return;}
   var ov=document.getElementById('stack-overlay');
@@ -2776,6 +2763,17 @@ window.closeStackGame=function(){
 // Lock the entry points: the site's buttons call these by name, so a pasted copy of the games (the cheat that was used
 // on 2026-12-13 redefined openRoofGame & co. to run its own patched copy) can no longer take their place. Assigning to a
 // locked name is silently ignored; redeclaring it throws.
+// An error while a game opens must not end in a press that does nothing: if its screen is not up, the site shows a message.
+if(!_soloSim) ['Dodge','Tower','Roof','Stack'].forEach(function(G){
+  var open=window['open'+G+'Game'];
+  window['open'+G+'Game']=function(){
+    try{ open(); }catch(e){
+      console.error('[solo] open failed',e);
+      var o=document.getElementById(G.toLowerCase()+'-overlay');
+      if((!o||!o.classList.contains('open'))&&window.soloFailShow) window.soloFailShow(G,'L3');
+    }
+  };
+});
 if(!_soloSim) ['openDodgeGame','closeDodgeGame','openTowerGame','closeTowerGame','openRoofGame','closeRoofGame','openStackGame','closeStackGame','_dPause','_twPause','_rPause','_kPause','__soloBR'].forEach(function(k){
   try{ Object.defineProperty(window,k,{value:window[k],writable:false,configurable:false,enumerable:false}); }catch(e){}
 });

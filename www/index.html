@@ -5257,17 +5257,20 @@ function homeTab(which){
 function soloBestRender(){ try{ if(window.__soloBR) window.__soloBR(); }catch(e){} }
 // Until solo-games.js has run, these stand in for the games' open functions (it replaces them). Without them a press on a
 // solo game did nothing at all when the file was still loading, was blocked (ad blocker, antivirus) or failed to run.
-var SOLO_JS='/solo-games.js?v=288', _soloJs='wait', _soloStub={}, _soloAsk=0;   // wait | ok | fail
+var SOLO_PLAIN='/solo-play.js?v=289', _soloJs='wait', _soloStub={}, _soloAsk=0, _soloErr='L1';   // wait | ok | fail; L1 not loaded, L2 loaded but did not run, L3 a game failed to open
 function soloJsDone(ok,s){
   if(s&&s!==_soloStub.el&&_soloStub.el) return;   // a late answer from an older try
   var good=ok&&window.openDodgeGame!==_soloStub.Dodge;
   if(_soloJs==='ok') return;
-  _soloJs=good?'ok':'fail'; if(!good) console.warn('[solo] games did not load:',ok?'script did not run':'request failed or blocked');
+  _soloJs=good?'ok':'fail'; if(!good){ _soloErr=ok?'L2':'L1'; console.warn('[solo] games did not load',_soloErr); }
 }
-function soloJsRetry(){
+function soloJsRetry(){   // the second try is the plain copy: security software may stop the encrypted file
   _soloJs='wait';var s=document.createElement('script');_soloStub.el=s;
   s.onload=function(){ soloJsDone(true,s); }; s.onerror=function(){ soloJsDone(false,s); };
-  s.src=SOLO_JS+'&r='+Date.now(); document.body.appendChild(s);
+  s.src=SOLO_PLAIN+'&r='+Date.now(); document.body.appendChild(s);
+}
+function soloFailShow(G,code){
+  showConfirm({title:_t('soloFailT'),desc:_t('soloFailD')+' ('+code+')',confirmLabel:_t('tryAgain'),onConfirm:function(){ window['open'+G+'Game'](); }});
 }
 function soloOpenWhenReady(G,retried){
   var ask=++_soloAsk,t0=Date.now();
@@ -5278,7 +5281,7 @@ function soloOpenWhenReady(G,retried){
     if(window['open'+G+'Game']!==_soloStub[G]){ if(_homeTab==='solo'&&!_roomCode) window['open'+G+'Game'](); return; }
     if(_soloJs==='fail'&&!retried){ retried=true; soloJsRetry(); }
     if(_soloJs==='fail'||Date.now()-t0>12000){
-      showConfirm({title:_t('soloFailT'),desc:_t('soloFailD'),confirmLabel:_t('tryAgain'),onConfirm:function(){ _soloJs='fail'; soloOpenWhenReady(G); }});
+      _soloJs='fail'; soloFailShow(G,_soloErr);
       return;
     }
     setTimeout(poll,150);
@@ -12859,6 +12862,6 @@ window.addEventListener('keydown',function(e){
 
 
 </script>
-<script src="/solo-games.js?v=288" onload="soloJsDone(true,this)" onerror="soloJsDone(false,this)"></script>
+<script src="/solo-games.js?v=289" onload="soloJsDone(true,this)" onerror="soloJsDone(false,this)"></script>
 </body>
 </html>
