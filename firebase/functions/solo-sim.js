@@ -2499,6 +2499,8 @@ function _kSkyArt(){
     _kSpr('moon',_kVW-_kOX-110,40,60,61);c.globalAlpha=1;}
 }
 var _kDECO=[['treeLong',-190,.9],['house1',-120,1],['tree',-30,.8],['houseSmall1',60,.9],['treePine',150,.75],['houseAlt2',250,1],['treeSmall_green1',340,.7],['tree',420,.85],['house1',500,.95],['treePine',590,.8],['houseSmall1',-280,.9],['treeLong',-360,.8]];
+// how high the hills and trees reach above the ground: the yard is drawn until all of it has slid off the screen
+var _kBACKH=Math.max.apply(null,[30+_kAF.hillsFar[3]*.9].concat(_kDECO.map(function(d){return _kAF[d[0]][3]*d[2]*.55;})))+10;
 function _kGroundArt(){
   var c=_kctx,gy=0,x0=-_kOX-20,x1=_kVW-_kOX+20;
   function row(n,y,s){var f=_kAF[n],w=f[2]*s,h=f[3]*s;for(var x=Math.floor(x0/w)*w;x<x1;x+=w-1)_kSpr(n,x,y-h,w,h);}
@@ -2594,12 +2596,12 @@ function _kDraw(){
   c.translate(0,-_kCam);
   // clouds hang at fixed heights, so climbing past them shows the height
   for(var i=0;i<_kClouds.length;i++){var cl=_kClouds[i],cx=((cl.x+_kT*cl.d)%(_kVW+cl.w*2))-cl.w-_kOX,cy=cl.y,w=cl.w,jj=cl.j;
-    if(cy<_kCam-60||cy>_kCam+_kVH+60) continue;
+    if(cy+w<_kCam||cy-w>_kCam+_kVH) continue;
     if(art){c.globalAlpha=.9;_kSprW('cloud'+[1,2,3,5][i%4],cx,cy-w*.4,w);c.globalAlpha=1;continue;}
     c.fillStyle='rgba(255,255,255,.75)';c.beginPath();c.moveTo(cx,cy);
     c.quadraticCurveTo(cx+w*.12,cy-10-jj[0]*3,cx+w*.27,cy-6);c.quadraticCurveTo(cx+w*.4,cy-20-jj[1]*4,cx+w*.57,cy-9);c.quadraticCurveTo(cx+w*.72,cy-15-jj[2]*3,cx+w*.84,cy-5);c.quadraticCurveTo(cx+w*.96,cy-6,cx+w,cy);
     c.lineTo(cx+w*.9,cy+5+jj[3]);c.lineTo(cx+w*.1,cy+5-jj[4]);c.closePath();c.fill();}
-  if(_kCam+_kVH>-80){if(art)_kGroundArt();else _kDrawGround();}
+  if(_kCam+_kVH>-_kBACKH){if(art)_kGroundArt();else _kDrawGround();}
   for(var i=0;i<_kBox.length;i++){var b=_kBox[i];if(b.y>_kCam+_kVH+20||b.y+b.h<_kCam-20)continue;_kDrawBox(c,b,b.x-b.w/2,b.y);}
   _kDrawCat();
   for(var g=0;g<_kFallG.length;g++){var G=_kFallG[g];
