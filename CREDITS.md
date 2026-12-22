@@ -22,3 +22,7 @@ Game art that was not drawn in code comes from these packs. Each entry says wher
 CC0 needs no attribution and allows commercial use; we credit Kenney anyway. The atlases are rebuilt with
 `tools/art/build_roof_atlas.py` `tools/art/build_dodge_atlas.py` `tools/art/build_tower_atlas.py` `tools/art/build_stack_atlas.py` `tools/art/build_heli_atlas.py` `tools/art/build_wiz_atlas.py` and `tools/art/build_bball_atlas.py` (recolours for the dusk look: tinted walls, lit/dark window glass, two wall colours made from the beige set).
 The cat (all 6 skins) is still drawn in code.
+
+## Game cover drawings (v294)
+
+Some game cover drawings use emoji graphics from Twemoji (basketball, rock, hand, wand), copyright Twitter, Inc and other contributors (jdecked/twemoji, `@twemoji/svg` 15.0.0), licensed CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/). We added outlines; nothing else was recoloured. Box Stack and Drawing covers use Scribble Platformer by Kenney (kenney.nl), CC0 1.0. Generator: `tools/covers/final.py`.

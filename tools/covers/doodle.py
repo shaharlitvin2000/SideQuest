@@ -1,4 +1,4 @@
-import math,random,sys
+import math,random,sys,os
 from PIL import Image,ImageDraw,ImageFilter
 S=4;W=400*S
 INK=(33,28,45)
@@ -70,7 +70,7 @@ class D:
             elif t=='x':s.stroke([(x-5,y-5),(x+5,y+5)],3,c);s.stroke([(x-5,y+5),(x+5,y-5)],3,c)
             else:s.stroke([(x-5,y),(x+5,y)],3,c);s.stroke([(x,y-5),(x,y+5)],3,c)
     def save(s,name):
-        o=s.im.resize((400,400),Image.LANCZOS);o.save(f'out/{name}.jpg',quality=92)
+        o=s.im.resize((400,400),Image.LANCZOS);o.save(os.path.join(os.environ.get('OUT','out'),name+'.jpg'),quality=92)
 def bgc(h):return tuple(int(h[i:i+2],16) for i in (1,3,5))
 def dig():
     d=D(bgc('#ffb45a'),1);d.confetti([(255,235,200)],30)
