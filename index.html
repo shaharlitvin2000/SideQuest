@@ -31,7 +31,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics-compat.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&family=Fredoka:wght@400;500;600;700&family=Secular+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Rubik:wght@400;500;600;700;800&family=Fredoka:wght@400;500;600;700&family=Secular+One&display=swap" rel="stylesheet">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;scrollbar-width:none;-ms-overflow-style:none}
 *::-webkit-scrollbar{display:none}
@@ -2950,6 +2950,56 @@ button.ttal-stmt:not([disabled]):active{transform:translateY(3px);box-shadow:var
 @media (max-width:899px){.home-nav{height:calc(78px + env(safe-area-inset-bottom,0px))!important;align-items:center}.home-nav-btn{margin:0 2px!important;padding:3px 10px!important;min-height:0!important;height:62px;justify-content:center;gap:0!important;line-height:1.1}}
 
 .home-nav-btn{cursor:pointer;touch-action:manipulation}.home-nav-btn>*{pointer-events:none}
+/* ===== RETRO WINDOW STYLE (v298): tokens first, so every screen follows ===== */
+:root{
+  --mono:'Space Mono','Rubik','Heebo',ui-monospace,monospace;
+  --font:var(--mono);--font-display:var(--mono);--font-hero:var(--mono);--fw-display:700;
+  --r-sm:0px;--r:0px;--r-lg:0px;--r-xl:0px;--r-card:0px;--r-tile:0px;--r-full:0px;
+  --stroke:2px;--sh-press:1px 1px 0 var(--ink);--sh-btn:4px 4px 0 var(--ink);--sh-panel:6px 6px 0 var(--ink);
+}
+:root:lang(ru),:root:lang(ar){--font-display:var(--mono);--fw-display:700}
+body{font-family:var(--mono)}
+button,input,select,textarea{font-family:var(--mono)}
+button:active:not(:disabled){transform:translate(3px,3px)}
+h1,h2,h3{letter-spacing:-.01em}
+#p-landing{background:var(--page,#F7ECD8) repeating-linear-gradient(0deg,rgba(36,22,58,.045) 0 1px,transparent 1px 4px)!important;font-family:var(--mono)}
+#p-landing .home-top{background:var(--ink)!important;height:40px!important;padding:0 10px!important;border-bottom:2px solid var(--ink)!important;box-shadow:none!important;position:sticky;top:0;z-index:30}
+#p-landing .landing-nav-logo{font-size:0!important}
+#p-landing .landing-nav-logo::after{content:'SIDE_MISSION.EXE';font:700 13px/1 var(--mono);letter-spacing:.06em;color:#FFFDF5}
+#p-landing .landing-nav-logo::before{content:'';display:inline-block;width:10px;height:10px;margin-inline-end:8px;background:var(--yellow,#FFC531);border:2px solid #FFFDF5;vertical-align:-1px}
+#p-landing .home-profile{background:#FFFDF5;border:2px solid #FFFDF5;border-radius:0!important;box-shadow:none;height:28px;padding:0 8px 0 2px;font:700 12px/1 var(--mono);color:var(--ink);text-transform:uppercase}
+#p-landing .home-profile .home-skin-btn{width:22px!important;height:22px!important;border-radius:0!important;border:0!important;background:none!important}
+#p-landing .home-panel{padding:0 14px 24px}
+#p-landing .home-panel.active::before{content:'COLLECTION: 15 games / online + solo';display:block;margin:0 -14px 14px;padding:8px 14px;background:#E9D9B8;border-bottom:2px solid var(--ink);font:700 11px/1 var(--mono);letter-spacing:.05em;color:var(--ink)}
+#p-landing .home-feat{border:2px solid var(--ink)!important;border-radius:0!important;box-shadow:6px 6px 0 var(--ink)!important;outline:2px dashed var(--ink);outline-offset:-8px;margin-top:2px;font-family:var(--mono)}
+#p-landing .home-feat h2{font:700 24px/1.05 var(--mono)!important;letter-spacing:-.02em;text-shadow:2px 2px 0 var(--ink)}
+#p-landing .home-feat p{font:400 12px/1.35 var(--mono)!important}
+#p-landing .home-feat-tag{border-radius:0!important;background:var(--ink)!important;font:700 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:5px 8px}
+#p-landing .home-feat-play{border-radius:0!important;border:2px solid var(--ink)!important;background:var(--yellow,#FFC531)!important;color:var(--ink)!important;box-shadow:4px 4px 0 var(--ink)!important;font:700 13px/1 var(--mono);text-transform:uppercase;letter-spacing:.04em}
+#p-landing .home-feat-play:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)!important}
+#p-landing .home-acts{counter-reset:rec;gap:12px;margin-top:16px}
+#p-landing .home-card{counter-increment:rec;position:relative;border:2px solid var(--ink)!important;border-radius:0!important;background:#FFFDF5!important;box-shadow:4px 4px 0 var(--ink)!important;font-family:var(--mono)!important;padding-top:22px!important}
+#p-landing .home-card::before{content:'P1 0' counter(rec);position:absolute;top:-2px;inset-inline-start:-2px;padding:3px 6px;background:var(--ink);color:#FFFDF5;font:700 9px/1 var(--mono);letter-spacing:.08em}
+#p-landing .home-card:active{transform:translate(3px,3px)!important;box-shadow:1px 1px 0 var(--ink)!important}
+#p-landing .home-card,#p-landing .home-card *,#p-landing .home-feat *,#p-landing .gsq *,#p-landing .home-sect *,#p-landing .home-weekly *{font-family:var(--mono)!important}
+#p-landing .home-card b,#p-landing .home-card strong,#p-landing .home-card span:first-of-type{font-size:13px}
+#p-landing .home-card span+span{font-size:11px;font-weight:400}
+#p-landing .home-card b,#p-landing .home-card strong{font-weight:700;text-transform:uppercase;letter-spacing:.02em}
+#p-landing .home-sect{margin:26px 0 12px;padding:6px 0;border-top:3px double var(--ink);border-bottom:1px solid var(--ink)}
+#p-landing .home-sect h2{font:700 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase}
+#p-landing .home-sect span{font:700 11px/1 var(--mono)}
+#p-landing .home-grid{gap:16px 12px}
+#p-landing .gsq-sq{border:2px solid var(--ink)!important;border-radius:0!important;box-shadow:4px 4px 0 var(--ink)!important;overflow:visible}
+#p-landing .gsq:active{transform:translate(3px,3px)}
+#p-landing .gsq:active .gsq-sq{box-shadow:1px 1px 0 var(--ink)!important}
+#p-landing .gsq-pl{border-radius:0!important;background:var(--ink)!important;color:#FFFDF5!important;font:700 10px/1 var(--mono);padding:3px 6px;top:-2px;inset-inline-end:-2px}
+#p-landing .gsq-nm{font:700 12px/1.2 var(--mono)!important;text-transform:uppercase;letter-spacing:.02em;margin-top:10px}
+#p-landing .home-weekly{border:2px dashed var(--ink)!important;border-radius:0!important;background:#FFFDF5!important;font-family:var(--mono)!important;box-shadow:none!important}
+#p-landing .home-nav{background:#E9D9B8!important;border-top:2px solid var(--ink)!important;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));height:auto!important;align-items:stretch}
+#p-landing .home-nav-btn{border:2px solid var(--ink)!important;border-radius:0!important;background:#FFFDF5!important;box-shadow:3px 3px 0 var(--ink);min-height:48px!important;font:700 11px/1 var(--mono)!important;text-transform:uppercase;letter-spacing:.04em;color:var(--ink)!important}
+#p-landing .home-nav-btn svg{padding:0!important;width:20px!important;height:20px!important;border:0!important;background:none!important}
+#p-landing .home-nav-btn.active{background:var(--ink)!important;color:#FFFDF5!important;box-shadow:none;transform:translate(3px,3px)}
+#p-landing .home-nav-btn.active svg{background:none!important;border:0!important}
 </style>
 </head>
 <body>
