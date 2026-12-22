@@ -1,0 +1,170 @@
+import math
+from PIL import Image,ImageDraw,ImageFilter,ImageChops
+S=4;W=400*S
+def lay():return Image.new('RGBA',(W,W),(0,0,0,0))
+def comp(bg,layers,shadow=(0.25,14,10,(40,50,80))):
+    base=Image.new('RGBA',(W,W),bg+(255,))
+    for L in layers:
+        a=L.split()[3]
+        if shadow:
+            op,bl,off,col=shadow
+            sh=ImageChops.offset(a,0,off*S).filter(ImageFilter.GaussianBlur(bl*S))
+            base=Image.composite(Image.new('RGBA',(W,W),col+(255,)),base,sh.point(lambda v:int(v*op)))
+        base=Image.alpha_composite(base,L)
+    return base.convert('RGB').resize((400,400),Image.LANCZOS)
+def rot(L,deg,c=(W//2,W//2)):return L.rotate(deg,center=c,resample=Image.BICUBIC)
+def D_(L):return ImageDraw.Draw(L)
+def P(L,pts,fill):D_(L).polygon([(x*S,y*S) for x,y in pts],fill=fill)
+def RR(L,x0,y0,x1,y1,r,fill):D_(L).rounded_rectangle((x0*S,y0*S,x1*S,y1*S),radius=r*S,fill=fill)
+def EL(L,x0,y0,x1,y1,fill):D_(L).ellipse((x0*S,y0*S,x1*S,y1*S),fill=fill)
+def LN(L,pts,fill,w):D_(L).line([(x*S,y*S) for x,y in pts],fill=fill,width=int(w*S),joint='curve')
+import os
+def sprite(name,cx,cy,h,deg=0):
+    im=Image.open(os.path.join(os.environ['SPR'],name+'.png')).convert('RGBA');im=im.crop(im.getbbox())
+    sc=h*S/im.height;im=im.resize((int(im.width*sc),int(im.height*sc)),Image.LANCZOS)
+    im=im.rotate(deg,expand=True,resample=Image.BICUBIC)
+    L=lay();L.paste(im,(int(cx*S-im.width/2),int(cy*S-im.height/2)),im);return L
+def sc_dig():
+    bg=(243,217,207)
+    far=lay();P(far,[(0,250),(120,220),(260,235),(400,215),(400,400),(0,400)],(236,192,176))
+    ground=lay();P(ground,[(0,300),(150,285),(300,295),(400,280),(400,400),(0,400)],(196,134,104))
+    mound=lay();d=D_(mound);d.pieslice((215*S,250*S,395*S,370*S),180,360,fill=(139,106,85));d.rectangle((215*S,310*S,395*S,325*S),fill=(139,106,85))
+    hole=lay();EL(hole,190,340,310,372,(70,46,48))
+    gems=lay();P(gems,[(305,262),(319,244),(333,262),(319,284)],(70,180,176));P(gems,[(345,274),(355,260),(367,274),(356,290)],(236,110,150))
+    c=sprite('cat-classic',110,288,130)
+    s=lay();LN(s,[(240,170),(212,344)],(197,138,82),9);RR(s,222,160,262,172,6,(197,138,82))
+    P(s,[(192,330),(232,338),(224,366),(208,372),(190,354)],(154,167,181))
+    dirt=lay();EL(dirt,236,360,262,374,(139,106,85));EL(dirt,250,348,270,362,(139,106,85))
+    return comp(bg,[far,ground,mound,gems,hole,c,s,dirt],(0.22,10,8,(80,40,30)))
+def sc_hoops():
+    bg=(216,228,241)
+    wall=lay();RR(wall,0,0,400,260,0,(206,220,236))
+    floor=lay();P(floor,[(0,300),(400,300),(400,400),(0,400)],(216,170,120));LN(floor,[(0,330),(400,330)],(232,196,150),4)
+    board=lay();RR(board,270,40,380,130,8,(250,250,252));RR(board,304,78,348,108,3,(226,70,60))
+    pole=lay();RR(pole,372,120,384,330,3,(96,106,126))
+    net=lay()
+    for i in range(6):LN(net,[(308+i*8,110),(314+i*6,152)],(255,255,255),2.5)
+    rim=lay();EL(rim,304,104,354,116,(226,70,60))
+    shadow=lay();EL(shadow,90,340,190,360,(60,40,20,80))
+    c=sprite('cat-classic',140,255,120,-8)
+    ball=lay();EL(ball,176,90,226,140,(242,107,58));LN(ball,[(176,115),(226,115)],(190,72,32),3);LN(ball,[(201,90),(201,140)],(190,72,32),3)
+    mv=lay()
+    for y in (96,112,128):LN(mv,[(150,y),(166,y)],(255,255,255,180),3)
+    return comp(bg,[wall,floor,shadow,pole,board,net,rim,c,ball,mv],(0.2,10,8,(30,50,90)))
+def sc_mem():
+    bg=(221,235,227)
+    table=lay();P(table,[(0,250),(400,250),(400,400),(0,400)],(150,196,170))
+    c=sprite('cat-classic',200,215,170)
+    def card(x,y,rotd,face):
+        L=lay();RR(L,x,y,x+110,y+156,11,(250,250,252) if face else (37,55,90))
+        if not face:D_(L).rounded_rectangle(((x+9)*S,(y+9)*S,(x+101)*S,(y+147)*S),radius=7*S,outline=(120,150,200),width=2*S);P(L,[(x+55,y+50),(x+72,y+78),(x+55,y+106),(x+38,y+78)],(238,184,72))
+        else:P(L,[(x+55,y+36),(x+64,y+66),(x+96,y+68),(x+71,y+87),(x+80,y+118),(x+55,y+100),(x+30,y+118),(x+39,y+87),(x+14,y+68),(x+46,y+66)],(238,184,72))
+        return rot(L,rotd,(int((x+55)*S),int((y+78)*S)))
+    cards=[card(40,230,-8,0),card(145,238,3,1),card(250,230,9,0)]
+    return comp(bg,[table,c]+cards,(0.28,12,10,(30,60,50)))
+def sc_draw():
+    bg=(230,225,242)
+    paper=lay();RR(paper,120,70,330,300,12,(252,252,254));LN(paper,[(150,230),(190,150),(225,235),(265,140),(305,215)],(226,72,72),9)
+    paper=rot(paper,-6)
+    pen=lay()
+    RR(pen,248,60,274,230,5,(247,201,64));P(pen,[(248,230),(274,230),(261,268)],(238,206,160));P(pen,[(256,255),(266,255),(261,268)],(60,50,60));RR(pen,248,44,274,66,6,(240,130,150))
+    pen=rot(pen,24,(261*S,250*S))
+    c=sprite('cat-classic',82,290,120)
+    return comp(bg,[paper,pen,c],(0.24,10,8,(60,50,90)))
+def sc_wyr():
+    bg=(240,230,232)
+    l=lay();P(l,[(0,0),(200,0),(200,400),(0,400)],(244,206,200));r=lay();P(r,[(200,0),(400,0),(400,400),(200,400)],(204,220,246))
+    fl=lay();P(fl,[(0,310),(400,310),(400,400),(0,400)],(220,214,222))
+    a=lay();EL(a,40,100,120,180,(226,72,72));b=lay();EL(b,280,100,360,180,(60,110,225))
+    c=sprite('cat-classic',200,255,140)
+    d=lay();LN(d,[(200,0),(200,310)],(255,255,255),3)
+    return comp(bg,[l,r,fl,d,a,b,c],(0.22,10,8,(50,50,80)))
+def sc_nhie():
+    bg=(228,238,235)
+    wall=lay();P(wall,[(0,0),(400,0),(400,330),(0,330)],(214,228,226))
+    floor=lay();P(floor,[(0,330),(400,330),(400,400),(0,400)],(190,176,160))
+    frame=lay();RR(frame,90,40,310,340,10,(120,84,60))
+    light=lay();P(light,[(104,56),(296,56),(296,340),(104,340)],(250,206,90))
+    spill=lay();P(spill,[(104,340),(296,340),(360,400),(40,400)],(250,222,140))
+    c=sprite('cat-ninja',210,265,130)
+    door=lay();P(door,[(104,56),(150,70),(150,326),(104,340)],(181,128,86));EL(door,136,196,144,204,(240,210,130))
+    return comp(bg,[wall,floor,frame,light,spill,c,door],(0.22,10,8,(50,60,60)))
+def sc_ttal():
+    bg=(235,238,224)
+    fl=lay();P(fl,[(0,320),(400,320),(400,400),(0,400)],(214,222,196))
+    a=lay();RR(a,40,50,250,170,30,(54,160,150));P(a,[(90,165),(84,210),(140,168)],(54,160,150));LN(a,[(95,112),(125,138),(190,84)],(255,255,255),14)
+    b=lay();RR(b,236,150,360,236,24,(240,112,96));P(b,[(300,230),(318,270),(280,232)],(240,112,96));LN(b,[(280,172),(318,214)],(255,255,255),9);LN(b,[(318,172),(280,214)],(255,255,255),9)
+    c=sprite('cat-classic',130,300,120)
+    return comp(bg,[fl,a,b,c],(0.22,10,8,(40,60,50)))
+def sc_rps():
+    bg=(226,238,226)
+    fl=lay();P(fl,[(0,300),(400,300),(400,400),(0,400)],(206,222,200))
+    r=lay();P(r,[(50,340),(56,290),(100,262),(150,268),(176,305),(166,345),(110,356)],(150,158,170));P(r,[(66,290),(100,268),(132,274),(92,300)],(184,192,203))
+    p=lay();RR(p,196,260,286,360,6,(255,255,255))
+    for i in range(3):LN(p,[(208,284+i*22),(274,284+i*22)],(190,198,214),4)
+    p=rot(p,-6)
+    sc=lay();LN(sc,[(312,356),(356,272)],(226,226,232),9);LN(sc,[(356,356),(312,272)],(226,226,232),9);EL(sc,300,350,326,376,(226,72,72));EL(sc,342,350,368,376,(226,72,72))
+    c=sprite('cat-cool',200,140,150)
+    return comp(bg,[fl,c,r,p,sc],(0.24,10,8,(40,60,40)))
+def sc_wiz():
+    bg=(233,229,244)
+    fl=lay();EL(fl,60,330,340,380,(214,206,236))
+    st=lay()
+    for (x,y,r_) in [(70,90,16),(330,110,12),(300,60,9),(60,200,9),(340,230,14)]:P(st,[(x,y-r_),(x+r_*.3,y-r_*.3),(x+r_,y),(x+r_*.3,y+r_*.3),(x,y+r_),(x-r_*.3,y+r_*.3),(x-r_,y),(x-r_*.3,y-r_*.3)],(246,196,50))
+    c=sprite('cat-wizard',200,235,210)
+    return comp(bg,[fl,st,c],(0.24,10,8,(60,40,100)))
+def sc_heli():
+    bg=(222,236,246)
+    cl=lay();EL(cl,30,300,140,330,(255,255,255));EL(cl,60,284,130,322,(255,255,255));EL(cl,270,320,380,350,(255,255,255))
+    h=lay();EL(h,80,150,290,270,(40,150,160));P(h,[(270,190),(385,172),(385,200),(272,236)],(40,150,160));P(h,[(366,150),(390,150),(390,214),(370,204)],(30,120,130))
+    RR(h,172,120,204,152,4,(90,100,110));LN(h,[(50,112),(330,112)],(90,100,110),8);LN(h,[(188,116),(188,152)],(90,100,110),8)
+    LN(h,[(100,300),(290,300)],(90,100,110),8);LN(h,[(150,270),(150,300)],(90,100,110),6);LN(h,[(240,270),(240,300)],(90,100,110),6)
+    win=lay();EL(win,98,166,200,252,(190,230,240))
+    c=sprite('cat-classic',148,212,72)
+    m=Image.new('L',(W,W),0);ImageDraw.Draw(m).ellipse((98*S,166*S,200*S,252*S),fill=255);c.putalpha(ImageChops.multiply(c.split()[3],m))
+    return comp(bg,[cl,h,win,c],(0.22,10,8,(40,60,90)))
+def sc_dodge():
+    bg=(218,240,244)
+    fl=lay();P(fl,[(0,350),(400,350),(400,400),(0,400)],(236,214,160))
+    rk=lay();P(rk,[(290,40),(340,30),(372,70),(352,110),(300,100)],(150,158,170));P(rk,[(60,20),(104,30),(116,64),(84,84),(52,60)],(150,158,170))
+    bub=lay()
+    for (x,y,r_) in [(300,210,10),(320,180,7),(340,150,12)]:D_(bub).ellipse(((x-r_)*S,(y-r_)*S,(x+r_)*S,(y+r_)*S),outline=(255,255,255),width=3*S)
+    c=sprite('sub',190,225,150)
+    return comp(bg,[fl,rk,bub,c],(0.22,10,8,(30,70,90)))
+def sc_tower():
+    bg=(218,234,247)
+    cl=lay();EL(cl,40,60,130,90,(255,255,255));EL(cl,70,44,130,84,(255,255,255));EL(cl,270,110,360,138,(255,255,255))
+    pl=lay()
+    for (x,y,w) in [(30,340,160),(250,250,120),(90,190,100)]:RR(pl,x,y,x+w,y+16,7,(110,190,110));RR(pl,x,y+10,x+w,y+34,8,(160,110,70))
+    coin=lay();EL(coin,284,190,328,234,(246,196,50));EL(coin,294,200,318,224,(255,226,120))
+    c=sprite('cat-classic',140,285,100)
+    return comp(bg,[cl,pl,coin,c],(0.2,10,8,(30,60,90)))
+def sc_roof():
+    bg=(245,214,200)
+    moon=lay();EL(moon,290,40,350,100,(255,244,214))
+    b1=lay();RR(b1,20,230,190,420,6,(54,70,104))
+    b2=lay();RR(b2,210,170,380,420,6,(70,88,128))
+    wins=lay()
+    for r_ in range(3):
+        for c_ in range(3):RR(wins,36+c_*50,252+r_*46,64+c_*50,280+r_*46,3,(250,210,100) if (r_+c_)%2 else (110,126,160))
+    for r_ in range(4):
+        for c_ in range(3):RR(wins,226+c_*50,192+r_*48,254+c_*50,220+r_*48,3,(250,210,100) if (r_*2+c_)%3 else (110,126,160))
+    c=sprite('cat-ninja',270,128,100)
+    return comp(bg,[moon,b1,b2,wins,c],(0.24,10,8,(80,50,40)))
+def sc_stack():
+    bg=(246,238,200)
+    gr=lay();P(gr,[(0,350),(400,350),(400,400),(0,400)],(168,200,140))
+    L=lay()
+    for (x,y,w,h,c_) in [(70,270,260,80,(196,150,96)),(110,190,180,80,(210,164,108))]:
+        RR(L,x,y,x+w,y+h,6,c_);RR(L,x+w/2-12,y,x+w/2+12,y+h,0,(236,206,160))
+    c=sprite('cat-classic',200,135,110)
+    return comp(bg,[gr,L,c],(0.24,10,8,(80,60,30)))
+def sc_rooms():
+    bg=(247,228,232)
+    fl=lay();P(fl,[(0,330),(400,330),(400,400),(0,400)],(236,208,214))
+    cs=[sprite('cat-classic',110,215,110),sprite('cat-cool',200,205,110),sprite('cat-king',290,215,110)]
+    L=lay();RR(L,50,250,350,330,34,(156,96,200));RR(L,30,225,90,335,22,(130,76,176));RR(L,310,225,370,335,22,(130,76,176))
+    return comp(bg,[fl]+cs+[L],(0.24,10,8,(80,40,80)))
+fn={'dig':sc_dig,'draw':sc_draw,'memory':sc_mem,'wyr':sc_wyr,'nhie':sc_nhie,'ttal':sc_ttal,'rps':sc_rps,'bball':sc_hoops,'wiz':sc_wiz,'heli':sc_heli,'dodge':sc_dodge,'tower':sc_tower,'roof':sc_roof,'stack':sc_stack,'rooms':sc_rooms}
+OUT=os.environ.get('OUT','out');os.makedirs(OUT,exist_ok=True)
+for n,f in fn.items():f().save(os.path.join(OUT,n+'.jpg'),quality=93)
