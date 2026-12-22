@@ -3000,23 +3000,20 @@ h1,h2,h3{letter-spacing:-.01em}
 #p-landing .home-nav-btn svg{padding:0!important;width:20px!important;height:20px!important;border:0!important;background:none!important}
 #p-landing .home-nav-btn.active{background:var(--ink)!important;color:#FFFDF5!important;box-shadow:none;transform:translate(3px,3px)}
 #p-landing .home-nav-btn.active svg{background:none!important;border:0!important}
-/* ===== RETRO DESKTOP WINDOW (v299): centred window on wide screens ===== */
+/* ===== RETRO DESKTOP (v300): keep the v297 desktop proportions ===== */
 @media (min-width:768px){
-  :root{--win:clamp(760px,70vw,1200px)}
-  html,body{background:#E9D9B8 repeating-linear-gradient(45deg,rgba(36,22,58,.07) 0 2px,transparent 2px 12px)!important}
-  #p-landing{inset:0 max(0px,calc((100vw - var(--win))/2))!important;width:auto!important;max-width:none!important;border-inline:2px solid var(--ink);box-shadow:8px 0 0 rgba(36,22,58,.25),-8px 0 0 rgba(36,22,58,.25)}
-  #p-landing .home-top,#p-landing .home-panel{--w:var(--win)!important;padding-inline:16px!important}
-  #p-landing .home-panel{padding-bottom:48px!important}
-  #p-landing .home-nav{position:sticky!important;bottom:0!important;top:auto!important;align-self:stretch!important;margin:auto 0 0!important;height:auto!important;border:0!important;border-top:2px solid var(--ink)!important;border-radius:0!important;padding:8px 10px!important;gap:6px!important;background:#E9D9B8!important}
-  #p-landing .home-nav-btn{flex:1!important;flex-direction:column!important}
-  #p-landing .home-feat h2{max-width:none!important}
-  #p-landing .home-feat p{max-width:60%!important}
-  #p-landing .home-panel>*{max-width:none!important}
-  #p-landing .home-nav{order:3!important}
-  #p-landing .home-panel.active::before{grid-column:1/-1}
-  .room-overlay{background:#E9D9B8 repeating-linear-gradient(45deg,rgba(36,22,58,.07) 0 2px,transparent 2px 12px)!important;justify-content:center}
-  .room-overlay .room-panel{width:100%!important;max-width:var(--win)!important;border-inline:2px solid var(--ink);background:var(--page)!important}
+  #p-landing .home-top{z-index:19!important;height:64px!important}
+  #p-landing .home-nav{z-index:21!important}
+  #p-landing .home-top,#p-landing .home-panel{padding-inline:max(16px,calc((100% - var(--w,860px))/2))!important}
+  #p-landing .home-panel.active::before{margin-inline:calc(-1*max(16px,(100% - var(--w,860px))/2));padding-inline:max(16px,calc((100% - var(--w,860px))/2));grid-column:1/-1}
+  #p-landing .home-nav{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;gap:6px!important}
+  #p-landing .home-nav-btn.active{background:var(--yellow,#FFC531)!important;color:var(--ink)!important;box-shadow:3px 3px 0 #FFFDF5!important;transform:none!important}
+  #p-landing .home-nav-btn{flex-direction:row!important;gap:6px!important;min-height:44px!important;padding:0 14px!important}
 }
+@media (min-width:1100px){#p-landing .home-top,#p-landing .home-panel{--w:1080px}}
+/* v300 fixes: tabs centred in the 66px bar, cards start below the bar, no COLLECTION strip on desktop */
+@media (min-width:768px){#p-landing .home-nav{margin-top:-55px!important}#p-landing .home-panel{margin-top:27px!important}#p-landing .home-panel.active::before{display:none!important}}
+
 </style>
 </head>
 <body>
