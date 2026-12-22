@@ -2949,14 +2949,6 @@ html,body{background:#E4E7EC!important}
 .home-skin-btn canvas{width:100%!important;height:100%!important}
 .home-profile{max-height:44px;overflow:hidden}
 .home-card,.home-feat{box-shadow:none!important;border:0!important}
-.lp-game .lp-game-art{--cover:none!important;position:relative;background:var(--gx)!important;border:0!important;aspect-ratio:1/1;height:auto!important}
-.lp-game .lp-game-art>*{position:relative;z-index:2}
-.lp-game .lp-game-art::after{content:"";position:absolute;left:50%;top:50%;z-index:1}
-.lp-game--dodge{--gx:linear-gradient(180deg,#0891B2,#0E7490)}.lp-game--hop{--gx:linear-gradient(180deg,#3B82F6,#1D4ED8)}.lp-game--roof{--gx:linear-gradient(180deg,#F43F5E,#BE123C)}.lp-game--stack{--gx:linear-gradient(180deg,#F59E0B,#B45309)}
-.lp-game--dodge .lp-game-art::after{width:34px;height:34px;margin:-24px 0 0 -24px;border:7px solid #fff;border-radius:50%}
-.lp-game--hop .lp-game-art::after{width:0;height:0;margin:-28px 0 0 -30px;border-left:30px solid transparent;border-right:30px solid transparent;border-bottom:54px solid #fff}
-.lp-game--roof .lp-game-art::after{width:16px;height:44px;margin:-14px 0 0 -36px;background:#fff;border-radius:3px;box-shadow:24px 14px 0 #fff,48px -10px 0 #fff}
-.lp-game--stack .lp-game-art::after{width:52px;height:20px;margin:-10px 0 0 -26px;background:#fff;border-radius:3px;box-shadow:0 24px 0 #fff,0 -24px 0 #fff}
 .home-profile{background:#fff!important;color:#0B0D12!important;border:0!important;border-radius:999px!important;height:44px;max-height:44px;padding:4px 14px 4px 4px!important;display:flex;align-items:center;gap:8px;box-shadow:none!important}
 .home-profile #home-nick-name{color:#0B0D12!important;font-size:14px;font-weight:700;padding-inline-start:10px}
 .home-skin-btn{display:none!important}
@@ -2973,6 +2965,13 @@ html,body{background:#E4E7EC!important}
 :root{--page:#E4E7EC;--cream:#fff}
 .room-overlay,.room-panel{background:#E4E7EC!important}
 .cam-slide-pill.on{color:var(--ink)!important}
+/* solo: keep the v300 cover pictures */
+.lp-game--dodge{--cover:url(/previews/cover-dodge.jpg?v=297);--cbg:#1F8A9A}.lp-game--hop{--cover:url(/previews/cover-tower.jpg?v=297);--cbg:#6FB4EA}.lp-game--roof{--cover:url(/previews/cover-roof.jpg?v=297);--cbg:#E58C8A}.lp-game--stack{--cover:url(/previews/cover-stack.jpg?v=297);--cbg:#BFE3EE}.lp-game{background:none!important;border:0!important;box-shadow:none!important;overflow:visible}.lp-game .lp-game-art{height:auto!important;aspect-ratio:1/1;background:var(--cbg) var(--cover) center/cover no-repeat!important;border:var(--stroke) solid var(--ink);border-radius:var(--r);box-shadow:0 4px 0 var(--ink);transition:transform var(--t-fast),box-shadow var(--t-fast)}.lp-game:active .lp-game-art{transform:translateY(3px);box-shadow:var(--sh-press)}.lp-game-play{display:none!important}.lp-game-cap{padding:8px 2px 0!important}.lp-game-cap b{font-weight:700!important;color:var(--ink)!important}.lp-game-cap span{color:var(--muted)!important}@media (min-width:900px){.home-panel .lp-games{grid-template-columns:repeat(4,1fr)!important;gap:18px!important}}@media (max-width:599px){.home-panel .lp-games{grid-template-columns:1fr 1fr;gap:14px}.lp-game-cap{flex-direction:column;gap:1px}.lp-game-cap b{font-size:14px}.lp-game-cap span{font-size:13px}}@media (min-width:900px){.lp-game-cap b{font-size:18px!important}.lp-game-cap span{font-size:15px!important}}
+#p-landing .gsq-sq svg{stroke-width:2!important}
+#p-landing .home-feat-art{stroke-width:1.6!important}
+#p-landing .home-card svg{stroke-width:2!important}
+
+The cover urls above are the version-less names; if the live site uses ?v=NNN query strings on cover urls (look at the existing --cover lines in the file, v297 used cache-busting numbers), reuse exactly those existing --cover and --cbg values from the earlier lp-game--dodge/hop/roof/stack lines of the design system in the file (same files as v300), not new ones.
 </style>
 </head>
 <body>
