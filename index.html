@@ -2974,8 +2974,30 @@ html,body{background:#E4E7EC!important}
 #p-landing .gsq-sq svg{stroke-width:2!important}
 #p-landing .home-feat-art{stroke-width:1.6!important}
 #p-landing .home-card svg{stroke-width:2!important}
-
-The cover urls above are the version-less names; if the live site uses ?v=NNN query strings on cover urls (look at the existing --cover lines in the file, v297 used cache-busting numbers), reuse exactly those existing --cover and --cbg values from the earlier lp-game--dodge/hop/roof/stack lines of the design system in the file (same files as v300), not new ones.
+/* v305: centred captions, shop tab, big coin counter */
+.home-h,.home-sect h2,.me-skin-h,.me-group-h{text-align:center!important}
+.home-sect{justify-content:center!important;gap:10px!important}
+.home-card{align-items:center!important;text-align:center!important}
+.home-card-txt{text-align:center!important}
+.lp-game-cap{flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;text-align:center!important}
+.lp-game-cap b{max-width:100%!important}
+.gsq-nm,.landing-join-label,.landing-top-rooms-title{text-align:center!important}
+.landing-join-inline{align-items:center!important;text-align:center!important}
+.me-hero-name{justify-content:center!important;padding:6px 20px!important;text-align:center!important}
+.me-hero-name .me-pen{margin-inline-start:2px!important}
+.me-hero{align-items:center!important;text-align:center!important}
+.me-skin-h,.me-group-h{margin-inline:0!important}
+.home-top{position:relative!important}
+.home-coins{display:flex!important;align-items:center!important;gap:8px!important;height:40px!important;padding:0 18px!important;border:0!important;border-radius:var(--r-full)!important;background:#fff!important;color:var(--ink)!important;font-family:var(--font)!important;font-size:22px!important;font-weight:800!important;cursor:pointer!important}
+.home-coins svg{width:24px!important;height:24px!important}
+.shop-bal{display:flex!important;flex-direction:column!important;align-items:center!important;gap:4px!important;margin:4px 0 8px!important;text-align:center!important}
+.shop-bal-l{font-size:15px!important;font-weight:700!important;color:var(--muted)!important}
+.shop-bal-n{display:flex!important;align-items:center!important;justify-content:center!important;gap:12px!important;font-size:56px!important;line-height:1.1!important;font-weight:800!important;color:var(--ink)!important}
+.shop-bal-n svg{width:48px!important;height:48px!important}
+.me-skin-p{font-size:14px!important}
+@media (min-width:900px){#home-panel-shop>*{max-width:680px!important;margin-left:auto!important;margin-right:auto!important}}
+@media (min-width:900px){.home-coins{margin-inline-start:auto!important;margin-inline-end:8px!important;font-size:18px!important;padding:0 14px!important}.home-coins svg{width:20px!important;height:20px!important}.home-nav-btn{padding:0 10px!important;gap:6px!important}}
+@media (max-width:899px){.home-nav{padding-inline:2px!important}.home-nav-btn{min-width:0!important;padding:3px 4px!important;margin:0 1px!important}.home-coins{font-size:18px!important;padding:0 12px!important}.home-coins svg{width:20px!important;height:20px!important}}
 </style>
 </head>
 <body>
@@ -3012,6 +3034,7 @@ The cover urls above are the version-less names; if the live site uses ?v=NNN qu
 <div class="page" id="p-landing">
   <div class="home-top">
     <a class="landing-nav-logo" href="#" dir="ltr">Side Mission</a>
+    <button type="button" class="home-coins" onclick="homeTab('shop')" aria-label="Shop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v9M9.5 10c0-1 1-1.6 2.5-1.6s2.5.6 2.5 1.6-1 1.4-2.5 1.8-2.5.8-2.5 1.8 1 1.6 2.5 1.6 2.5-.6 2.5-1.6"/></svg><b class="coin-n">0</b></button>
     <button type="button" class="home-profile" id="home-nick-chip" onclick="homeTab('me')" data-i-aria="profileOpen" aria-label="Your profile"><span class="home-skin-btn" id="home-skin-btn"><canvas width="128" height="128"></canvas></span><span id="home-nick-name" dir="auto"></span><span class="home-nick-av" id="home-nick-av" hidden>?</span></button>
   </div>
   <p class="landing-intro" data-i="landingIntro">New game every week! Side Mission: free party games to play online with friends. Would You Rather, Never Have I Ever, drawing, Hoops, Dig, Wizard Duel, Chopper Strike and more. Open a room, share the code and play right in the browser.</p>
@@ -3063,6 +3086,11 @@ The cover urls above are the version-less names; if the live site uses ?v=NNN qu
         </div>
       </div>
   </div>
+  <div class="home-panel" id="home-panel-shop">
+    <h2 class="home-h" data-i="navShop">Shop</h2>
+    <div class="shop-bal"><span class="shop-bal-l" data-i="shopBal">Your coins</span><span class="shop-bal-n"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v9M9.5 10c0-1 1-1.6 2.5-1.6s2.5.6 2.5 1.6-1 1.4-2.5 1.8-2.5.8-2.5 1.8 1 1.6 2.5 1.6 2.5-.6 2.5-1.6"/></svg><b class="coin-n">0</b></span></div>
+    <div class="me-skin-box"><div class="me-skin-h" data-i="meSkin">Skin</div><div class="me-skins" id="me-skins"></div></div>
+  </div>
   <div class="home-panel" id="home-panel-me">
     <h2 class="sr-only" data-i="navMe">Me</h2>
     <div class="me-hero">
@@ -3070,7 +3098,6 @@ The cover urls above are the version-less names; if the live site uses ?v=NNN qu
       <button type="button" class="me-hero-name" id="me-hero-name" onclick="nickSheetOpen(null)" data-i-aria="meEditNick" aria-label="Edit nickname"><span id="me-nick-val" dir="auto"></span><i class="me-pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5l1-4.2L15.6 5.2a2.1 2.1 0 0 1 3 0l.2.2a2.1 2.1 0 0 1 0 3L8.7 18.5z"/><path d="M13.4 7.4l3.2 3.2"/></svg></i></button>
     </div>
     <div class="me-list">
-      <div class="me-skin-box"><div class="me-skin-h" data-i="meSkin">Skin</div><div class="me-skins" id="me-skins"></div></div>
       <h3 class="me-group-h" data-i="meSettings">Settings</h3>
       <div class="me-group">
         <button class="me-row opens" onclick="showPage('p-lang')"><span data-i="language">Language</span><span class="me-row-val" id="cur-lang-val">English</span></button>
@@ -3101,6 +3128,7 @@ The cover urls above are the version-less names; if the live site uses ?v=NNN qu
     <button class="home-nav-btn active" id="home-tab-play" role="tab" aria-selected="true" onclick="homeTab('play')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.4 12 5l8 6.4V20h-5v-5H9v5H4z"/></svg><span data-i="navPlay">Play</span></button>
     <button class="home-nav-btn" id="home-tab-rooms" role="tab" aria-selected="false" onclick="homeTab('rooms')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3.4"/><path d="M3 20c0-3.5 2.7-5.6 6-5.6s6 2.1 6 5.6"/><path d="M15.4 5.9a3.2 3.2 0 1 1 1.3 6M17.6 14.6c2.1.6 3.4 2.5 3.4 5.4"/></svg><span data-i="navRooms">Rooms</span></button>
     <button class="home-nav-btn" id="home-tab-solo" role="tab" aria-selected="false" onclick="homeTab('solo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.2 8h9.6a4.4 4.4 0 0 1 4.2 5.7l-1 3.3a2.3 2.3 0 0 1-3.9.9L14.4 16H9.6l-1.7 1.9a2.3 2.3 0 0 1-3.9-.9l-1-3.3A4.4 4.4 0 0 1 7.2 8z"/><path d="M8.2 10.8v3M6.7 12.3h3M15.6 11.6h.01M17.6 13.3h.01"/></svg><span data-i="navSolo">Solo</span></button>
+    <button class="home-nav-btn" id="home-tab-shop" role="tab" aria-selected="false" onclick="homeTab('shop')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h14l-1 10H6L5 9z"/><path d="M9 9V7a3 3 0 0 1 6 0v2"/></svg><span data-i="navShop">Shop</span></button>
     <button class="home-nav-btn" id="home-tab-me" role="tab" aria-selected="false" onclick="homeTab('me')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9.6 4.6 4l4.2 2.7a8.6 8.6 0 0 1 6.4 0L19.4 4 19 9.6a7.4 7.4 0 0 1 1 3.7C20 17.5 16.4 20 12 20s-8-2.5-8-6.7c0-1.3.4-2.6 1-3.7z"/><path d="M9.4 13h.01M14.6 13h.01"/></svg><span data-i="navMe">Me</span></button>
   </nav>
 </div>
@@ -3892,13 +3920,13 @@ const israelHour = () => israelDate().getUTCHours();
 // Home shell (phase 3): bottom nav, featured card, action cards, game squares, Me tab
 (function(){
   var add={
-    en:{landingIntro:'New game every week! Side Mission: free party games to play online with friends. Would You Rather, Never Have I Ever, drawing, Hoops, Dig, Wizard Duel, Chopper Strike and more. Open a room, share the code and play right in the browser.',navPlay:'Play',navRooms:'Rooms',navSolo:'Solo',navMe:'Me',homePlay:'Play',homeFeatNew:'New',homeFeatSub_dig:'Dig for diamonds, up to 8 players',homeOpenSub:'Pick any game inside',homeJoinTitle:'Join with code',homeJoinSub:'Got a code from a friend?',homeGamesTitle:'Games in every room',homeNickSet:'Set nickname',meNickname:'Nickname'},
-    he:{landingIntro:'משחק חדש כל שבוע! Side Mission: משחקי מסיבה בחינם לשחק אונליין עם חברים. מה היית מעדיף, אף פעם לא, ציור, Hoops, Dig, דו-קרב קוסמים, Chopper Strike ועוד. פותחים חדר, שולחים קוד ומשחקים ישר בדפדפן.',navPlay:'שחק',navRooms:'חדרים',navSolo:'סולו',navMe:'אני',homePlay:'שחק',homeFeatNew:'חדש',homeFeatSub_dig:'חופרים יהלומים, עד 8 שחקנים',homeOpenSub:'בוחרים משחק בפנים',homeJoinTitle:'הצטרף עם קוד',homeJoinSub:'קיבלת קוד מחבר?',homeGamesTitle:'משחקים בכל חדר',homeNickSet:'בחר כינוי',meNickname:'כינוי'},
-    es:{navPlay:'Jugar',navRooms:'Salas',navSolo:'Solo',navMe:'Yo',homePlay:'Jugar',homeFeatNew:'Nuevo',homeFeatSub_dig:'Excava diamantes, hasta 8 jugadores',homeOpenSub:'Elige el juego dentro',homeJoinTitle:'Unirse con código',homeJoinSub:'¿Te pasaron un código?',homeGamesTitle:'Juegos en cada sala',homeNickSet:'Elige apodo',meNickname:'Apodo',footerAbout:'Acerca de',footerPrivacy:'Privacidad',footerTerms:'Términos',footerContact:'Contacto',landingJoinLabel:'Unirse a una sala'},
-    fr:{navPlay:'Jouer',navRooms:'Salons',navSolo:'Solo',navMe:'Moi',homePlay:'Jouer',homeFeatNew:'Nouveau',homeFeatSub_dig:'Creuse des diamants, jusqu’à 8 joueurs',homeOpenSub:'Choisis le jeu à l’intérieur',homeJoinTitle:'Rejoindre avec un code',homeJoinSub:'Un ami t’a donné un code ?',homeGamesTitle:'Jeux dans chaque salon',homeNickSet:'Choisir un pseudo',meNickname:'Pseudo'},
-    ru:{navPlay:'Играть',navRooms:'Комнаты',navSolo:'Соло',navMe:'Я',homePlay:'Играть',homeFeatNew:'Новое',homeFeatSub_dig:'Копай алмазы, до 8 игроков',homeOpenSub:'Выберите игру внутри',homeJoinTitle:'Войти по коду',homeJoinSub:'Друг прислал код?',homeGamesTitle:'Игры в каждой комнате',homeNickSet:'Выбрать ник',meNickname:'Ник',footerAbout:'О проекте',footerPrivacy:'Конфиденциальность',footerTerms:'Условия',footerContact:'Связаться',landingJoinLabel:'Войти в комнату'},
-    ar:{navPlay:'العب',navRooms:'الغرف',navSolo:'فردي',navMe:'أنا',homePlay:'العب',homeFeatNew:'جديد',homeFeatSub_dig:'احفر بحثًا عن الألماس، حتى 8 لاعبين',homeOpenSub:'اختاروا اللعبة في الداخل',homeJoinTitle:'انضم برمز',homeJoinSub:'هل أرسل لك صديق رمزًا؟',homeGamesTitle:'ألعاب في كل غرفة',homeNickSet:'اختر اسمًا',meNickname:'الاسم المستعار',footerAbout:'حول',footerPrivacy:'الخصوصية',footerTerms:'الشروط',footerContact:'تواصل',landingJoinLabel:'انضم إلى غرفة'},
-    pt:{navPlay:'Jogar',navRooms:'Salas',navSolo:'Solo',navMe:'Eu',homePlay:'Jogar',homeFeatNew:'Novo',homeFeatSub_dig:'Cave diamantes, até 8 jogadores',homeOpenSub:'Escolha o jogo lá dentro',homeJoinTitle:'Entrar com código',homeJoinSub:'Recebeu um código de um amigo?',homeGamesTitle:'Jogos em cada sala',homeNickSet:'Escolher apelido',meNickname:'Apelido',footerAbout:'Sobre',footerPrivacy:'Privacidade',footerTerms:'Termos',footerContact:'Contato',landingJoinLabel:'Entrar numa sala'}
+    en:{landingIntro:'New game every week! Side Mission: free party games to play online with friends. Would You Rather, Never Have I Ever, drawing, Hoops, Dig, Wizard Duel, Chopper Strike and more. Open a room, share the code and play right in the browser.',navPlay:'Play',navRooms:'Rooms',navSolo:'Solo',navShop:'Shop',shopBal:'Your coins',navMe:'Me',homePlay:'Play',homeFeatNew:'New',homeFeatSub_dig:'Dig for diamonds, up to 8 players',homeOpenSub:'Pick any game inside',homeJoinTitle:'Join with code',homeJoinSub:'Got a code from a friend?',homeGamesTitle:'Games in every room',homeNickSet:'Set nickname',meNickname:'Nickname'},
+    he:{landingIntro:'משחק חדש כל שבוע! Side Mission: משחקי מסיבה בחינם לשחק אונליין עם חברים. מה היית מעדיף, אף פעם לא, ציור, Hoops, Dig, דו-קרב קוסמים, Chopper Strike ועוד. פותחים חדר, שולחים קוד ומשחקים ישר בדפדפן.',navPlay:'שחק',navRooms:'חדרים',navSolo:'סולו',navShop:'חנות',shopBal:'המטבעות שלך',navMe:'אני',homePlay:'שחק',homeFeatNew:'חדש',homeFeatSub_dig:'חופרים יהלומים, עד 8 שחקנים',homeOpenSub:'בוחרים משחק בפנים',homeJoinTitle:'הצטרף עם קוד',homeJoinSub:'קיבלת קוד מחבר?',homeGamesTitle:'משחקים בכל חדר',homeNickSet:'בחר כינוי',meNickname:'כינוי'},
+    es:{navPlay:'Jugar',navRooms:'Salas',navSolo:'Solo',navShop:'Tienda',shopBal:'Tus monedas',navMe:'Yo',homePlay:'Jugar',homeFeatNew:'Nuevo',homeFeatSub_dig:'Excava diamantes, hasta 8 jugadores',homeOpenSub:'Elige el juego dentro',homeJoinTitle:'Unirse con código',homeJoinSub:'¿Te pasaron un código?',homeGamesTitle:'Juegos en cada sala',homeNickSet:'Elige apodo',meNickname:'Apodo',footerAbout:'Acerca de',footerPrivacy:'Privacidad',footerTerms:'Términos',footerContact:'Contacto',landingJoinLabel:'Unirse a una sala'},
+    fr:{navPlay:'Jouer',navRooms:'Salons',navSolo:'Solo',navShop:'Boutique',shopBal:'Tes pièces',navMe:'Moi',homePlay:'Jouer',homeFeatNew:'Nouveau',homeFeatSub_dig:'Creuse des diamants, jusqu’à 8 joueurs',homeOpenSub:'Choisis le jeu à l’intérieur',homeJoinTitle:'Rejoindre avec un code',homeJoinSub:'Un ami t’a donné un code ?',homeGamesTitle:'Jeux dans chaque salon',homeNickSet:'Choisir un pseudo',meNickname:'Pseudo'},
+    ru:{navPlay:'Играть',navRooms:'Комнаты',navSolo:'Соло',navShop:'Магазин',shopBal:'Твои монеты',navMe:'Я',homePlay:'Играть',homeFeatNew:'Новое',homeFeatSub_dig:'Копай алмазы, до 8 игроков',homeOpenSub:'Выберите игру внутри',homeJoinTitle:'Войти по коду',homeJoinSub:'Друг прислал код?',homeGamesTitle:'Игры в каждой комнате',homeNickSet:'Выбрать ник',meNickname:'Ник',footerAbout:'О проекте',footerPrivacy:'Конфиденциальность',footerTerms:'Условия',footerContact:'Связаться',landingJoinLabel:'Войти в комнату'},
+    ar:{navPlay:'العب',navRooms:'الغرف',navSolo:'فردي',navShop:'المتجر',shopBal:'عملاتك',navMe:'أنا',homePlay:'العب',homeFeatNew:'جديد',homeFeatSub_dig:'احفر بحثًا عن الألماس، حتى 8 لاعبين',homeOpenSub:'اختاروا اللعبة في الداخل',homeJoinTitle:'انضم برمز',homeJoinSub:'هل أرسل لك صديق رمزًا؟',homeGamesTitle:'ألعاب في كل غرفة',homeNickSet:'اختر اسمًا',meNickname:'الاسم المستعار',footerAbout:'حول',footerPrivacy:'الخصوصية',footerTerms:'الشروط',footerContact:'تواصل',landingJoinLabel:'انضم إلى غرفة'},
+    pt:{navPlay:'Jogar',navRooms:'Salas',navSolo:'Solo',navShop:'Loja',shopBal:'Suas moedas',navMe:'Eu',homePlay:'Jogar',homeFeatNew:'Novo',homeFeatSub_dig:'Cave diamantes, até 8 jogadores',homeOpenSub:'Escolha o jogo lá dentro',homeJoinTitle:'Entrar com código',homeJoinSub:'Recebeu um código de um amigo?',homeGamesTitle:'Jogos em cada sala',homeNickSet:'Escolher apelido',meNickname:'Apelido',footerAbout:'Sobre',footerPrivacy:'Privacidade',footerTerms:'Termos',footerContact:'Contato',landingJoinLabel:'Entrar numa sala'}
   };
   Object.keys(add).forEach(function(lang){
     if(T[lang]) Object.assign(T[lang],add[lang]);
@@ -5269,7 +5297,7 @@ function roomsRecentRender(){
   el.innerHTML=h;
 }
 function homeTab(which){
-  if(which==='me') try{skinPickerRender();}catch(e){}
+  if(which==='me'||which==='shop') try{skinPickerRender();}catch(e){}
   setTimeout(gpvQueue,60);
   document.querySelectorAll('.home-panel').forEach(function(p){ p.classList.toggle('active',p.id==='home-panel-'+which); });
   document.querySelectorAll('.home-nav-btn').forEach(function(b){ var on=b.id==='home-tab-'+which; b.classList.toggle('active',on); b.setAttribute('aria-selected',on?'true':'false'); });
@@ -5495,7 +5523,7 @@ function skinHomeRender(){
 }
 // home: tap your skin -> the Me tab, scrolled to the skin picker
 function skinOpenPicker(){
-  try{homeTab('me');}catch(e){}
+  try{homeTab('shop');}catch(e){}
   var el=document.getElementById('me-skins'); if(!el) return;
   setTimeout(function(){ try{el.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){} el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); },60);
 }
@@ -5516,8 +5544,7 @@ function skinPickerRender(){
     var pr=b.querySelector('.me-skin-p'); if(!pr){ pr=document.createElement('span'); pr.className='me-skin-p'; b.appendChild(pr); }
     pr.textContent=own?'':String(SKIN_PRICE[id]|0);
   });
-  var h=el.parentNode&&el.parentNode.querySelector('.me-skin-h');
-  if(h){ var cb=h.querySelector('.me-coins'); if(!cb){ cb=document.createElement('span'); cb.className='me-coins'; h.appendChild(cb); } cb.textContent=_wal.ok?(_wal.c+' '+_wt('coins')):''; }
+  [].forEach.call(document.querySelectorAll('.coin-n'),function(n){ n.textContent=_wal.ok?String(_wal.c):'0'; });
 }
 // ── the Side Mission cat: flat colours, one dark outline weight, shared by both solo games ──
 var _FL='#22163A';
