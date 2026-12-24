@@ -1,9 +1,12 @@
 ﻿// Firebase Cloud Messaging + Offline Cache Service Worker
 
+// gstatic blocked or offline: the worker must still register (cache + offline work, only push messages are lost)
+try{
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js');
+}catch(e){}
 
-const CACHE_NAME = 'flash-arena-v305';
+const CACHE_NAME = 'flash-arena-v306';
 // App shell precached so the app still opens offline. HTML uses a
 // network-first strategy below, so online users always get the latest version.
 const urlsToCache = [
@@ -23,8 +26,8 @@ const firebaseConfig = {
   appId: '1:208737763122:web:752bd9566561a85211612b'
 };
 
-firebase.initializeApp(firebaseConfig);
-const messaging = firebase.messaging();
+let messaging=null;
+try{ firebase.initializeApp(firebaseConfig); messaging = firebase.messaging(); }catch(e){}
 
 // ══════════ SERVICE WORKER LIFECYCLE ══════════
 
@@ -110,7 +113,7 @@ self.addEventListener('fetch', event => {
 // ══════════ FIREBASE MESSAGING ══════════
 
 // Handle background messages
-messaging.onBackgroundMessage(function(payload) {
+if(messaging) messaging.onBackgroundMessage(function(payload) {
   console.log('[FCM BG] Received background message:', payload);
   if (!payload.notification) return;
 

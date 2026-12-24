@@ -2974,6 +2974,7 @@ html,body{background:#E4E7EC!important}
 #p-landing .gsq-sq svg{stroke-width:2!important}
 #p-landing .home-feat-art{stroke-width:1.6!important}
 #p-landing .home-card svg{stroke-width:2!important}
+.solo-coins{display:block!important;width:100%!important;text-align:center!important;margin:0 0 14px!important;font-size:17px!important;font-weight:800!important;color:var(--ink)!important;min-height:1.3em}.solo-coins:empty{display:none!important}
 /* v305: centred captions, shop tab, big coin counter */
 .home-h,.home-sect h2,.me-skin-h,.me-group-h{text-align:center!important}
 .home-sect{justify-content:center!important;gap:10px!important}
@@ -3160,6 +3161,7 @@ html,body{background:#E4E7EC!important}
     <div class="dodge-final" id="dodge-final">0</div>
     <div class="dodge-lbl" id="dodge-death-lbl" data-i="dodgeDistance">distance</div>
     <div class="dodge-best" id="dodge-best"></div>
+    <div class="solo-coins" aria-live="polite"></div>
     <button class="dodge-play" id="dodge-btn-retry" data-i="dodgeRetry">Try again</button>
     <button class="dodge-leave" id="dodge-btn-leave" data-i="dodgeExit">Exit</button>
     </div>
@@ -3216,6 +3218,7 @@ html,body{background:#E4E7EC!important}
     <div class="tower-final" id="tower-final">0</div>
     <div class="tower-lbl" id="tower-death-lbl" data-i="towerHeight">height</div>
     <div class="tower-best" id="tower-best"></div>
+    <div class="solo-coins" aria-live="polite"></div>
     <button class="tower-play" id="tower-btn-retry" data-i="towerRetry">Try again</button>
     <button class="tower-leave" id="tower-btn-leave" data-i="towerExit">Exit</button>
     </div>
@@ -3272,6 +3275,7 @@ html,body{background:#E4E7EC!important}
     <div class="tower-lbl" id="roof-death-lbl" data-i="roofScore">score</div>
     <div class="roof-fishes" id="roof-fishes"></div>
     <div class="tower-best" id="roof-best"></div>
+    <div class="solo-coins" aria-live="polite"></div>
     <button class="tower-play" id="roof-btn-retry" data-i="towerRetry">Try again</button>
     <button class="tower-leave" id="roof-btn-leave" data-i="towerExit">Exit</button>
     </div>
@@ -3325,6 +3329,7 @@ html,body{background:#E4E7EC!important}
     <div class="tower-lbl" id="stack-death-lbl" data-i="stackScore">score</div>
     <div class="stack-boxes" id="stack-boxes"></div>
     <div class="tower-best" id="stack-best"></div>
+    <div class="solo-coins" aria-live="polite"></div>
     <button class="tower-play" id="stack-btn-retry" data-i="towerRetry">Try again</button>
     <button class="tower-leave" id="stack-btn-leave" data-i="towerExit">Exit</button>
     </div>
@@ -5447,8 +5452,8 @@ function _skinCur(){for(var i=0;i<SKINS.length;i++)if(SKINS[i].id===_skinId)retu
 // ── coins: the balance and the owned skins are kept by the server (walletGet / walletBuy); this is only a copy to show ──
 var SKIN_PRICE={classic:0,ninja:150,pirate:250,cool:400,wizard:600,king:900};
 var _wal={c:0,o:{classic:1},ok:false},_walArm=null,_walArmT=0,_walBusy=false;
-var _WT={en:{coins:'coins',earn:'+{n} coins',more:'Need {n} more coins',arm:'Tap again to buy for {n} coins',bought:'Skin bought',err:'Could not buy, try again'},
-  he:{coins:'מטבעות',earn:'+{n} מטבעות',more:'חסרים לך עוד {n} מטבעות',arm:'לחצו שוב כדי לקנות ב-{n} מטבעות',bought:'הסקין שלך',err:'הקנייה לא הצליחה, נסו שוב'}};
+var _WT={en:{coins:'coins',bal:'Balance: {n}',earn:'+{n} coins',more:'Need {n} more coins',arm:'Tap again to buy for {n} coins',bought:'Skin bought',err:'Could not buy, try again'},
+  he:{coins:'מטבעות',bal:'יתרה: {n}',earn:'+{n} מטבעות',more:'חסרים לך עוד {n} מטבעות',arm:'לחצו שוב כדי לקנות ב-{n} מטבעות',bought:'הסקין שלך',err:'הקנייה לא הצליחה, נסו שוב'}};
 function _wt(k,n){ var d=_WT[curLang]||_WT.en; return (d[k]||_WT.en[k]).replace('{n}',n); }
 function walSet(x){
   if(!x) return;
@@ -5457,7 +5462,11 @@ function walSet(x){
   skinPickerRender();
 }
 function walLoad(){ try{ roomFn('walletGet')({}).then(function(r){ walSet(r&&r.data); }).catch(function(){}); }catch(e){} }
-window._walletEarned=function(n,bal){ _wal.c=bal|0; if(n>0) try{toast(_wt('earn',n));}catch(e){} try{skinPickerRender();}catch(e){} };
+var _walLast=0;
+window._walletBal=function(){ return _wal.c|0; };
+function soloCoinsRender(){ [].forEach.call(document.querySelectorAll('.solo-coins'),function(el){ el.textContent=_wal.ok?((_walLast>0?_wt('earn',_walLast)+'   |   ':'')+_wt('bal',_wal.c)):''; }); }
+window._walletEarned=function(n,bal){ _wal.c=bal|0; _walLast=n|0; if(n>0) try{toast(_wt('earn',n));}catch(e){} try{skinPickerRender();}catch(e){} };
+setTimeout(function(){ ['dodge','tower','roof','stack'].forEach(function(g){ var d=document.getElementById(g+'-death'); if(!d||!window.MutationObserver) return; new MutationObserver(function(){ if(!d.classList.contains('visible')) _walLast=0; soloCoinsRender(); }).observe(d,{attributes:true,attributeFilter:['class']}); }); },0);
 (function(){ var n=0,iv=setInterval(function(){ n++; var u=null; try{u=firebase.auth().currentUser;}catch(e){} if(u){ clearInterval(iv); walLoad(); } else if(n>40) clearInterval(iv); },750); })();
 function skinBuy(id){
   if(_walBusy) return; _walBusy=true;
@@ -5545,6 +5554,7 @@ function skinPickerRender(){
     pr.textContent=own?'':String(SKIN_PRICE[id]|0);
   });
   [].forEach.call(document.querySelectorAll('.coin-n'),function(n){ n.textContent=_wal.ok?String(_wal.c):'0'; });
+  try{soloCoinsRender();}catch(e){}
 }
 // ── the Side Mission cat: flat colours, one dark outline weight, shared by both solo games ──
 var _FL='#22163A';
