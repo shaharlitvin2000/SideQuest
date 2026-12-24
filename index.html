@@ -1723,6 +1723,10 @@ input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue)!importa
 .me-skin canvas{width:100%;height:100%}
 .me-skin:active{transform:translateY(2px);box-shadow:var(--sh-press)}
 .me-skin.on{background:var(--yellow)!important;box-shadow:0 0 0 3px var(--page),0 0 0 6px var(--ink)!important}
+.me-skin.locked canvas{opacity:.4;filter:grayscale(.6)}
+.me-skin-p{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);padding:1px 8px;border:2px solid var(--ink);border-radius:999px;background:var(--yellow);font-weight:800;font-size:13px;line-height:1.3;color:var(--ink)}
+.me-skin-p:empty{display:none}
+.me-coins{float:right;font-size:15px;font-weight:800}[dir=rtl] .me-coins{float:left}
 .me-skin.on::after{content:"";position:absolute;top:6px;inset-inline-end:6px;width:24px;height:24px;border-radius:50%;border:2px solid var(--ink);background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/16px no-repeat}
 .me-list{gap:0!important}
 .me-group{display:flex;flex-direction:column;background:var(--cream);border:var(--stroke) solid var(--ink);border-radius:var(--r-xl);overflow:hidden}
@@ -5279,7 +5283,7 @@ function homeTab(which){
 function soloBestRender(){ try{ if(window.__soloBR) window.__soloBR(); }catch(e){} }
 // Until solo-games.js has run, these stand in for the games' open functions (it replaces them). Without them a press on a
 // solo game did nothing at all when the file was still loading, was blocked (ad blocker, antivirus) or failed to run.
-var SOLO_PLAIN='/solo-play.js?v=292', _soloJs='wait', _soloStub={}, _soloAsk=0, _soloErr='L1';   // wait | ok | fail; L1 not loaded, L2 loaded but did not run, L3 a game failed to open
+var SOLO_PLAIN='/solo-play.js?v=304', _soloJs='wait', _soloStub={}, _soloAsk=0, _soloErr='L1';   // wait | ok | fail; L1 not loaded, L2 loaded but did not run, L3 a game failed to open
 function soloJsDone(ok,s){
   if(s&&s!==_soloStub.el&&_soloStub.el) return;   // a late answer from an older try
   var good=ok&&window.openDodgeGame!==_soloStub.Dodge;
@@ -5412,7 +5416,37 @@ function _catAcc(c,a,L){
 var _skinId=(function(){try{return localStorage.getItem('sq_skin')||'classic';}catch(e){return 'classic';}})();
 setTimeout(function(){ try{skinHomeRender();}catch(e){} },0);
 function _skinCur(){for(var i=0;i<SKINS.length;i++)if(SKINS[i].id===_skinId)return SKINS[i];return SKINS[0];}
+// ── coins: the balance and the owned skins are kept by the server (walletGet / walletBuy); this is only a copy to show ──
+var SKIN_PRICE={classic:0,ninja:150,pirate:250,cool:400,wizard:600,king:900};
+var _wal={c:0,o:{classic:1},ok:false},_walArm=null,_walArmT=0,_walBusy=false;
+var _WT={en:{coins:'coins',earn:'+{n} coins',more:'Need {n} more coins',arm:'Tap again to buy for {n} coins',bought:'Skin bought',err:'Could not buy, try again'},
+  he:{coins:'מטבעות',earn:'+{n} מטבעות',more:'חסרים לך עוד {n} מטבעות',arm:'לחצו שוב כדי לקנות ב-{n} מטבעות',bought:'הסקין שלך',err:'הקנייה לא הצליחה, נסו שוב'}};
+function _wt(k,n){ var d=_WT[curLang]||_WT.en; return (d[k]||_WT.en[k]).replace('{n}',n); }
+function walSet(x){
+  if(!x) return;
+  _wal.c=x.c|0; _wal.o={classic:1}; (x.owned||[]).forEach(function(id){ _wal.o[id]=1; }); _wal.ok=true;
+  if(!_wal.o[_skinId]){ _skinId='classic'; try{localStorage.setItem('sq_skin','classic');}catch(e){} }
+  skinPickerRender();
+}
+function walLoad(){ try{ roomFn('walletGet')({}).then(function(r){ walSet(r&&r.data); }).catch(function(){}); }catch(e){} }
+window._walletEarned=function(n,bal){ _wal.c=bal|0; if(n>0) try{toast(_wt('earn',n));}catch(e){} try{skinPickerRender();}catch(e){} };
+(function(){ var n=0,iv=setInterval(function(){ n++; var u=null; try{u=firebase.auth().currentUser;}catch(e){} if(u){ clearInterval(iv); walLoad(); } else if(n>40) clearInterval(iv); },750); })();
+function skinBuy(id){
+  if(_walBusy) return; _walBusy=true;
+  roomFn('walletBuy')({id:id}).then(function(r){
+    var x=r&&r.data; _walBusy=false; if(!x) return; walSet(x);
+    if(x.result==='ok'||x.result==='owned'){ toast(_wt('bought')); skinSet(id); }
+    else if(x.result==='poor') toast(_wt('more',Math.max(1,SKIN_PRICE[id]-_wal.c)));
+  }).catch(function(){ _walBusy=false; try{toast(_wt('err'));}catch(e){} });
+}
 function skinSet(id){
+  if(!_wal.o[id]){   // locked: first tap shows the price, second tap within 4 s buys
+    var p=SKIN_PRICE[id]|0;
+    if(!_wal.ok) return;
+    if(_wal.c<p){ toast(_wt('more',p-_wal.c)); return; }
+    if(_walArm===id&&Date.now()-_walArmT<4000){ _walArm=null; skinBuy(id); return; }
+    _walArm=id; _walArmT=Date.now(); toast(_wt('arm',p)); return;
+  }
   _skinId=id; try{localStorage.setItem('sq_skin',id);}catch(e){}
   skinPickerRender();
   try{_dDrawStartBird();}catch(e){} try{_twDrawStartChar();}catch(e){}
@@ -5477,7 +5511,13 @@ function skinPickerRender(){
     });
   }
   skinHomeRender(); skinHeroRender();
-  [].forEach.call(el.children,function(b){ var on=b.dataset.skin===_skinId; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); });
+  [].forEach.call(el.children,function(b){
+    var id=b.dataset.skin,on=id===_skinId,own=!!_wal.o[id]; b.classList.toggle('on',on); b.classList.toggle('locked',!own); b.setAttribute('aria-pressed',on?'true':'false');
+    var pr=b.querySelector('.me-skin-p'); if(!pr){ pr=document.createElement('span'); pr.className='me-skin-p'; b.appendChild(pr); }
+    pr.textContent=own?'':String(SKIN_PRICE[id]|0);
+  });
+  var h=el.parentNode&&el.parentNode.querySelector('.me-skin-h');
+  if(h){ var cb=h.querySelector('.me-coins'); if(!cb){ cb=document.createElement('span'); cb.className='me-coins'; h.appendChild(cb); } cb.textContent=_wal.ok?(_wal.c+' '+_wt('coins')):''; }
 }
 // ── the Side Mission cat: flat colours, one dark outline weight, shared by both solo games ──
 var _FL='#22163A';
@@ -12884,6 +12924,6 @@ window.addEventListener('keydown',function(e){
 
 
 </script>
-<script src="/solo-games.js?v=292" onload="soloJsDone(true,this)" onerror="soloJsDone(false,this)"></script>
+<script src="/solo-games.js?v=304" onload="soloJsDone(true,this)" onerror="soloJsDone(false,this)"></script>
 </body>
 </html>

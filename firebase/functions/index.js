@@ -3894,6 +3894,7 @@ async function soloSubmitImpl(data, uid, now) {
     throw new functions.https.HttpsError('invalid-argument', 'Run could not be replayed');
   }
   const s = res && Number.isInteger(res.s) && res.s >= 0 && res.s < 10000000 ? res.s : 0;
+  const wal = await walletAward(uid, u.rec.g, s, now);   // coins for this run: from the score the SERVER got, once per seed
   if (typeof data.claim === 'number' && data.claim !== s) console.warn('[soloSubmit] score differs', uid, u.rec.g, 'claim', data.claim, 'server', s, 'steps', u.end, res && res.t);
   const ref = db.ref(`soloBoard/${u.rec.g}/${uid}`);
   let name = cleanSoloName(data.n);
@@ -3904,7 +3905,7 @@ async function soloSubmitImpl(data, uid, now) {
     return { n: name, s, t: now };
   });
   const v = tx.snapshot.val();
-  return { s, best: v && typeof v.s === 'number' ? v.s : 0, saved: tx.committed };
+  return { s, best: v && typeof v.s === 'number' ? v.s : 0, saved: tx.committed, coins: wal.given, bal: wal.bal };
 }
 exports.soloSubmitImpl = soloSubmitImpl; // exposed for the test script
 exports.soloStart = functions.region('europe-west1').https.onCall(async (data, context) => {
@@ -3922,6 +3923,58 @@ exports.soloSubmit = functions.region('europe-west1').runWith({ timeoutSeconds: 
     throw new functions.https.HttpsError('resource-exhausted', 'Too many requests. Please wait a moment.');
   }
   return soloSubmitImpl(data, uid, Date.now());
+});
+
+// ── Coins + cat skins ──
+// The balance lives ONLY here: wallets/{uid} = {c: coins, o: {skinId: true}, d: {day, n: earned today}}. Clients cannot read or write
+// it (root rules deny); they ask walletGet / walletBuy. Coins come only from soloSubmit, after the server replayed the run.
+// Every movement is logged in walletLog/{uid}/{pushId} so coins made by a bug or a cheat can be found and taken back.
+const SKIN_PRICES = { classic: 0, ninja: 150, pirate: 250, cool: 400, wizard: 600, king: 900 };
+const COIN_RUN_CAP = 40, COIN_DAY_CAP = 250;
+function coinsForScore(s) { return s > 0 ? Math.min(COIN_RUN_CAP, 1 + Math.floor(Math.sqrt(s))) : 0; }
+function walletView(w) { return { c: (w && w.c) || 0, owned: ['classic'].concat(Object.keys((w && w.o) || {}).filter(k => SKIN_PRICES[k] > 0)) }; }
+async function walletAward(uid, g, score, now) {
+  const day = new Date(now).toISOString().slice(0, 10);
+  let given = 0;
+  const tx = await db.ref(`wallets/${uid}`).transaction(cur => {
+    cur = cur || { c: 0 };
+    const today = cur.d && cur.d.day === day ? cur.d.n || 0 : 0;
+    given = Math.max(0, Math.min(coinsForScore(score), COIN_DAY_CAP - today));
+    if (!given) return cur;
+    return Object.assign({}, cur, { c: (cur.c || 0) + given, d: { day, n: today + given } });
+  });
+  const bal = (tx.snapshot.val() || {}).c || 0;
+  if (given > 0) await db.ref(`walletLog/${uid}`).push({ t: now, k: 'earn', g, s: score, a: given, b: bal }).catch(() => {});
+  return { given, bal };
+}
+async function walletBuyImpl(data, uid, now) {
+  const id = String(data && data.id || '');
+  const price = SKIN_PRICES[id];
+  if (!(price > 0)) throw new functions.https.HttpsError('invalid-argument', 'Bad skin');
+  let result = 'none';
+  const tx = await db.ref(`wallets/${uid}`).transaction(cur => {
+    cur = cur || { c: 0 };
+    if (cur.o && cur.o[id]) { result = 'owned'; return cur; }
+    if ((cur.c || 0) < price) { result = 'poor'; return cur; }
+    result = 'ok';
+    return Object.assign({}, cur, { c: cur.c - price, o: Object.assign({}, cur.o, { [id]: true }) });
+  });
+  const w = tx.snapshot.val();
+  if (result === 'ok') await db.ref(`walletLog/${uid}`).push({ t: now, k: 'buy', id, a: -price, b: w.c }).catch(() => {});
+  return Object.assign({ result }, walletView(w));
+}
+exports.walletBuyImpl = walletBuyImpl; exports.walletAward = walletAward; // exposed for the test script
+exports.walletGet = functions.region('europe-west1').https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+  if (!uid) throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  if (await checkActionRateLimit(uid, 'wallet_get', 30)) throw new functions.https.HttpsError('resource-exhausted', 'Too many requests. Please wait a moment.');
+  return walletView((await db.ref(`wallets/${uid}`).once('value')).val());
+});
+exports.walletBuy = functions.region('europe-west1').https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
+  if (!uid) throw new functions.https.HttpsError('unauthenticated', 'Must be logged in');
+  if (await checkActionRateLimit(uid, 'wallet_buy', 20)) throw new functions.https.HttpsError('resource-exhausted', 'Too many requests. Please wait a moment.');
+  return walletBuyImpl(data, uid, Date.now());
 });
 
 exports.memoryMove = roomFns.https.onCall(async (data, context) => {

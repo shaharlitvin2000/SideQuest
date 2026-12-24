@@ -123,9 +123,9 @@ function _soloTickets(g){
 }
 function _soloTake(g){ var p=_soloTk[g],sd=p&&p.length?p.shift():null; _soloTickets(g); return sd; }
 function _soloFinish(rec,endTick,score,onBoard){
-  if(_soloSim||_soloSus||!rec||!rec.tk||!(score>0)||score<=(_soloMine[rec.g]||0)) return;
+  if(_soloSim||_soloSus||!rec||!rec.tk||!(score>0)) return;   // every run counts for coins; the server keeps the board best
   var d=_soloPack(rec);d.end=endTick;d.claim=score;d.n=_soloNick();d.at=Date.now();
-  _soloBoardShowMine(rec.g,score);   // show the new score on the board right away; the server's answer then replaces it
+  if(score>(_soloMine[rec.g]||0)) _soloBoardShowMine(rec.g,score);   // show the new score on the board right away; the server's answer then replaces it
   var pend=_soloPendGet().filter(function(x){return x.seed!==d.seed;});pend.push(d);_soloPendSet(pend);
   _soloSend(d,onBoard);
 }
@@ -142,6 +142,7 @@ function _soloSend(d,onBoard){
     _soloSending[d.seed]=0;_soloPendDrop(d.seed);
     var x=r&&r.data;if(!x) return;
     if(typeof x.best==='number') _soloMine[d.g]=x.best;
+    try{ if(typeof x.bal==='number'&&window._walletEarned) window._walletEarned(x.coins|0,x.bal); }catch(_){}
     _soloBoardLoad(d.g);
     if(onBoard) onBoard(x);
   }).catch(function(e){
