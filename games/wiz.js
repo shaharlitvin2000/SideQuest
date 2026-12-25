@@ -36,7 +36,7 @@ var POWERS = [
 var RARITY_W = [6, 3, 1], RARITY_COL = ['#B8C2D9', '#4FB4FF', '#FFB52E'];
 var STR = {
   you: 'You', go: 'Fight!', round: 'Round {n}', pick: 'Pick a power', picked: 'Waiting for the others\u2026', roundWin: '{name} wins the round!', youRound: 'You win the round!',
-  draw: 'Nobody survived!', out: 'Out until the next round', alone: 'Everyone else left', results: 'Results', winner: 'Winner', wins: 'wins', kills: 'kills',
+  draw: 'Nobody survived!', out: 'Out until the next round', alone: 'Everyone else left', results: 'Results', winner: 'Winner', wins: 'win|wins', kills: 'kills',
   self: 'own spell', boost: 'Dash', shield: 'Shield', bomb: 'Bomb', storm: 'storm', stormClosing: 'Storm closing!', youWon: 'You won!',
   rarity0: 'Common', rarity1: 'Rare', rarity2: 'Epic',
   next: 'Next shot: {p}', hintKeys: 'WASD to move \u00b7 mouse to aim \u00b7 click to cast \u00b7 grab glowing orbs for a power shot', hintTouch: 'Left thumb moves \u00b7 drag the fire button to aim, tap it to auto-aim',
@@ -49,6 +49,14 @@ function rng32(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B7
 function hashStr(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function hyp(x, y) { return Math.sqrt(x * x + y * y); }
+function plu(forms, n, rule) {
+  var f = String(forms).split("|"), i; n = Math.abs(+n || 0);
+  if (rule === "ru") { var a = n % 10, b = n % 100; i = (a === 1 && b !== 11) ? 0 : (a >= 2 && a <= 4 && (b < 12 || b > 14)) ? 1 : 2; }
+  else if (rule === "ar") { var c = n % 100; i = n === 1 ? 0 : n === 2 ? 1 : (c >= 3 && c <= 10) ? 2 : 3; }
+  else if (rule === "fr") i = n < 2 ? 0 : 1;
+  else i = n === 1 ? 0 : 1;
+  return f[Math.min(i, f.length - 1)];
+}
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
 // -- the arena: 16x16 tiles, mirrored on both axes, fully connected; a new one every round --
@@ -1156,7 +1164,7 @@ function start(o) {
     elEnd.querySelector('p').textContent = full ? S.round.replace('{n}', MAX_ROUNDS + '/' + MAX_ROUNDS) : S.alone;
     elEnd.querySelector('ol').innerHTML = res.ranking.map(function (x) {
       var w = W[x.uid], col = w ? COLORS[w.idx % COLORS.length] : '#888';
-      return '<li class="' + (w === me ? 'me ' : '') + (x.left ? 'left' : '') + '"><em>' + x.rank + '</em><i style="background:' + col + '"></i><span dir="auto">' + esc(w === me ? S.you : x.name) + '</span>' + (res.winners.indexOf(x.uid) >= 0 ? '<u>' + esc(S.winner) + '</u>' : '') + '<b>' + x.score + ' ' + esc(S.wins) + '</b><small>\u2726' + x.kills + '</small></li>';
+      return '<li class="' + (w === me ? 'me ' : '') + (x.left ? 'left' : '') + '"><em>' + x.rank + '</em><i style="background:' + col + '"></i><span dir="auto">' + esc(w === me ? S.you : x.name) + '</span>' + (res.winners.indexOf(x.uid) >= 0 ? '<u>' + esc(S.winner) + '</u>' : '') + '<b>' + x.score + ' ' + esc(plu(S.wins, x.score, S.plRule)) + '</b><small>\u2726' + x.kills + '</small></li>';
     }).join('');
     elEnd.classList.add('show'); elPick.classList.remove('show'); elOut.className = 'wz-out';
     if (o.onEnd) try { o.onEnd(res); } catch (e) { console.error(e); }

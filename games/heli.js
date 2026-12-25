@@ -33,10 +33,10 @@ var STR = {
   you: 'You', lastTeam: 'LAST TEAM STANDING', alpha: 'ALPHA', omega: 'OMEGA', pilot: 'PILOT', gunner: 'GUNNER', soldier: 'SOLDIER',
   rolePilot: 'You fly the chopper', roleGunner: 'You shoot from the chopper door', roleSoldier: 'You fight on the ground',
   cover: 'COVER', grenade: 'GRENADE', rocket: 'ROCKET', fire: 'FIRE', hiding: 'HIDING', go: 'Fight!',
-  airWins: 'OMEGA wins!', groundWins: 'ALPHA wins!', tie: 'Draw!', youWon: 'You won!', results: 'Results', kills: 'kills', winner: 'Winner',
+  airWins: 'OMEGA wins!', groundWins: 'ALPHA wins!', tie: 'Draw!', youWon: 'You won!', results: 'Results', kills: 'kill|kills', winner: 'Winner',
   impact: 'IMPACT!', rpg: 'ROCKET!', nade: 'GRENADE!', critical: 'CRITICAL!', down: 'CHOPPER DOWN!', timeUp: 'TIME!', noCover: 'Get next to cover to hide',
   out: 'You are out. Watch your team!', heliDown: 'took down the chopper', left: 'left',
-  youWin: 'You won!', youLose: 'You lost', round: 'Round {n}/2', swap: 'Round 2: teams swap!', roundWins: 'rounds', roleCrew: 'Your power: {p}',
+  youWin: 'You won!', youLose: 'You lost', round: 'Round {n}/2', swap: 'Round 2: teams swap!', roundWins: 'round|rounds', roleCrew: 'Your power: {p}',
   pRocket: 'MISSILES', pRepair: 'REPAIR', pBomb: 'BOMBS', pShield: 'SHIELD', repaired: '+HP', shielded: 'SHIELD!', rotate: 'Turn your phone sideways to play', rotateBtn: 'Full screen', rotateSkip: 'Play like this', coverOut: 'COVER OVER!',
   hintKeysS: 'A D to move · W to jump · mouse to aim · click to shoot · E grenade · Shift to hide behind cover',
   hintKeysP: 'WASD to fly · mouse to aim · click to shoot · E rocket', hintKeysG: 'mouse to aim · click to use your power',
@@ -48,6 +48,14 @@ var STR = {
 function rng32(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function hyp(x, y) { return Math.sqrt(x * x + y * y); }
+function plu(forms, n, rule) {
+  var f = String(forms).split("|"), i; n = Math.abs(+n || 0);
+  if (rule === "ru") { var a = n % 10, b = n % 100; i = (a === 1 && b !== 11) ? 0 : (a >= 2 && a <= 4 && (b < 12 || b > 14)) ? 1 : 2; }
+  else if (rule === "ar") { var c = n % 100; i = n === 1 ? 0 : n === 2 ? 1 : (c >= 3 && c <= 10) ? 2 : 3; }
+  else if (rule === "fr") i = n < 2 ? 0 : 1;
+  else i = n === 1 ? 0 : 1;
+  return f[Math.min(i, f.length - 1)];
+}
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function poly(c, p) { c.beginPath(); c.moveTo(p[0], p[1]); for (var i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.closePath(); }
 function fillP(c, p, col, ol, lw) { poly(c, p); c.fillStyle = col; c.fill(); if (ol) { c.strokeStyle = ol; c.lineWidth = lw || 2; c.lineJoin = 'round'; c.stroke(); } }
@@ -615,7 +623,7 @@ function start(o) {
     if (w === 'ground') heliDown();
     if (w === 'air') ground.forEach(function (g) { if (g.alive) g.hide = false; });
     var big = !me ? (w === 'air' ? S.airWins : w === 'ground' ? S.groundWins : S.tie) : !w ? S.tie : me.team === w ? S.youWin : S.youLose, sub = '';
-    if (w === 'air') sub = air.filter(function (x) { return !x.left; }).map(function (x) { return (x === me ? S.you : x.name) + ' ' + x.rk + ' ' + S.kills; }).join(' · ');
+    if (w === 'air') sub = air.filter(function (x) { return !x.left; }).map(function (x) { return (x === me ? S.you : x.name) + ' ' + x.rk + ' ' + plu(S.kills, x.rk, S.plRule); }).join(' · ');
     else if (w === 'ground') sub = S.down;
     if (n < ROUNDS - 1) sub += (sub ? ' · ' : '') + S.swap;
     elAnn.innerHTML = esc(big) + (sub ? '<small>' + esc(sub) + '</small>' : '');
@@ -630,7 +638,7 @@ function start(o) {
     elEnd.querySelector('p').textContent = me && res.winners.indexOf(me.uid) >= 0 ? S.results : '';
     elEnd.querySelector('ol').innerHTML = res.ranking.map(function (x) {
       return '<li class="' + (W[x.uid] === me ? 'me ' : '') + (x.left ? 'left' : '') + '"><em>' + x.rank + '</em><i style="background:' + (res.winners.indexOf(x.uid) >= 0 ? '#FFC531' : '#B8C2D9') + '"></i><span dir="auto">' + esc(W[x.uid] === me ? S.you : x.name) + '</span>' +
-        (res.winners.indexOf(x.uid) >= 0 ? '<u>' + esc(S.winner) + '</u>' : '') + '<b>' + x.wins + ' ' + esc(S.roundWins) + (x.kills ? ' · ' + x.kills + ' ' + esc(S.kills) : '') + '</b></li>';
+        (res.winners.indexOf(x.uid) >= 0 ? '<u>' + esc(S.winner) + '</u>' : '') + '<b>' + x.wins + ' ' + esc(plu(S.roundWins, x.wins, S.plRule)) + (x.kills ? ' · ' + x.kills + ' ' + esc(plu(S.kills, x.kills, S.plRule)) : '') + '</b></li>';
     }).join('');
     elEnd.classList.add('show');
     if (o.onEnd) try { o.onEnd(res); } catch (e) { console.error(e); }
