@@ -1084,7 +1084,7 @@ input,textarea,select,[contenteditable],[contenteditable] *,.rcm,.room-chat-msgs
 .tower-best{color:var(--acc);font-size:17px;font-weight:600;margin-bottom:32px}
 .roof-fishes{color:#8FE3F2;font-size:15px;font-weight:700;margin:-20px 0 22px}
 .roof-overlay .tower-start-char{width:120px;height:120px}
-.stack-boxes{color:#FFE07A;font-size:15px;font-weight:700;margin:-20px 0 22px}
+.stack-boxes{color:var(--ink-soft);font-size:15px;font-weight:700;margin:2px 0 12px}
 .stack-overlay .tower-start-char{width:120px;height:120px}
 .tower-play{background:var(--grad);color:var(--on-dom);border:none;border-radius:var(--r);padding:18px 64px;font-size:20px;font-weight:800;cursor:pointer;transition:transform .1s;font-family:var(--font)}
 .tower-play:active{transform:scale(.96)}
@@ -1819,6 +1819,7 @@ input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue)!importa
 .over-card .dodge-best,.over-card .tower-best,.over-card .roof-fishes{color:var(--ink-soft)!important;font-size:15px!important;font-weight:600!important;margin:0 0 4px!important;opacity:1!important}
 .over-card .dodge-play,.over-card .tower-play{margin-top:14px!important;width:100%}
 .over-card .dodge-leave,.over-card .tower-leave{width:100%;margin-top:12px!important}
+.over-card .dodge-leave,.over-card .tower-leave{color:var(--ink)!important;opacity:1!important;font-weight:700;text-decoration:underline;text-underline-offset:4px}
 .over-card .ds-record{display:none}
 .is-record .over-card .ds-record{display:block;margin:-4px 0 8px;padding:4px 14px;background:var(--yellow);color:var(--ink);border:var(--stroke) solid var(--ink);border-radius:var(--r-sm);box-shadow:0 3px 0 var(--ink);font-family:var(--font-display);font-weight:var(--fw-display);font-size:19px;transform:rotate(-3deg);animation:dsRecord 240ms ease-out both}
 .is-record .over-card{background:#FFF6DA}
@@ -11553,7 +11554,7 @@ function bballWatch(g){
 // Lobby, status and result live in games/current like every room game. There is no server judge: every phone counts kills from the same death
 // records and round ends (e/<n>). Rounds go on until only one player is left in the match; then the host writes games/current/wizResult +
 // status 'finished'. Unranked: no points.
-var WIZ_MAX_PLAYERS=8, WIZ_V=280;
+var WIZ_MAX_PLAYERS=8, WIZ_V=307;
 var _wizStartP=null, _wizLoadP=null, _wiz=null, _wizLaunching=null, _wizDone=null, _wizStartBusy=false, _wizRetries=0, _wizFinBusy=null;
 function wizLoad(){
   if(_wizLoadP) return _wizLoadP;
