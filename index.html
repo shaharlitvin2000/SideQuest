@@ -5438,7 +5438,7 @@ function homeTab(which){
 function soloBestRender(){ try{ if(window.__soloBR) window.__soloBR(); }catch(e){} }
 // Until solo-games.js has run, these stand in for the games' open functions (it replaces them). Without them a press on a
 // solo game did nothing at all when the file was still loading, was blocked (ad blocker, antivirus) or failed to run.
-var SOLO_PLAIN='/solo-play.js?v=304', _soloJs='wait', _soloStub={}, _soloAsk=0, _soloErr='L1';   // wait | ok | fail; L1 not loaded, L2 loaded but did not run, L3 a game failed to open
+var SOLO_PLAIN='/solo-play.js?v=311', _soloJs='wait', _soloStub={}, _soloAsk=0, _soloErr='L1';   // wait | ok | fail; L1 not loaded, L2 loaded but did not run, L3 a game failed to open
 function soloJsDone(ok,s){
   if(s&&s!==_soloStub.el&&_soloStub.el) return;   // a late answer from an older try
   var good=ok&&window.openDodgeGame!==_soloStub.Dodge;
@@ -13083,6 +13083,6 @@ window.addEventListener('keydown',function(e){
 
 
 </script>
-<script src="/solo-games.js?v=304" onload="soloJsDone(true,this)" onerror="soloJsDone(false,this)"></script>
+<script src="/solo-games.js?v=311" onload="soloJsDone(true,this)" onerror="soloJsDone(false,this)"></script>
 </body>
 </html>

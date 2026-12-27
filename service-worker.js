@@ -6,13 +6,13 @@ importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js');
 }catch(e){}
 
-const CACHE_NAME = 'flash-arena-v310';
+const CACHE_NAME = 'flash-arena-v311';
 // App shell precached so the app still opens offline. HTML uses a
 // network-first strategy below, so online users always get the latest version.
 const urlsToCache = [
   '/',
   '/index.html',
-  '/solo-games.js?v=304',
+  '/solo-games.js?v=311',
   '/icon-192.png'
 ];
 

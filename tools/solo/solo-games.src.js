@@ -174,12 +174,24 @@ function _soloReady(g,again){
   },100); })();
   return false;
 }
-var _soloRows={};   // the last top 10 read from the server, per game
+// one row per name (its best score): the board is kept per player id, so one person on two phones, or every guest
+// without a nickname ("Player"), would show many times. rows are sorted best first; the top 10 names are kept.
+// A row merged into a better one with the same name still marks that row as the player's own (me).
+function _soloDedupe(rows,uid){
+  var seen={},out=[];
+  for(var i=0;i<rows.length&&out.length<10;i++){
+    var n=String(rows[i].n||'').replace(/\s+/g,' ').trim(),key=(n&&n!=='?'?n:'Player').toLowerCase();
+    if(key in seen){ if(uid&&rows[i].k===uid) out[seen[key]].me=true; continue; }
+    seen[key]=out.length;out.push({k:rows[i].k,n:n&&n!=='?'?rows[i].n:'Player',s:rows[i].s,me:!!uid&&rows[i].k===uid});
+  }
+  return out;
+}
+var _soloRows={};   // the last rows read from the server (up to 40, before names are merged), per game
 function _soloBoardShowMine(g,score){
   var uid=_soloUid();if(!uid) return;
   var rows=(_soloRows[g]||[]).filter(function(r){return r.k!==uid;});
   rows.push({k:uid,n:_soloNick()||'Player',s:score});
-  rows.sort(function(a,b){return b.s-a.s;});rows=rows.slice(0,10);
+  rows.sort(function(a,b){return b.s-a.s;});rows=_soloDedupe(rows,uid);
   _soloBoardRender(document.getElementById(g+'-board'),g,rows,uid);
   _soloBoardRender(document.getElementById(g+'-dboard'),g,rows,uid);
 }
@@ -187,10 +199,11 @@ function _soloBoardLoad(g){
   if(_soloSim) return;
   try{
     var uid=_soloUid();
-    firebase.database().ref('soloBoard/'+g).orderByChild('s').limitToLast(10).once('value').then(function(snap){
+    firebase.database().ref('soloBoard/'+g).orderByChild('s').limitToLast(40).once('value').then(function(snap){
       var rows=[];snap.forEach(function(c){var v=c.val()||{};rows.push({k:c.key,n:String(v.n||''),s:+v.s||0});});
       rows.sort(function(a,b){return b.s-a.s;});_soloRows[g]=rows;
       if(uid){ var me=null;for(var i=0;i<rows.length;i++)if(rows[i].k===uid)me=rows[i]; if(me&&me.s>(_soloMine[g]||0))_soloMine[g]=me.s; }
+      rows=_soloDedupe(rows,uid);
       _soloBoardRender(document.getElementById(g+'-board'),g,rows,uid);
       _soloBoardRender(document.getElementById(g+'-dboard'),g,rows,uid);
     }).catch(function(){});
@@ -206,7 +219,7 @@ function _soloBoardRender(el,g,rows,uid){
   var l=(typeof curLang!=='undefined'&&curLang)||'en',h=document.createElement('div');h.className='solo-board-h';h.textContent='🏆 '+(_SOLO_BOARD_T[l]||_SOLO_BOARD_T.en);el.appendChild(h);
   if(!rows.length){ var e=document.createElement('div');e.className='solo-board-e';e.textContent=_SOLO_BOARD_E[l]||_SOLO_BOARD_E.en;el.appendChild(e); }
   for(var i=0;i<rows.length;i++){
-    var r=document.createElement('div');r.className='solo-board-r'+(rows[i].k===uid?' me':'');
+    var r=document.createElement('div');r.className='solo-board-r'+(rows[i].k===uid||rows[i].me?' me':'');
     var a=document.createElement('span');a.className='solo-board-i';a.textContent=(i+1)+'.';
     var b=document.createElement('span');b.className='solo-board-n';b.textContent=rows[i].n||'?';b.dir='auto';
     var c=document.createElement('span');c.className='solo-board-s';c.textContent=rows[i].s+(g==='tower'?'m':'');
